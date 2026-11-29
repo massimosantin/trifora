@@ -1,0 +1,284 @@
+using Avalonia.Input;
+using static Trifora.Core.Texts;
+
+namespace Trifora.App.Model;
+
+/// <summary>Every command of the menus, the toolbar, the function keys and the shortcuts.</summary>
+public enum CommandId
+{
+    // File
+    Open, Edit, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
+    CopyPath, Reveal,
+    // Edit
+    CopyFiles, PasteFiles,
+    // Selection
+    MarkGroup, UnmarkGroup, InvertMarks, MarkAll, UnmarkAll,
+    // View
+    Refresh, QuickFilter, ToggleHidden, SortByName, SortByExtension, SortByDate, SortBySize, CalculateFolderSizes, ToggleToolbar,
+    // Panels
+    NewTab, OpenInNewTab, CloseTab, CloseOtherTabs, ReopenClosedTab, NextTab, PreviousTab, SwitchPanel, SwapPanels, TargetEqualsSource,
+    // Commands
+    FocusCommandLine, InsertName, InsertPath, InsertDirectory, RunCommand, RunInTerminal, StopCommand, StopCommandAlternate,
+    ToggleOutput, ClearOutput, OpenTerminalHere, ToggleTypeIntoCommandLine,
+    // Go
+    LeftVolumes, RightVolumes, Back, Forward, Parent, GoHome, GoDesktop, GoDocuments, GoDownloads, GoApplications, GoRoot,
+    GoToFolder, RecentFolders, Bookmarks, AddBookmark,
+    // App
+    Settings, Quit, About, Shortcuts,
+}
+
+/// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
+public sealed record CommandInfo(CommandId Id, string Title, KeyGesture? Mac, KeyGesture? Pc, bool Hidden = false)
+{
+    public KeyGesture? Gesture => OperatingSystem.IsMacOS() ? Mac : Pc;
+}
+
+/// <summary>An entry of a menu: a command, a separator, or a submenu.</summary>
+public abstract record MenuEntry;
+public sealed record CommandEntry(CommandId Id) : MenuEntry;
+public sealed record SeparatorEntry : MenuEntry;
+public sealed record SubmenuEntry(string Title, IReadOnlyList<MenuEntry> Items) : MenuEntry;
+public sealed record MenuDefinition(string Title, IReadOnlyList<MenuEntry> Items);
+
+/// <summary>
+/// The commands and their keys. On macOS the keys are Bifora's; on Windows
+/// and Linux they follow Total Commander where it has one, and the choices
+/// made where Bifora's would clash are listed in docs/DECISIONS.md.
+/// </summary>
+public static class Commands
+{
+    private const KeyModifiers None = KeyModifiers.None;
+    private const KeyModifiers Cmd = KeyModifiers.Meta;
+    private const KeyModifiers Ctrl = KeyModifiers.Control;
+    private const KeyModifiers Shift = KeyModifiers.Shift;
+    private const KeyModifiers Alt = KeyModifiers.Alt;
+
+    private static KeyGesture G(Key key, KeyModifiers modifiers = None) => new(key, modifiers);
+
+    private static IReadOnlyDictionary<CommandId, CommandInfo>? _all;
+
+    /// <summary>Every command; titles are read in the language of the interface, so this is built once it is chosen.</summary>
+    public static IReadOnlyDictionary<CommandId, CommandInfo> All => _all ??= Build().ToDictionary(c => c.Id);
+
+    /// <summary>Forgets the titles, after the language changes (tests).</summary>
+    public static void Reset() => _all = null;
+
+    public static CommandInfo Info(CommandId id) => All[id];
+
+    private static IEnumerable<CommandInfo> Build()
+    {
+        // File
+        yield return new(CommandId.Open, L("Apri"), G(Key.Down, Cmd), null);
+        yield return new(CommandId.Edit, L("Modifica"), G(Key.F4), G(Key.F4));
+        yield return new(CommandId.NewFolder, L("Nuova cartella…"), G(Key.F7), G(Key.F7));
+        yield return new(CommandId.NewFile, L("Nuovo file…"), G(Key.F4, Shift), G(Key.F4, Shift));
+        yield return new(CommandId.Copy, L("Copia…"), G(Key.F5), G(Key.F5));
+        yield return new(CommandId.Move, L("Sposta/Rinomina…"), G(Key.F6), G(Key.F6));
+        yield return new(CommandId.Rename, L("Rinomina…"), G(Key.F6, Shift), G(Key.F6, Shift));
+        yield return new(CommandId.Trash, TrashTitle, G(Key.F8), G(Key.F8));
+        yield return new(CommandId.TrashAlternate, TrashTitle, G(Key.Back, Cmd), G(Key.Delete), Hidden: true);
+        yield return new(CommandId.Delete, L("Elimina definitivamente…"), G(Key.F8, Shift), G(Key.F8, Shift));
+        yield return new(CommandId.DeleteAlternate, L("Elimina definitivamente…"), null, G(Key.Delete, Shift), Hidden: true);
+        yield return new(CommandId.CopyPath, L("Copia percorso"), G(Key.C, Cmd | Alt), G(Key.C, Ctrl | Shift));
+        yield return new(CommandId.Reveal, RevealTitle, G(Key.R, Cmd | Shift), G(Key.R, Ctrl | Shift));
+        // Edit
+        yield return new(CommandId.CopyFiles, L("Copia"), G(Key.C, Cmd), G(Key.C, Ctrl));
+        yield return new(CommandId.PasteFiles, L("Incolla"), G(Key.V, Cmd), G(Key.V, Ctrl));
+        // Selection
+        yield return new(CommandId.MarkGroup, L("Seleziona gruppo…"), G(Key.OemPlus, Cmd), G(Key.OemPlus, Ctrl));
+        yield return new(CommandId.UnmarkGroup, L("Deseleziona gruppo…"), G(Key.OemMinus, Cmd), G(Key.OemMinus, Ctrl));
+        yield return new(CommandId.InvertMarks, L("Inverti selezione"), null, null);
+        yield return new(CommandId.MarkAll, L("Seleziona tutto"), G(Key.A, Cmd), G(Key.A, Ctrl));
+        yield return new(CommandId.UnmarkAll, L("Deseleziona tutto"), G(Key.A, Cmd | Shift), G(Key.A, Ctrl | Shift));
+        // View
+        yield return new(CommandId.Refresh, L("Aggiorna"), G(Key.R, Cmd), G(Key.R, Ctrl));
+        yield return new(CommandId.QuickFilter, L("Filtro rapido"), G(Key.F, Cmd | Alt), G(Key.S, Ctrl));
+        yield return new(CommandId.ToggleHidden, L("Mostra file nascosti"), G(Key.OemPeriod, Cmd | Shift), G(Key.H, Ctrl));
+        yield return new(CommandId.SortByName, L("Ordina per nome"), G(Key.F3, Ctrl), G(Key.F3, Ctrl));
+        yield return new(CommandId.SortByExtension, L("Ordina per estensione"), G(Key.F4, Ctrl), G(Key.F4, Ctrl));
+        yield return new(CommandId.SortByDate, L("Ordina per data"), G(Key.F5, Ctrl), G(Key.F5, Ctrl));
+        yield return new(CommandId.SortBySize, L("Ordina per dimensione"), G(Key.F6, Ctrl), G(Key.F6, Ctrl));
+        yield return new(CommandId.CalculateFolderSizes, L("Calcola le dimensioni delle cartelle"), G(Key.Enter, Cmd | Alt), G(Key.Enter, Alt | Shift));
+        yield return new(CommandId.ToggleToolbar, L("Mostra barra strumenti"), null, null);
+        // Panels
+        yield return new(CommandId.NewTab, L("Nuova scheda"), G(Key.T, Cmd), G(Key.T, Ctrl));
+        yield return new(CommandId.OpenInNewTab, L("Apri cartella in una nuova scheda"), G(Key.Enter, Cmd), G(Key.Up, Ctrl));
+        yield return new(CommandId.CloseTab, L("Chiudi scheda"), G(Key.W, Cmd), G(Key.W, Ctrl));
+        yield return new(CommandId.CloseOtherTabs, L("Chiudi le altre schede"), G(Key.W, Cmd | Alt), G(Key.W, Ctrl | Shift));
+        yield return new(CommandId.ReopenClosedTab, L("Riapri la scheda chiusa"), G(Key.T, Cmd | Shift), G(Key.T, Ctrl | Shift));
+        yield return new(CommandId.NextTab, L("Scheda successiva"), G(Key.Tab, Ctrl), G(Key.Tab, Ctrl));
+        yield return new(CommandId.PreviousTab, L("Scheda precedente"), G(Key.Tab, Ctrl | Shift), G(Key.Tab, Ctrl | Shift));
+        yield return new(CommandId.SwitchPanel, L("Cambia pannello"), null, null);
+        yield return new(CommandId.SwapPanels, L("Scambia pannelli"), G(Key.U, Cmd), G(Key.U, Ctrl));
+        yield return new(CommandId.TargetEqualsSource, L("Destinazione = origine"), G(Key.E, Cmd), G(Key.E, Ctrl));
+        // Commands
+        yield return new(CommandId.FocusCommandLine, L("Riga di comando"), G(Key.L, Cmd), G(Key.L, Ctrl));
+        yield return new(CommandId.InsertName, L("Inserisci nome del file"), G(Key.Enter, Ctrl), G(Key.Enter, Ctrl));
+        yield return new(CommandId.InsertPath, L("Inserisci percorso del file"), G(Key.Enter, Ctrl | Shift), G(Key.Enter, Ctrl | Shift));
+        yield return new(CommandId.InsertDirectory, L("Inserisci cartella corrente"), G(Key.P, Ctrl), G(Key.P, Ctrl));
+        yield return new(CommandId.RunCommand, L("Esegui"), null, null);
+        yield return new(CommandId.RunInTerminal, RunInTerminalTitle, null, null);
+        yield return new(CommandId.StopCommand, L("Interrompi comando"), G(Key.C, Ctrl), G(Key.Pause, Ctrl));
+        yield return new(CommandId.StopCommandAlternate, L("Interrompi comando"), null, G(Key.Cancel, Ctrl), Hidden: true);
+        yield return new(CommandId.ToggleOutput, L("Mostra output dei comandi"), G(Key.O, Ctrl), G(Key.O, Ctrl));
+        yield return new(CommandId.ClearOutput, L("Cancella output"), G(Key.K, Cmd), G(Key.K, Ctrl));
+        yield return new(CommandId.OpenTerminalHere, OpenTerminalTitle, G(Key.T, Cmd | Alt), G(Key.T, Alt | Shift));
+        yield return new(CommandId.ToggleTypeIntoCommandLine, L("Scrivi nella riga di comando dai pannelli"), null, null);
+        // Go
+        yield return new(CommandId.LeftVolumes, L("Volumi del pannello sinistro"), G(Key.F1, Alt), G(Key.F1, Alt));
+        yield return new(CommandId.RightVolumes, L("Volumi del pannello destro"), G(Key.F2, Alt), G(Key.F2, Alt));
+        yield return new(CommandId.Back, L("Indietro"), G(Key.Left, Alt), G(Key.Left, Alt));
+        yield return new(CommandId.Forward, L("Avanti"), G(Key.Right, Alt), G(Key.Right, Alt));
+        yield return new(CommandId.Parent, L("Cartella superiore"), G(Key.Up, Cmd), G(Key.PageUp, Ctrl));
+        yield return new(CommandId.GoHome, L("Inizio"), G(Key.H, Cmd | Shift), G(Key.H, Ctrl | Shift));
+        yield return new(CommandId.GoDesktop, L("Scrivania"), G(Key.D, Cmd | Shift), G(Key.D, Ctrl | Shift));
+        yield return new(CommandId.GoDocuments, L("Documenti"), G(Key.O, Cmd | Shift), G(Key.O, Ctrl | Shift));
+        yield return new(CommandId.GoDownloads, L("Download"), G(Key.L, Cmd | Alt), G(Key.L, Ctrl | Shift));
+        yield return new(CommandId.GoApplications, L("Applicazioni"), G(Key.A, Cmd | Alt), null, Hidden: !OperatingSystem.IsMacOS());
+        yield return new(CommandId.GoRoot, L("Radice del disco"), G(Key.Oem2, Cmd), G(Key.Oem5, Ctrl));
+        yield return new(CommandId.GoToFolder, L("Vai alla cartella…"), G(Key.G, Cmd | Shift), G(Key.G, Ctrl | Shift));
+        yield return new(CommandId.RecentFolders, L("Cartelle recenti…"), G(Key.Down, Alt), G(Key.Down, Alt));
+        yield return new(CommandId.Bookmarks, L("Segnalibri"), G(Key.D, Ctrl), G(Key.D, Ctrl));
+        yield return new(CommandId.AddBookmark, L("Aggiungi ai segnalibri"), G(Key.D, Cmd), G(Key.B, Ctrl | Shift));
+        // App
+        yield return new(CommandId.Settings, L("Impostazioni…"), G(Key.OemComma, Cmd), G(Key.OemComma, Ctrl));
+        yield return new(CommandId.Quit, L("Esci da Trifora"), G(Key.Q, Cmd), G(Key.Q, Ctrl));
+        yield return new(CommandId.About, L("Informazioni su Trifora"), null, null);
+        yield return new(CommandId.Shortcuts, L("Scorciatoie da tastiera"), null, G(Key.F1));
+    }
+
+    private static string TrashTitle => OperatingSystem.IsWindows() ? L("Sposta nel Cestino di Windows") : L("Sposta nel Cestino");
+
+    private static string RevealTitle => OperatingSystem.IsMacOS() ? L("Mostra nel Finder")
+        : OperatingSystem.IsWindows() ? L("Mostra in Esplora file") : L("Mostra nel gestore dei file");
+
+    private static string RunInTerminalTitle => OperatingSystem.IsMacOS() ? L("Esegui nel Terminale") : L("Esegui in un terminale");
+
+    private static string OpenTerminalTitle => OperatingSystem.IsMacOS() ? L("Apri il Terminale qui") : L("Apri un terminale qui");
+
+    /// <summary>The menu bar, with only the commands Trifora has so far.</summary>
+    public static IReadOnlyList<MenuDefinition> Menus()
+    {
+        static CommandEntry C(CommandId id) => new(id);
+        var separator = new SeparatorEntry();
+        List<MenuEntry> file =
+        [
+            C(CommandId.Open), separator, C(CommandId.Edit), separator,
+            C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), separator,
+            C(CommandId.Trash), C(CommandId.Delete), separator,
+            new SubmenuEntry(L("Copia negli appunti"), [C(CommandId.CopyPath)]),
+            C(CommandId.Reveal),
+        ];
+        if (!OperatingSystem.IsMacOS())
+        {
+            file.Add(separator);
+            file.Add(C(CommandId.Settings));
+            file.Add(separator);
+            file.Add(C(CommandId.Quit));
+        }
+        List<MenuDefinition> menus =
+        [
+            new(L("File"), file),
+            new(L("Composizione"), [C(CommandId.CopyFiles), C(CommandId.PasteFiles)]),
+            new(L("Selezione"), [C(CommandId.MarkGroup), C(CommandId.UnmarkGroup), C(CommandId.InvertMarks), separator, C(CommandId.MarkAll), C(CommandId.UnmarkAll)]),
+            new(L("Vista"),
+            [
+                C(CommandId.Refresh), C(CommandId.QuickFilter), C(CommandId.ToggleHidden), separator,
+                C(CommandId.SortByName), C(CommandId.SortByExtension), C(CommandId.SortByDate), C(CommandId.SortBySize),
+                C(CommandId.CalculateFolderSizes), separator, C(CommandId.ToggleToolbar),
+            ]),
+            new(L("Pannelli"),
+            [
+                C(CommandId.NewTab), C(CommandId.OpenInNewTab), C(CommandId.CloseTab), C(CommandId.CloseOtherTabs), C(CommandId.ReopenClosedTab),
+                C(CommandId.NextTab), C(CommandId.PreviousTab), separator,
+                C(CommandId.SwitchPanel), C(CommandId.SwapPanels), C(CommandId.TargetEqualsSource),
+            ]),
+            new(L("Comandi"),
+            [
+                C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,
+                C(CommandId.RunCommand), C(CommandId.RunInTerminal), C(CommandId.StopCommand), separator,
+                C(CommandId.ToggleOutput), C(CommandId.ClearOutput), separator,
+                C(CommandId.OpenTerminalHere), separator, C(CommandId.ToggleTypeIntoCommandLine),
+            ]),
+            new(L("Vai"),
+            [
+                C(CommandId.LeftVolumes), C(CommandId.RightVolumes), separator,
+                C(CommandId.Back), C(CommandId.Forward), C(CommandId.Parent), separator,
+                C(CommandId.GoHome), C(CommandId.GoDesktop), C(CommandId.GoDocuments), C(CommandId.GoDownloads),
+                .. OperatingSystem.IsMacOS() ? new MenuEntry[] { C(CommandId.GoApplications) } : [],
+                C(CommandId.GoRoot), separator,
+                C(CommandId.GoToFolder), C(CommandId.RecentFolders), separator,
+                C(CommandId.Bookmarks), C(CommandId.AddBookmark),
+            ]),
+            new(L("Aiuto"), [C(CommandId.Shortcuts), .. OperatingSystem.IsMacOS() ? Array.Empty<MenuEntry>() : [C(CommandId.About)]]),
+        ];
+        return menus;
+    }
+
+    /// <summary>The command a key gesture stands for on this system, if any.</summary>
+    public static CommandId? ForGesture(Key key, KeyModifiers modifiers)
+    {
+        foreach (var info in All.Values)
+        {
+            if (info.Gesture is { } gesture && gesture.Key == key && gesture.KeyModifiers == modifiers)
+            {
+                return info.Id;
+            }
+        }
+        // The keypad's plus and minus, and the main keyboard's, both mark groups.
+        return (key, modifiers) switch
+        {
+            (Key.Add, KeyModifiers.Control or KeyModifiers.Meta) => CommandId.MarkGroup,
+            (Key.Subtract, KeyModifiers.Control or KeyModifiers.Meta) => CommandId.UnmarkGroup,
+            _ => null,
+        };
+    }
+
+    /// <summary>A gesture as shown in menus and in the list of shortcuts: ⌘⇧T on macOS, Ctrl+Shift+T elsewhere.</summary>
+    public static string Describe(KeyGesture gesture)
+    {
+        var key = gesture.Key switch
+        {
+            Key.Enter => OperatingSystem.IsMacOS() ? "↩" : "Enter",
+            Key.Back => OperatingSystem.IsMacOS() ? "⌫" : "Backspace",
+            Key.Delete => OperatingSystem.IsMacOS() ? "⌦" : L("Canc"),
+            Key.Up => "↑",
+            Key.Down => "↓",
+            Key.Left => "←",
+            Key.Right => "→",
+            Key.Tab => OperatingSystem.IsMacOS() ? "⇥" : "Tab",
+            Key.PageUp => OperatingSystem.IsMacOS() ? "⇞" : "PgUp",
+            Key.PageDown => OperatingSystem.IsMacOS() ? "⇟" : "PgDn",
+            Key.OemPlus or Key.Add => "+",
+            Key.OemMinus or Key.Subtract => "-",
+            Key.OemPeriod => ".",
+            Key.OemComma => ",",
+            Key.Oem2 => "/",
+            Key.Oem5 => "\\",
+            Key.Pause => "Pausa",
+            Key.Cancel => "Break",
+            _ => gesture.Key.ToString(),
+        };
+        var m = gesture.KeyModifiers;
+        if (OperatingSystem.IsMacOS())
+        {
+            return (m.HasFlag(KeyModifiers.Control) ? "⌃" : "") + (m.HasFlag(KeyModifiers.Alt) ? "⌥" : "")
+                + (m.HasFlag(KeyModifiers.Shift) ? "⇧" : "") + (m.HasFlag(KeyModifiers.Meta) ? "⌘" : "") + key;
+        }
+        var parts = new List<string>();
+        if (m.HasFlag(KeyModifiers.Control))
+        {
+            parts.Add("Ctrl");
+        }
+        if (m.HasFlag(KeyModifiers.Alt))
+        {
+            parts.Add("Alt");
+        }
+        if (m.HasFlag(KeyModifiers.Shift))
+        {
+            parts.Add(L("Maiusc"));
+        }
+        parts.Add(key);
+        return string.Join('+', parts);
+    }
+}

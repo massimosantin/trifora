@@ -1,0 +1,625 @@
+using Trifora.Core;
+
+namespace Trifora.App.Model;
+
+public enum Side { Left, Right }
+
+/// <summary>
+/// One tab of a panel: its folder, sort order and history, and while shown,
+/// its cursor, marks and quick filter.
+/// </summary>
+public sealed class PanelTab
+{
+    public PanelTab(string directory, FileSortOrder sort = default)
+    {
+        Directory = directory;
+        Sort = sort;
+    }
+
+    public string Directory { get; set; }
+    public FileSortOrder Sort { get; set; }
+    public List<string> Back { get; } = [];
+    public List<string> Forward { get; } = [];
+    public string? CursorName { get; set; }
+    public int TopRow { get; set; }
+    public HashSet<string> Marked { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, long> FolderSizes { get; } = new(StringComparer.Ordinal);
+    public string Filter { get; set; } = "";
+    public bool FilterOpen { get; set; }
+
+    public string Title => Paths.LastComponent(Directory);
+
+    public PanelTab Duplicate()
+    {
+        var copy = new PanelTab(Directory, Sort) { CursorName = CursorName };
+        copy.Back.AddRange(Back);
+        copy.Forward.AddRange(Forward);
+        return copy;
+    }
+}
+
+/// <summary>
+/// One of the two panels: its tabs, and the list of the tab shown with
+/// cursor, marks, sorting, quick filter, history and a watch on the folder.
+/// </summary>
+/// <remarks>Behaviour as in Bifora's <c>PanelViewController.swift</c> and <c>PaneController.swift</c>.</remarks>
+public sealed class FilePanel : IDisposable
+{
+    private readonly Action<Action> _post;
+    private List<FileItem> _all = [];
+    private List<FileItem> _items = [];
+    private FileSystemWatcher? _watcher;
+    private CancellationTokenSource? _refreshDelay;
+
+    /// <param name="post">Runs an action on the UI thread (the watcher reports on others).</param>
+    public FilePanel(Side side, IEnumerable<PanelTab> tabs, int selected, Action<Action> post)
+    {
+        Side = side;
+        _post = post;
+        Tabs.AddRange(tabs);
+        if (Tabs.Count == 0)
+        {
+            Tabs.Add(new PanelTab(Paths.Home));
+        }
+        SelectedIndex = Math.Clamp(selected, 0, Tabs.Count - 1);
+    }
+
+    public Side Side { get; }
+    public List<PanelTab> Tabs { get; } = [];
+    public int SelectedIndex { get; private set; }
+    public PanelTab Tab => Tabs[SelectedIndex];
+    public string Directory => Tab.Directory;
+
+    /// <summary>The rows shown: "..", folders, files, after the quick filter.</summary>
+    public IReadOnlyList<FileItem> Items => _items;
+
+    /// <summary>Every row of the folder, before the quick filter.</summary>
+    public IReadOnlyList<FileItem> AllItems => _all;
+
+    public int Cursor { get; private set; }
+    public FileItem? CursorItem => Cursor >= 0 && Cursor < _items.Count ? _items[Cursor] : null;
+    public string? Error { get; private set; }
+
+    /// <summary>Set by the workspace: whether hidden files are listed.</summary>
+    public bool ShowHidden { get; set; }
+
+    /// <summary>The tabs closed lately, the latest last, for Reopen Closed Tab.</summary>
+    public List<PanelTab> ClosedTabs { get; } = [];
+
+    /// <summary>Raised after anything shown changes: rows, cursor, marks, tabs.</summary>
+    public event Action? Changed;
+
+    /// <summary>Raised when the folder shown is a new one (not a refresh).</summary>
+    public event Action<string>? Visited;
+
+    /// <summary>Lets the tests and the UI wait for a refresh caused by the watcher.</summary>
+    public event Action? Refreshed;
+
+    public IReadOnlyCollection<string> Marked => Tab.Marked;
+
+    // Loading
+
+    /// <summary>Shows <paramref name="directory"/>; false (and the panel unchanged) when it cannot be read.</summary>
+    public bool Navigate(string directory, string? cursorName = null, bool recordHistory = true)
+    {
+        var target = Paths.Standardize(directory);
+        IReadOnlyList<FileItem> listed;
+        try
+        {
+            listed = DirectoryListing.Load(target, ShowHidden);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Error = e.Message;
+            Changed?.Invoke();
+            return false;
+        }
+        var tab = Tab;
+        var same = string.Equals(target, tab.Directory, Paths.Comparison);
+        if (!same)
+        {
+            if (recordHistory)
+            {
+                tab.Back.Add(tab.Directory);
+                tab.Forward.Clear();
+            }
+            tab.Directory = target;
+            tab.Marked.Clear();
+            tab.FolderSizes.Clear();
+            tab.Filter = "";
+            tab.FilterOpen = false;
+            tab.TopRow = 0;
+        }
+        Error = null;
+        Show(listed, cursorName ?? (same ? CursorItem?.Name : null));
+        Watch();
+        if (!same)
+        {
+            Visited?.Invoke(target);
+        }
+        return true;
+    }
+
+    /// <summary>Reads the folder again, keeping cursor and marks; falls back to the nearest existing ancestor.</summary>
+    public void Refresh()
+    {
+        var directory = Directory;
+        while (!System.IO.Directory.Exists(directory))
+        {
+            var parent = Paths.Parent(directory);
+            if (parent is null)
+            {
+                directory = Paths.Home;
+                break;
+            }
+            directory = parent;
+        }
+        if (!string.Equals(directory, Directory, Paths.Comparison))
+        {
+            // The folder went away: the nearest one still there, as Bifora does.
+            var child = Paths.LastComponent(FirstStepBelow(directory, Directory));
+            Navigate(directory, child, recordHistory: false);
+            return;
+        }
+        Navigate(directory, CursorItem?.Name, recordHistory: false);
+    }
+
+    private static string FirstStepBelow(string ancestor, string path)
+    {
+        var current = path;
+        for (var parent = Paths.Parent(current); parent is not null; parent = Paths.Parent(current))
+        {
+            if (string.Equals(parent, ancestor, Paths.Comparison))
+            {
+                return current;
+            }
+            current = parent;
+        }
+        return path;
+    }
+
+    /// <summary>Shows the tab selected without recording a visit: after switching tabs, or at launch.</summary>
+    public void ShowSelectedTab()
+    {
+        var tab = Tab;
+        if (!System.IO.Directory.Exists(tab.Directory))
+        {
+            // The folder of a tab may have gone since: the nearest existing ancestor.
+            var directory = tab.Directory;
+            while (!System.IO.Directory.Exists(directory) && Paths.Parent(directory) is { } parent)
+            {
+                directory = parent;
+            }
+            tab.Directory = System.IO.Directory.Exists(directory) ? directory : Paths.Home;
+        }
+        try
+        {
+            Show(DirectoryListing.Load(tab.Directory, ShowHidden), tab.CursorName);
+            Error = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Error = e.Message;
+            Show([], null);
+        }
+        Watch();
+    }
+
+    private void Show(IReadOnlyList<FileItem> listed, string? cursorName)
+    {
+        var tab = Tab;
+        var sorted = DirectoryListing.Sort(listed, tab.Sort, tab.FolderSizes);
+        var all = new List<FileItem>(sorted.Count + 1);
+        if (Paths.Parent(tab.Directory) is not null)
+        {
+            all.Add(FileItem.ParentEntry(tab.Directory));
+        }
+        all.AddRange(sorted);
+        _all = all;
+        var names = all.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+        tab.Marked.IntersectWith(names);
+        foreach (var gone in tab.FolderSizes.Keys.Where(k => !names.Contains(k)).ToList())
+        {
+            tab.FolderSizes.Remove(gone);
+        }
+        ApplyFilter(cursorName);
+    }
+
+    private void ApplyFilter(string? cursorName)
+    {
+        var tab = Tab;
+        var previousRow = Cursor;
+        _items = tab.Filter.Trim().Length == 0
+            ? _all
+            : _all.Where(i => i.IsParentEntry || QuickFilter.Matches(i.Name, tab.Filter)).ToList();
+        var index = cursorName is null ? -1 : _items.FindIndex(i => i.Name == cursorName);
+        if (index < 0 && cursorName is not null)
+        {
+            index = _items.FindIndex(i => string.Equals(i.Name, cursorName, Paths.Comparison));
+        }
+        Cursor = index >= 0 ? index : Math.Clamp(previousRow, 0, Math.Max(0, _items.Count - 1));
+        tab.CursorName = CursorItem?.Name;
+        Changed?.Invoke();
+    }
+
+    // Watching the folder
+
+    private void Watch()
+    {
+        _watcher?.Dispose();
+        _watcher = null;
+        try
+        {
+            var watcher = new FileSystemWatcher(Directory)
+            {
+                IncludeSubdirectories = false,
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size
+                    | NotifyFilters.LastWrite | NotifyFilters.Attributes,
+            };
+            watcher.Created += (_, _) => ScheduleRefresh();
+            watcher.Deleted += (_, _) => ScheduleRefresh();
+            watcher.Renamed += (_, _) => ScheduleRefresh();
+            watcher.Changed += (_, _) => ScheduleRefresh();
+            watcher.Error += (_, _) => ScheduleRefresh();
+            watcher.EnableRaisingEvents = true;
+            _watcher = watcher;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            // Some volumes cannot be watched: the list refreshes after each operation only.
+        }
+    }
+
+    /// <summary>Changes come in bursts: one refresh a quarter of a second after the last.</summary>
+    private void ScheduleRefresh()
+    {
+        var delay = new CancellationTokenSource();
+        Interlocked.Exchange(ref _refreshDelay, delay)?.Cancel();
+        _ = Task.Delay(250, delay.Token).ContinueWith(t =>
+        {
+            if (!t.IsCanceled)
+            {
+                _post(() =>
+                {
+                    Refresh();
+                    Refreshed?.Invoke();
+                });
+            }
+        }, TaskScheduler.Default);
+    }
+
+    // Cursor and marks
+
+    public void SetCursor(int row)
+    {
+        if (_items.Count == 0)
+        {
+            return;
+        }
+        Cursor = Math.Clamp(row, 0, _items.Count - 1);
+        Tab.CursorName = CursorItem?.Name;
+        Changed?.Invoke();
+    }
+
+    public void SetCursor(string name)
+    {
+        var index = _items.FindIndex(i => i.Name == name);
+        if (index >= 0)
+        {
+            SetCursor(index);
+        }
+    }
+
+    /// <summary>Marks or unmarks the row and moves the cursor by <paramref name="advance"/>.</summary>
+    public void ToggleMark(int row, int advance)
+    {
+        if (row < 0 || row >= _items.Count)
+        {
+            return;
+        }
+        var item = _items[row];
+        if (!item.IsParentEntry && !Tab.Marked.Remove(item.Name))
+        {
+            Tab.Marked.Add(item.Name);
+        }
+        Cursor = Math.Clamp(row + advance, 0, _items.Count - 1);
+        Tab.CursorName = CursorItem?.Name;
+        Changed?.Invoke();
+    }
+
+    public bool IsMarked(FileItem item) => Tab.Marked.Contains(item.Name);
+
+    public void MarkAll(bool marked)
+    {
+        if (marked)
+        {
+            foreach (var item in _items.Where(i => !i.IsParentEntry))
+            {
+                Tab.Marked.Add(item.Name);
+            }
+        }
+        else
+        {
+            Tab.Marked.Clear();
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>Select Group / Deselect Group: the names that match the pattern, folders included.</summary>
+    public void MarkGroup(string pattern, bool marked)
+    {
+        foreach (var item in _items.Where(i => !i.IsParentEntry && Wildcard.Matches(i.Name, pattern)))
+        {
+            if (marked)
+            {
+                Tab.Marked.Add(item.Name);
+            }
+            else
+            {
+                Tab.Marked.Remove(item.Name);
+            }
+        }
+        Changed?.Invoke();
+    }
+
+    public void InvertMarks()
+    {
+        foreach (var item in _items.Where(i => !i.IsParentEntry))
+        {
+            if (!Tab.Marked.Remove(item.Name))
+            {
+                Tab.Marked.Add(item.Name);
+            }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// What a command acts on: the marked rows shown, or else the row under
+    /// the cursor (never ".."). Marked rows hidden by the quick filter are left out.
+    /// </summary>
+    public IReadOnlyList<FileItem> Targets()
+    {
+        var marked = _items.Where(i => !i.IsParentEntry && Tab.Marked.Contains(i.Name)).ToList();
+        if (marked.Count > 0)
+        {
+            return marked;
+        }
+        return CursorItem is { IsParentEntry: false } item ? [item] : [];
+    }
+
+    /// <summary>The size shown for a row: a file's, or a folder's once computed.</summary>
+    public long? SizeOf(FileItem item) =>
+        item.IsDirectory ? (Tab.FolderSizes.TryGetValue(item.Name, out var size) ? size : null) : item.Size;
+
+    /// <summary>Computes the size of a folder in the background, then shows it.</summary>
+    public void ComputeSize(FileItem folder)
+    {
+        var tab = Tab;
+        var path = folder.Path;
+        _ = Task.Run(() =>
+        {
+            var size = FileOperation.TreeSize(path);
+            _post(() =>
+            {
+                tab.FolderSizes[folder.Name] = size;
+                if (ReferenceEquals(tab, Tab))
+                {
+                    if (tab.Sort.Key == SortKey.Size)
+                    {
+                        Show(_all.Where(i => !i.IsParentEntry).ToList(), CursorItem?.Name);
+                    }
+                    else
+                    {
+                        Changed?.Invoke();
+                    }
+                }
+            });
+        });
+    }
+
+    // Sorting, hidden files, quick filter
+
+    public void SetSort(FileSortOrder sort)
+    {
+        Tab.Sort = sort;
+        Show(_all.Where(i => !i.IsParentEntry).ToList(), CursorItem?.Name);
+    }
+
+    /// <summary>A click on a column header: that key, or the other direction when already sorted by it.</summary>
+    public void SortBy(SortKey key) =>
+        SetSort(Tab.Sort.Key == key ? Tab.Sort with { Descending = !Tab.Sort.Descending } : new FileSortOrder(key));
+
+    public void SetFilter(string text)
+    {
+        Tab.Filter = text;
+        ApplyFilter(CursorItem?.Name);
+    }
+
+    public void SetFilterOpen(bool open)
+    {
+        Tab.FilterOpen = open;
+        if (!open)
+        {
+            Tab.Filter = "";
+        }
+        ApplyFilter(CursorItem?.Name);
+    }
+
+    // History
+
+    public bool CanGoBack => Tab.Back.Count > 0;
+    public bool CanGoForward => Tab.Forward.Count > 0;
+    public bool CanGoUp => Paths.Parent(Directory) is not null;
+
+    public void GoBack()
+    {
+        var tab = Tab;
+        while (tab.Back.Count > 0)
+        {
+            var target = tab.Back[^1];
+            tab.Back.RemoveAt(tab.Back.Count - 1);
+            var from = tab.Directory;
+            if (Navigate(target, recordHistory: false))
+            {
+                tab.Forward.Add(from);
+                return;
+            }
+        }
+    }
+
+    public void GoForward()
+    {
+        var tab = Tab;
+        while (tab.Forward.Count > 0)
+        {
+            var target = tab.Forward[^1];
+            tab.Forward.RemoveAt(tab.Forward.Count - 1);
+            var from = tab.Directory;
+            if (Navigate(target, recordHistory: false))
+            {
+                tab.Back.Add(from);
+                return;
+            }
+        }
+    }
+
+    /// <summary>The parent folder, with the cursor on the folder we came from.</summary>
+    public void GoUp()
+    {
+        if (Paths.Parent(Directory) is { } parent)
+        {
+            Navigate(parent, Paths.LastComponent(Directory));
+        }
+    }
+
+    // Tabs
+
+    public void SelectTab(int index)
+    {
+        if (index < 0 || index >= Tabs.Count || index == SelectedIndex)
+        {
+            return;
+        }
+        Tab.CursorName = CursorItem?.Name;
+        SelectedIndex = index;
+        ShowSelectedTab();
+    }
+
+    public void NewTab(string? directory = null, int? at = null)
+    {
+        var tab = new PanelTab(directory ?? Directory, Tab.Sort);
+        Tab.CursorName = CursorItem?.Name;
+        var index = at ?? SelectedIndex + 1;
+        Tabs.Insert(index, tab);
+        SelectedIndex = index;
+        ShowSelectedTab();
+        Visited?.Invoke(tab.Directory);
+    }
+
+    public void InsertTab(PanelTab tab, int index)
+    {
+        Tab.CursorName = CursorItem?.Name;
+        index = Math.Clamp(index, 0, Tabs.Count);
+        Tabs.Insert(index, tab);
+        SelectedIndex = index;
+        ShowSelectedTab();
+    }
+
+    /// <summary>Closes a tab; the last one cannot be closed.</summary>
+    public bool CloseTab(int index)
+    {
+        if (Tabs.Count <= 1 || index < 0 || index >= Tabs.Count)
+        {
+            return false;
+        }
+        var closed = Tabs[index];
+        closed.CursorName = index == SelectedIndex ? CursorItem?.Name : closed.CursorName;
+        ClosedTabs.Add(closed);
+        if (ClosedTabs.Count > 20)
+        {
+            ClosedTabs.RemoveAt(0);
+        }
+        Tabs.RemoveAt(index);
+        if (index < SelectedIndex || SelectedIndex >= Tabs.Count)
+        {
+            SelectedIndex = Math.Max(0, SelectedIndex - 1);
+        }
+        ShowSelectedTab();
+        return true;
+    }
+
+    public void CloseOtherTabs(int keep)
+    {
+        if (keep < 0 || keep >= Tabs.Count)
+        {
+            return;
+        }
+        var kept = Tabs[keep];
+        foreach (var tab in Tabs.Where(t => !ReferenceEquals(t, kept)))
+        {
+            ClosedTabs.Add(tab);
+        }
+        Tabs.Clear();
+        Tabs.Add(kept);
+        SelectedIndex = 0;
+        ShowSelectedTab();
+    }
+
+    public void CloseTabsToTheRight(int index)
+    {
+        while (Tabs.Count > index + 1)
+        {
+            ClosedTabs.Add(Tabs[^1]);
+            Tabs.RemoveAt(Tabs.Count - 1);
+        }
+        SelectedIndex = Math.Min(SelectedIndex, Tabs.Count - 1);
+        ShowSelectedTab();
+    }
+
+    public bool ReopenClosedTab()
+    {
+        if (ClosedTabs.Count == 0)
+        {
+            return false;
+        }
+        var tab = ClosedTabs[^1];
+        ClosedTabs.RemoveAt(ClosedTabs.Count - 1);
+        InsertTab(tab, SelectedIndex + 1);
+        return true;
+    }
+
+    public void MoveTab(int from, int to)
+    {
+        if (from < 0 || from >= Tabs.Count)
+        {
+            return;
+        }
+        var selected = Tab;
+        var tab = Tabs[from];
+        Tabs.RemoveAt(from);
+        to = Math.Clamp(to > from ? to - 1 : to, 0, Tabs.Count);
+        Tabs.Insert(to, tab);
+        SelectedIndex = Tabs.IndexOf(selected);
+        Changed?.Invoke();
+    }
+
+    public void SelectNextTab(int offset)
+    {
+        if (Tabs.Count > 1)
+        {
+            SelectTab(((SelectedIndex + offset) % Tabs.Count + Tabs.Count) % Tabs.Count);
+        }
+    }
+
+    public SavedSide Save() => new(
+        Tabs.Select(t => new SavedTab(t.Directory, t.Sort.Key, t.Sort.Descending)).ToList(),
+        SelectedIndex);
+
+    public void Dispose()
+    {
+        _watcher?.Dispose();
+        _refreshDelay?.Cancel();
+        _refreshDelay?.Dispose();
+    }
+}

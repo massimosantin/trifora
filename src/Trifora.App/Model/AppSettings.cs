@@ -1,0 +1,127 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Trifora.Core;
+
+namespace Trifora.App.Model;
+
+/// <summary>One tab as kept between launches.</summary>
+public sealed record SavedTab(string Path, SortKey SortKey = SortKey.Name, bool Descending = false);
+
+/// <summary>The tabs of one side.</summary>
+public sealed record SavedSide(IReadOnlyList<SavedTab> Tabs, int Selected = 0);
+
+/// <summary>
+/// Everything Trifora remembers between launches, in one JSON file in the
+/// settings folder of the system: window and divider, tabs, formats, language,
+/// theme and fonts, bookmarks, recent folders, command history.
+/// </summary>
+public sealed class AppSettings
+{
+    // Window
+    public double? WindowX { get; set; }
+    public double? WindowY { get; set; }
+    public double WindowWidth { get; set; } = 1100;
+    public double WindowHeight { get; set; } = 700;
+    public bool WindowMaximized { get; set; }
+    public double DividerRatio { get; set; } = 0.5;
+    public bool ToolbarVisible { get; set; } = true;
+    public double OutputHeight { get; set; } = 180;
+
+    // Panels
+    public SavedSide? Left { get; set; }
+    public SavedSide? Right { get; set; }
+    public bool RightIsActive { get; set; }
+    public bool ShowHidden { get; set; }
+    public bool TypeIntoCommandLine { get; set; } = true;
+
+    // Formats and language
+    public DateStyle DateStyle { get; set; } = DateStyle.DayMonthYear;
+    public string CustomDatePattern { get; set; } = "dd/MM/yyyy HH:mm";
+    public NumberStyle NumberStyle { get; set; } = NumberStyle.System;
+    public SizeStyle SizeStyle { get; set; } = SizeStyle.Abbreviated;
+    public string Language { get; set; } = Localization.System;
+
+    // Appearance
+    public string ThemeId { get; set; } = Theme.SystemId;
+    public List<Theme> UserThemes { get; set; } = [];
+    /// <summary>"system", "light" or "dark".</summary>
+    public string Appearance { get; set; } = "system";
+    public string? PanelFont { get; set; }
+    public double PanelFontSize { get; set; } = 13;
+    public string? CommandFont { get; set; }
+    public double CommandFontSize { get; set; } = 13;
+    public string AppearancePage { get; set; } = "theme";
+
+    // Lists
+    public List<Dictionary<string, string>> Bookmarks { get; set; } = [];
+    public List<string> RecentFolders { get; set; } = [];
+    public List<string> CommandHistory { get; set; } = [];
+
+    // Shell (Windows: "powershell" or "cmd")
+    public string WindowsShell { get; set; } = "powershell";
+    public string SettingsPage { get; set; } = "";
+
+    public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
+
+    /// <summary>The folder that keeps Trifora's settings on this system.</summary>
+    public static string Folder
+    {
+        get
+        {
+            if (Environment.GetEnvironmentVariable("TRIFORA_SETTINGS_DIR") is { Length: > 0 } custom)
+            {
+                return custom;
+            }
+            if (OperatingSystem.IsMacOS())
+            {
+                return Path.Combine(Paths.Home, "Library", "Application Support", "Trifora");
+            }
+            if (OperatingSystem.IsWindows())
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Trifora");
+            }
+            var config = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            return Path.Combine(string.IsNullOrEmpty(config) ? Path.Combine(Paths.Home, ".config") : config, "trifora");
+        }
+    }
+
+    public static string FilePath => Path.Combine(Folder, "settings.json");
+
+    public static AppSettings Load(string? file = null)
+    {
+        file ??= FilePath;
+        try
+        {
+            if (File.Exists(file))
+            {
+                return JsonSerializer.Deserialize(File.ReadAllText(file), SettingsJson.Default.AppSettings) ?? new AppSettings();
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Damaged or unreadable: start from the defaults, keep the file for inspection.
+        }
+        return new AppSettings();
+    }
+
+    /// <summary>Writes the settings atomically: a new file, then a rename.</summary>
+    public void Save(string? file = null)
+    {
+        file ??= FilePath;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var temporary = file + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this, SettingsJson.Default.AppSettings));
+            File.Move(temporary, file, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Not being able to save settings must never stop the app.
+        }
+    }
+}
+
+[JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(AppSettings))]
+internal sealed partial class SettingsJson : JsonSerializerContext;

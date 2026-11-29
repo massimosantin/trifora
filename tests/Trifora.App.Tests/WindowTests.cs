@@ -1,0 +1,112 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Trifora.App.Model;
+using Trifora.App.Views;
+
+namespace Trifora.App.Tests;
+
+/// <summary>The window, driven by keys as a user would, without a screen.</summary>
+public class WindowTests
+{
+    private static MainWindow Open(Bench bench)
+    {
+        var window = new MainWindow(bench.Workspace);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    [AvaloniaFact]
+    public void Shows_two_panels_a_command_line_and_function_keys()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        Assert.Equal(2, window.GetVisualDescendants().OfType<FileListControl>().Count());
+        Assert.Contains(window.GetVisualDescendants().OfType<FunctionKeyBar>(), _ => true);
+        Assert.True(window.LeftPane.List.IsActivePanel);
+        Assert.False(window.RightPane.List.IsActivePanel);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Typing_in_a_panel_goes_to_the_command_line_and_the_panel_keeps_the_keyboard()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        window.LeftPane.List.Focus();
+        window.KeyTextInput("ls -la");
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("ls -la", bench.Workspace.CommandText);
+        Assert.True(window.LeftPane.List.IsFocused);
+        window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        Assert.Equal("ls -l", bench.Workspace.CommandText);
+        window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
+        Assert.Equal("", bench.Workspace.CommandText);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Keys_move_the_cursor_mark_and_switch_panels()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("left/a.txt");
+            b.File("left/b.txt");
+            b.File("left/c.txt");
+        });
+        var window = Open(bench);
+        var list = window.LeftPane.List;
+        list.Focus();
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Assert.Equal("a.txt", bench.Left.CursorItem?.Name);
+        window.KeyPress(Key.Insert, RawInputModifiers.None, PhysicalKey.Insert, null);
+        Assert.Contains("a.txt", bench.Left.Marked);
+        Assert.Equal("b.txt", bench.Left.CursorItem?.Name);
+        window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        Assert.Contains("b.txt", bench.Left.Marked);
+        Assert.Equal("", bench.Workspace.CommandText);
+        window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
+        Assert.Equal("c.txt", bench.Left.CursorItem?.Name);
+        window.KeyPress(Key.Tab, RawInputModifiers.None, PhysicalKey.Tab, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
+        Assert.True(window.RightPane.List.IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Function_keys_say_what_they_do_with_shift()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        var bar = window.FunctionKeys;
+        string Label(int index) => ((TextBlock)((Button)bar.Children[index]).Content!).Text!;
+        Assert.StartsWith("F6", Label(4), StringComparison.Ordinal);
+        var plain = Label(4);
+        bar.Update(KeyModifiers.Shift);
+        Assert.NotEqual(plain, Label(4));
+        Assert.False(((Button)bar.Children[1]).IsEnabled);
+        bar.Update(KeyModifiers.None);
+        Assert.Equal(plain, Label(4));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Enter_on_a_folder_opens_it()
+    {
+        using var bench = new Bench(b => b.Dir("left/Docs"));
+        var window = Open(bench);
+        window.LeftPane.List.Focus();
+        bench.Left.SetCursor("Docs");
+        window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(bench.PathOf("left/Docs"), bench.Left.Directory);
+        window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
+        Assert.Equal(bench.PathOf("left"), bench.Left.Directory);
+        window.Close();
+    }
+}

@@ -5,8 +5,14 @@ using static Trifora.Core.Texts;
 namespace Trifora.Platform.Windows;
 
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsPlatform : IPlatform
+internal sealed partial class WindowsPlatform : IPlatform
 {
+    public void Beep() => MessageBeep(0xFFFFFFFF);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool MessageBeep(uint type);
+
     public PlatformKind Kind => PlatformKind.Windows;
 
     public ShellInfo Shell { get; } = FindShell();

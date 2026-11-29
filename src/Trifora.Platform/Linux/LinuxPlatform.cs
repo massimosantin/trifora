@@ -14,6 +14,21 @@ internal sealed class LinuxPlatform : IPlatform
 
     public string FileManagerName => L("Gestore dei file");
 
+    /// <summary>The desktops give no common call for the alert sound: the canberra player when there is one.</summary>
+    public void Beep()
+    {
+        if (Launcher.Find("canberra-gtk-play") is { } player)
+        {
+            try
+            {
+                Launcher.Start(player, "-i", "bell");
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+            }
+        }
+    }
+
     public void MoveToTrash(string path) => FreedesktopTrash.MoveToTrash(path);
 
     public void Open(string path) => Launcher.Start("xdg-open", path);

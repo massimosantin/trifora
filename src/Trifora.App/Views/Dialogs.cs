@@ -1,0 +1,253 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Threading;
+using Trifora.App.Model;
+using Trifora.Core;
+using static Trifora.Core.Texts;
+
+namespace Trifora.App.Views;
+
+/// <summary>The dialogs of Trifora, as small modal windows over the main one.</summary>
+public sealed class Dialogs(Window owner) : IDialogs
+{
+    public async Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false)
+    {
+        var box = new TextBox { Text = initial, MinWidth = 420 };
+        var dialog = new DialogWindow(title, message, box, [(okTitle, "ok", true, false), (L("Annulla"), "cancel", false, true)]);
+        dialog.Opened += (_, _) =>
+        {
+            box.Focus();
+            var dot = initial.LastIndexOf('.');
+            if (selectBaseName && dot > 0)
+            {
+                box.SelectionStart = 0;
+                box.SelectionEnd = dot;
+            }
+            else
+            {
+                box.SelectAll();
+            }
+        };
+        await dialog.ShowDialog(owner);
+        return dialog.Result == "ok" ? box.Text ?? "" : null;
+    }
+
+    public async Task<bool> Confirm(string title, string message, string okTitle, bool destructive = false)
+    {
+        var dialog = new DialogWindow(title, message, null, [(okTitle, "ok", !destructive, false), (L("Annulla"), "cancel", destructive, true)], destructiveFirst: destructive);
+        await dialog.ShowDialog(owner);
+        return dialog.Result == "ok";
+    }
+
+    public async Task<FileOperation.ConflictChoice> AskConflict(string name, string folder, string existing, string incoming)
+    {
+        var dialog = new DialogWindow(L("«%@» esiste già", name), L("In %@\n\nEsistente: %@\nNuovo: %@", folder, existing, incoming), null,
+        [
+            (L("Sovrascrivi"), "overwrite", true, false), (L("Sovrascrivi tutti"), "overwriteAll", false, false),
+            (L("Salta"), "skip", false, false), (L("Salta tutti"), "skipAll", false, false), (L("Annulla"), "cancel", false, true),
+        ]);
+        await dialog.ShowDialog(owner);
+        return dialog.Result switch
+        {
+            "overwrite" => FileOperation.ConflictChoice.Overwrite,
+            "overwriteAll" => FileOperation.ConflictChoice.OverwriteAll,
+            "skip" => FileOperation.ConflictChoice.Skip,
+            "skipAll" => FileOperation.ConflictChoice.SkipAll,
+            _ => FileOperation.ConflictChoice.Cancel,
+        };
+    }
+
+    public async Task<FileOperation.ErrorChoice> AskError(string name, string message)
+    {
+        var dialog = new DialogWindow(L("Errore su «%@»", name), message, null,
+            [(L("Salta"), "skip", true, false), (L("Salta tutti"), "skipAll", false, false), (L("Annulla"), "cancel", false, true)]);
+        await dialog.ShowDialog(owner);
+        return dialog.Result switch
+        {
+            "skip" => FileOperation.ErrorChoice.Skip,
+            "skipAll" => FileOperation.ErrorChoice.SkipAll,
+            _ => FileOperation.ErrorChoice.Cancel,
+        };
+    }
+
+    public async Task<FileOperation.TrashChoice> AskTrashFailed(string name, string message)
+    {
+        var text = message + "\n\n" + L("Su questo volume il Cestino potrebbe non esistere, come capita con i volumi di rete. Eliminarlo definitivamente? L'operazione non può essere annullata.");
+        // Return must not delete: the default is to leave the file there.
+        var dialog = new DialogWindow(L("Impossibile spostare «%@» nel Cestino", name), text, null,
+        [
+            (L("Elimina"), "delete", false, false), (L("Elimina tutti"), "deleteAll", false, false),
+            (L("Salta"), "skip", true, false), (L("Annulla"), "cancel", false, true),
+        ], destructiveFirst: true);
+        await dialog.ShowDialog(owner);
+        return dialog.Result switch
+        {
+            "delete" => FileOperation.TrashChoice.Delete,
+            "deleteAll" => FileOperation.TrashChoice.DeleteAll,
+            "skip" => FileOperation.TrashChoice.Skip,
+            _ => FileOperation.TrashChoice.Cancel,
+        };
+    }
+
+    public async Task ShowError(string message)
+    {
+        var dialog = new DialogWindow(L("Operazione non riuscita"), message, null, [("OK", "ok", true, true)]);
+        await dialog.ShowDialog(owner);
+    }
+
+    public Task Inform(string title, string message)
+    {
+        var dialog = new DialogWindow(title, message, null, [("OK", "ok", true, true)]);
+        return dialog.ShowDialog(owner);
+    }
+
+    public IProgressSheet BeginProgress(string title, Action cancel) => new ProgressSheet(owner, title, cancel);
+
+    public void Beep() => Trifora.Platform.CurrentPlatform.Instance.Beep();
+}
+
+/// <summary>A modal window with a title, a message, an optional control and a row of buttons.</summary>
+public sealed class DialogWindow : Window
+{
+    /// <param name="buttons">Title, result, whether Return chooses it, whether Esc chooses it.</param>
+    public DialogWindow(string title, string message, Control? content, IReadOnlyList<(string Title, string Result, bool IsDefault, bool IsCancel)> buttons, bool destructiveFirst = false)
+    {
+        Title = title;
+        SizeToContent = SizeToContent.WidthAndHeight;
+        CanResize = false;
+        ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        MinWidth = 360;
+        MaxWidth = 640;
+
+        var stack = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
+        stack.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, FontSize = 15, TextWrapping = TextWrapping.Wrap });
+        if (message.Length > 0)
+        {
+            stack.Children.Add(new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 600 });
+        }
+        if (content is not null)
+        {
+            stack.Children.Add(content);
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var (buttonTitle, result, isDefault, isCancel) in buttons)
+        {
+            var button = new Button { Content = buttonTitle, IsDefault = isDefault, IsCancel = isCancel, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            if (isDefault)
+            {
+                button.Classes.Add("accent");
+            }
+            if (destructiveFirst && result is "ok" or "delete" or "deleteAll")
+            {
+                button.Foreground = Brushes.Firebrick;
+            }
+            button.Click += (_, _) =>
+            {
+                Result = result;
+                Close();
+            };
+            row.Children.Add(button);
+        }
+        stack.Children.Add(row);
+        Content = stack;
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                Result = buttons.FirstOrDefault(b => b.IsCancel).Result;
+                Close();
+                e.Handled = true;
+            }
+        };
+    }
+
+    /// <summary>The result of the button pressed; null when the window was closed otherwise.</summary>
+    public string? Result { get; private set; }
+}
+
+/// <summary>The progress of an operation: appears only after a moment, says the file in hand, can stop it.</summary>
+public sealed class ProgressSheet : IProgressSheet
+{
+    private readonly Window _owner;
+    private readonly string _title;
+    private readonly Action _cancel;
+    private readonly DispatcherTimer _delay;
+    private Window? _window;
+    private ProgressBar? _bar;
+    private TextBlock? _name;
+    private FileOperation.Progress? _last;
+    private bool _closed;
+
+    public ProgressSheet(Window owner, string title, Action cancel)
+    {
+        _owner = owner;
+        _title = title;
+        _cancel = cancel;
+        _delay = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) => Show());
+        _delay.Start();
+    }
+
+    private void Show()
+    {
+        _delay.Stop();
+        if (_closed)
+        {
+            return;
+        }
+        _bar = new ProgressBar { Minimum = 0, Maximum = 1, Width = 380, IsIndeterminate = true };
+        _name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Width = 380 };
+        var cancel = new Button { Content = L("Annulla"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
+        cancel.Click += (_, _) => _cancel();
+        _window = new Window
+        {
+            Title = _title,
+            SizeToContent = SizeToContent.WidthAndHeight,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(20),
+                Spacing = 10,
+                Children = { new TextBlock { Text = _title, FontWeight = FontWeight.SemiBold }, _bar, _name, cancel },
+            },
+        };
+        _window.Closing += (_, e) =>
+        {
+            if (!_closed)
+            {
+                // Closing the window is asking to stop.
+                _cancel();
+                e.Cancel = true;
+            }
+        };
+        if (_last is not null)
+        {
+            Update(_last);
+        }
+        _window.Show(_owner);
+    }
+
+    public void Update(FileOperation.Progress progress)
+    {
+        _last = progress;
+        if (_bar is null || _name is null)
+        {
+            return;
+        }
+        _bar.IsIndeterminate = progress.Fraction is null;
+        _bar.Value = progress.Fraction ?? 0;
+        _name.Text = progress.CurrentName;
+    }
+
+    public void Close()
+    {
+        _closed = true;
+        _delay.Stop();
+        _window?.Close();
+    }
+}

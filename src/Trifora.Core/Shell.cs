@@ -363,7 +363,14 @@ public sealed class ShellCommand
             await process.WaitForExitAsync().ConfigureAwait(false);
             // A background job may keep the pipes open for ever: collect what
             // is already there and stop listening.
-            await Task.WhenAny(Task.WhenAll(output, errors), Task.Delay(250)).ConfigureAwait(false);
+            try
+            {
+                await Task.WhenAll(output, errors).WaitAsync(TimeSpan.FromMilliseconds(250)).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                // Still open: the background job keeps it.
+            }
             Finish(process);
         });
     }

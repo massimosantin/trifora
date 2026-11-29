@@ -6,8 +6,13 @@ using static Trifora.Core.Texts;
 namespace Trifora.Platform.MacOS;
 
 [SupportedOSPlatform("macos")]
-internal sealed class MacPlatform : IPlatform
+internal sealed partial class MacPlatform : IPlatform
 {
+    public void Beep() => NSBeep();
+
+    [System.Runtime.InteropServices.LibraryImport("/System/Library/Frameworks/AppKit.framework/AppKit")]
+    private static partial void NSBeep();
+
     public PlatformKind Kind => PlatformKind.MacOS;
 
     public ShellInfo Shell { get; } = UnixShell.FromEnvironment("/bin/zsh");

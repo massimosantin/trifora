@@ -1,0 +1,1006 @@
+using System.Globalization;
+using SortKey = Trifora.Core.SortKey;
+using System.Text;
+using Trifora.Core;
+using Trifora.Platform;
+using static Trifora.Core.Texts;
+
+namespace Trifora.App.Model;
+
+/// <summary>What the window has to do for a command: show a menu, move the keyboard, open a window.</summary>
+public enum UiRequest
+{
+    FocusCommandLine, FocusPanel, ShowQuickFilter, LeftVolumes, RightVolumes, RecentFolders, Bookmarks,
+    Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
+}
+
+/// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
+public enum OutputKind { Command, Text, Failure, Note }
+
+public sealed record OutputPiece(string Text, OutputKind Kind);
+
+/// <summary>
+/// The two panels and everything they share: the active side, the
+/// commands, file operations, the command line and its output, bookmarks
+/// and recent folders, the settings. No controls: the window shows it, the
+/// tests drive it.
+/// </summary>
+/// <remarks>The work of Bifora's <c>MainWindowController.swift</c> without AppKit.</remarks>
+public sealed class Workspace : IDisposable
+{
+    private readonly IDialogs _dialogs;
+    private readonly Action<Action> _post;
+    private ShellCommand? _running;
+    private string _commandText = "";
+    private int _outputLength;
+    private const int OutputLimit = 400_000;
+
+    public Workspace(AppSettings settings, IDialogs dialogs, IPlatform platform, Action<Action> post)
+    {
+        Settings = settings;
+        _dialogs = dialogs;
+        Platform = platform;
+        _post = post;
+        Bookmarks = BookmarkList.Decode(settings.Bookmarks);
+        Recent = new FolderHistory(settings.RecentFolders);
+        History = new CommandHistory(settings.CommandHistory);
+        Formatter = new FileFormatter(settings.Formats, FormatCulture());
+        Left = MakePanel(Side.Left, settings.Left);
+        Right = MakePanel(Side.Right, settings.Right);
+        ActiveSide = settings.RightIsActive ? Side.Right : Side.Left;
+    }
+
+    public AppSettings Settings { get; }
+    public IPlatform Platform { get; }
+    public FilePanel Left { get; }
+    public FilePanel Right { get; }
+    public Side ActiveSide { get; private set; }
+    public FilePanel Active => ActiveSide == Side.Left ? Left : Right;
+    public FilePanel Other => ActiveSide == Side.Left ? Right : Left;
+    public FilePanel Panel(Side side) => side == Side.Left ? Left : Right;
+
+    public BookmarkList Bookmarks { get; }
+    public FolderHistory Recent { get; }
+    public CommandHistory History { get; }
+    public FileFormatter Formatter { get; private set; }
+    public bool OperationRunning { get; private set; }
+    public bool OutputVisible { get; private set; }
+    public List<OutputPiece> Output { get; } = [];
+    public bool CommandRunning => _running is not null;
+
+    /// <summary>Raised when something the window shows changes: the active side, a setting, the command line.</summary>
+    public event Action? Changed;
+
+    public event Action<UiRequest>? Requested;
+
+    /// <summary>A new piece of output, appended to <see cref="Output"/>.</summary>
+    public event Action<OutputPiece>? OutputAppended;
+
+    /// <summary>Raised when the start of the output was dropped to keep it within bounds.</summary>
+    public event Action? OutputTrimmed;
+
+    private FilePanel MakePanel(Side side, SavedSide? saved)
+    {
+        var tabs = saved?.Tabs.Select(t => new PanelTab(t.Path, new FileSortOrder(t.SortKey, t.Descending))) ?? [new PanelTab(Paths.Home)];
+        var panel = new FilePanel(side, tabs, saved?.Selected ?? 0, _post) { ShowHidden = Settings.ShowHidden };
+        panel.Visited += directory => Recent.Add(directory);
+        return panel;
+    }
+
+    /// <summary>Shows both panels' tabs; called once the window is up.</summary>
+    public void Start()
+    {
+        Left.ShowSelectedTab();
+        Right.ShowSelectedTab();
+        Recent.Add(Active.Directory);
+    }
+
+    /// <summary>The culture for month names and the system formats: the interface's language, the system's region.</summary>
+    private static CultureInfo FormatCulture()
+    {
+        var region = CultureInfo.CurrentCulture;
+        if (string.Equals(region.TwoLetterISOLanguageName, Localization.Language, StringComparison.OrdinalIgnoreCase))
+        {
+            return region;
+        }
+        try
+        {
+            var mixed = (CultureInfo)CultureInfo.GetCultureInfo(Localization.Language).Clone();
+            mixed.NumberFormat = region.NumberFormat;
+            mixed.DateTimeFormat.ShortDatePattern = region.DateTimeFormat.ShortDatePattern;
+            mixed.DateTimeFormat.ShortTimePattern = region.DateTimeFormat.ShortTimePattern;
+            return mixed;
+        }
+        catch (CultureNotFoundException)
+        {
+            return region;
+        }
+    }
+
+    public void ApplyFormats()
+    {
+        Formatter = new FileFormatter(Settings.Formats, FormatCulture());
+        Changed?.Invoke();
+        Requested?.Invoke(UiRequest.SettingsChanged);
+    }
+
+    public void SetActive(Side side)
+    {
+        if (side != ActiveSide)
+        {
+            ActiveSide = side;
+            Recent.Add(Active.Directory);
+            Changed?.Invoke();
+        }
+    }
+
+    // Commands
+
+    public bool CanExecute(CommandId id) => id switch
+    {
+        CommandId.Back => Active.CanGoBack,
+        CommandId.Forward => Active.CanGoForward,
+        CommandId.Parent => Active.CanGoUp,
+        CommandId.CloseTab or CommandId.CloseOtherTabs => Active.Tabs.Count > 1,
+        CommandId.ReopenClosedTab => Active.ClosedTabs.Count > 0,
+        CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
+        CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
+        CommandId.GoApplications => OperatingSystem.IsMacOS(),
+        _ => true,
+    };
+
+    /// <summary>Is the command checked in its menu: the sort order, hidden files…</summary>
+    public bool IsChecked(CommandId id) => id switch
+    {
+        CommandId.ToggleHidden => Settings.ShowHidden,
+        CommandId.SortByName => Active.Tab.Sort.Key == SortKey.Name,
+        CommandId.SortByExtension => Active.Tab.Sort.Key == SortKey.Extension,
+        CommandId.SortByDate => Active.Tab.Sort.Key == SortKey.Date,
+        CommandId.SortBySize => Active.Tab.Sort.Key == SortKey.Size,
+        CommandId.ToggleOutput => OutputVisible,
+        CommandId.ToggleTypeIntoCommandLine => Settings.TypeIntoCommandLine,
+        CommandId.ToggleToolbar => Settings.ToolbarVisible,
+        CommandId.QuickFilter => Active.Tab.FilterOpen,
+        _ => false,
+    };
+
+    public async Task Execute(CommandId id)
+    {
+        if (!CanExecute(id))
+        {
+            _dialogs.Beep();
+            return;
+        }
+        switch (id)
+        {
+            case CommandId.Open:
+                if (Active.CursorItem is { } item)
+                {
+                    await Open(item);
+                }
+                break;
+            case CommandId.Edit:
+                Edit();
+                break;
+            case CommandId.NewFolder:
+                await NewFolder();
+                break;
+            case CommandId.NewFile:
+                await NewFile();
+                break;
+            case CommandId.Copy:
+                await Transfer(move: false);
+                break;
+            case CommandId.Move:
+                await Transfer(move: true);
+                break;
+            case CommandId.Rename:
+                await Rename();
+                break;
+            case CommandId.Trash or CommandId.TrashAlternate:
+                await Remove(toTrash: true);
+                break;
+            case CommandId.Delete or CommandId.DeleteAlternate:
+                await Remove(toTrash: false);
+                break;
+            case CommandId.CopyPath:
+                ClipboardText = string.Join('\n', Active.Targets().Select(i => i.Path));
+                break;
+            case CommandId.Reveal:
+                if (Active.CursorItem is { IsParentEntry: false } shown)
+                {
+                    Platform.Reveal(shown.Path);
+                }
+                else
+                {
+                    Platform.Open(Active.Directory);
+                }
+                break;
+            case CommandId.CopyFiles:
+                CopyFilesToClipboard();
+                break;
+            case CommandId.PasteFiles:
+                await PasteFiles();
+                break;
+            case CommandId.MarkGroup:
+                await AskPattern(select: true);
+                break;
+            case CommandId.UnmarkGroup:
+                await AskPattern(select: false);
+                break;
+            case CommandId.InvertMarks:
+                Active.InvertMarks();
+                break;
+            case CommandId.MarkAll:
+                Active.MarkAll(true);
+                break;
+            case CommandId.UnmarkAll:
+                Active.MarkAll(false);
+                break;
+            case CommandId.Refresh:
+                Active.Refresh();
+                break;
+            case CommandId.QuickFilter:
+                Active.SetFilterOpen(!Active.Tab.FilterOpen);
+                Requested?.Invoke(Active.Tab.FilterOpen ? UiRequest.ShowQuickFilter : UiRequest.FocusPanel);
+                break;
+            case CommandId.ToggleHidden:
+                Settings.ShowHidden = !Settings.ShowHidden;
+                foreach (var panel in new[] { Left, Right })
+                {
+                    panel.ShowHidden = Settings.ShowHidden;
+                    panel.Refresh();
+                }
+                Changed?.Invoke();
+                break;
+            case CommandId.SortByName:
+                Active.SortBy(SortKey.Name);
+                break;
+            case CommandId.SortByExtension:
+                Active.SortBy(SortKey.Extension);
+                break;
+            case CommandId.SortByDate:
+                Active.SortBy(SortKey.Date);
+                break;
+            case CommandId.SortBySize:
+                Active.SortBy(SortKey.Size);
+                break;
+            case CommandId.CalculateFolderSizes:
+                foreach (var folder in Active.Items.Where(i => i.IsDirectory && !i.IsParentEntry))
+                {
+                    Active.ComputeSize(folder);
+                }
+                break;
+            case CommandId.ToggleToolbar:
+                Settings.ToolbarVisible = !Settings.ToolbarVisible;
+                Requested?.Invoke(UiRequest.ToggleToolbar);
+                break;
+            case CommandId.NewTab:
+                Active.NewTab();
+                break;
+            case CommandId.OpenInNewTab:
+                if (Active.CursorItem is { IsNavigable: true } target)
+                {
+                    Active.NewTab(target.Path);
+                }
+                else
+                {
+                    _dialogs.Beep();
+                }
+                break;
+            case CommandId.CloseTab:
+                Active.CloseTab(Active.SelectedIndex);
+                break;
+            case CommandId.CloseOtherTabs:
+                Active.CloseOtherTabs(Active.SelectedIndex);
+                break;
+            case CommandId.ReopenClosedTab:
+                Active.ReopenClosedTab();
+                break;
+            case CommandId.NextTab:
+                Active.SelectNextTab(1);
+                break;
+            case CommandId.PreviousTab:
+                Active.SelectNextTab(-1);
+                break;
+            case CommandId.SwitchPanel:
+                SetActive(ActiveSide == Side.Left ? Side.Right : Side.Left);
+                break;
+            case CommandId.SwapPanels:
+                SwapPanels();
+                break;
+            case CommandId.TargetEqualsSource:
+                Other.Navigate(Active.Directory);
+                break;
+            case CommandId.FocusCommandLine:
+                Requested?.Invoke(UiRequest.FocusCommandLine);
+                break;
+            case CommandId.InsertName:
+                InsertIntoCommandLine(Active.CursorItem is { IsParentEntry: false } named ? Quote(named.Name) : null);
+                break;
+            case CommandId.InsertPath:
+                InsertIntoCommandLine(Active.CursorItem is { IsParentEntry: false } pathed ? Quote(pathed.Path) : null);
+                break;
+            case CommandId.InsertDirectory:
+                InsertIntoCommandLine(Quote(Active.Directory));
+                break;
+            case CommandId.RunCommand:
+                RunCommandLine();
+                break;
+            case CommandId.RunInTerminal:
+                RunInTerminal();
+                break;
+            case CommandId.StopCommand or CommandId.StopCommandAlternate:
+                _running?.Terminate();
+                break;
+            case CommandId.ToggleOutput:
+                OutputVisible = !OutputVisible;
+                Requested?.Invoke(UiRequest.OutputChanged);
+                break;
+            case CommandId.ClearOutput:
+                Output.Clear();
+                _outputLength = 0;
+                Requested?.Invoke(UiRequest.OutputChanged);
+                break;
+            case CommandId.OpenTerminalHere:
+                Platform.OpenTerminal(Active.Directory, null);
+                break;
+            case CommandId.ToggleTypeIntoCommandLine:
+                Settings.TypeIntoCommandLine = !Settings.TypeIntoCommandLine;
+                Changed?.Invoke();
+                break;
+            case CommandId.LeftVolumes:
+                Requested?.Invoke(UiRequest.LeftVolumes);
+                break;
+            case CommandId.RightVolumes:
+                Requested?.Invoke(UiRequest.RightVolumes);
+                break;
+            case CommandId.Back:
+                Active.GoBack();
+                break;
+            case CommandId.Forward:
+                Active.GoForward();
+                break;
+            case CommandId.Parent:
+                Active.GoUp();
+                break;
+            case CommandId.GoHome:
+                await GoTo(Paths.Home);
+                break;
+            case CommandId.GoDesktop:
+            case CommandId.GoDocuments:
+            case CommandId.GoDownloads:
+                var index = id == CommandId.GoDesktop ? 1 : id == CommandId.GoDocuments ? 2 : 3;
+                await GoTo(Platform.Favourites()[index].Path);
+                break;
+            case CommandId.GoApplications:
+                await GoTo("/Applications");
+                break;
+            case CommandId.GoRoot:
+                await GoTo(Path.GetPathRoot(Active.Directory) ?? "/");
+                break;
+            case CommandId.GoToFolder:
+                await GoToFolder();
+                break;
+            case CommandId.RecentFolders:
+                Requested?.Invoke(UiRequest.RecentFolders);
+                break;
+            case CommandId.Bookmarks:
+                Requested?.Invoke(UiRequest.Bookmarks);
+                break;
+            case CommandId.AddBookmark:
+                if (!Bookmarks.Add(Active.Directory))
+                {
+                    _dialogs.Beep();
+                }
+                SaveLists();
+                Changed?.Invoke();
+                break;
+            case CommandId.Settings:
+                Requested?.Invoke(UiRequest.Settings);
+                break;
+            case CommandId.Quit:
+                Requested?.Invoke(UiRequest.Quit);
+                break;
+            case CommandId.About:
+                Requested?.Invoke(UiRequest.About);
+                break;
+            case CommandId.Shortcuts:
+                Requested?.Invoke(UiRequest.Shortcuts);
+                break;
+        }
+    }
+
+    // Navigation
+
+    /// <summary>Enter on a row: a folder opens in the panel, a file in its application.</summary>
+    public async Task Open(FileItem item)
+    {
+        if (item.IsParentEntry)
+        {
+            Active.GoUp();
+            return;
+        }
+        if (item.IsNavigable)
+        {
+            var target = item.IsSymlink ? TransferPlan.RealPath(item.Path) : item.Path;
+            if (!Active.Navigate(target))
+            {
+                await _dialogs.ShowError(Active.Error ?? L("La cartella non si può leggere."));
+            }
+            return;
+        }
+        try
+        {
+            Platform.Open(item.Path);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            await _dialogs.ShowError(e.Message);
+        }
+    }
+
+    public async Task GoTo(string directory, Side? side = null)
+    {
+        var panel = side is { } s ? Panel(s) : Active;
+        if (!Directory.Exists(directory))
+        {
+            await _dialogs.ShowError(L("La cartella «%@» non esiste.", directory));
+            return;
+        }
+        if (!panel.Navigate(directory))
+        {
+            await _dialogs.ShowError(panel.Error ?? L("La cartella non si può leggere."));
+        }
+    }
+
+    private async Task GoToFolder()
+    {
+        var typed = (await _dialogs.AskText(L("Vai alla cartella"), L("Percorso da aprire nel pannello attivo:"), Active.Directory, L("Vai")))?.Trim();
+        if (string.IsNullOrEmpty(typed))
+        {
+            return;
+        }
+        var expanded = Paths.ExpandTilde(typed);
+        var path = Path.IsPathFullyQualified(expanded) ? expanded : Path.Combine(Active.Directory, expanded);
+        if (File.Exists(path))
+        {
+            // A file: open its folder and put the cursor on it.
+            Active.Navigate(Path.GetDirectoryName(Paths.Standardize(path))!, Path.GetFileName(path));
+            return;
+        }
+        await GoTo(path);
+    }
+
+    private void SwapPanels()
+    {
+        var left = Left.Directory;
+        var right = Right.Directory;
+        Left.Navigate(right);
+        Right.Navigate(left);
+    }
+
+    // Marks
+
+    private async Task AskPattern(bool select)
+    {
+        var pattern = await _dialogs.AskText(
+            select ? L("Seleziona gruppo") : L("Deseleziona gruppo"),
+            L("Modello dei nomi (per esempio *.jpg; *.png):"), "*.*", select ? L("Seleziona") : L("Deseleziona"));
+        if (pattern is not null)
+        {
+            Active.MarkGroup(pattern, select);
+        }
+    }
+
+    // File operations
+
+    private static string Describe(IReadOnlyList<FileItem> items) =>
+        items.Count == 1 ? $"«{items[0].Name}»" : L("%d elementi", items.Count);
+
+    private static string Listing(IReadOnlyList<FileItem> items)
+    {
+        var lines = items.Take(8).Select(i => i.Name).ToList();
+        if (items.Count > 8)
+        {
+            lines.Add(L("… e altri %d", items.Count - 8));
+        }
+        return string.Join('\n', lines);
+    }
+
+    /// <summary>The folder of the other panel, as proposed by copy and move.</summary>
+    private string DefaultDestination =>
+        Other.Directory.EndsWith(Path.DirectorySeparatorChar) ? Other.Directory : Other.Directory + Path.DirectorySeparatorChar;
+
+    private async Task Transfer(bool move)
+    {
+        var panel = Active;
+        var sources = panel.Targets();
+        if (sources.Count == 0)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        var verb = move ? L("Sposta") : L("Copia");
+        var typed = await _dialogs.AskText(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), DefaultDestination, verb);
+        if (typed is null)
+        {
+            return;
+        }
+        IReadOnlyList<TransferPair> pairs;
+        try
+        {
+            pairs = TransferPlan.Resolve(sources.Select(s => s.Path).ToList(), typed, panel.Directory);
+        }
+        catch (FileOperationException e)
+        {
+            await _dialogs.ShowError(e.Message);
+            return;
+        }
+        await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel);
+    }
+
+    private async Task Rename()
+    {
+        var panel = Active;
+        if (panel.CursorItem is not { IsParentEntry: false } item)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        var newName = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", item.Name), item.Name, L("Rinomina"), selectBaseName: !item.IsNavigable))?.Trim();
+        if (string.IsNullOrEmpty(newName) || newName == item.Name)
+        {
+            return;
+        }
+        if (newName.IndexOfAny(['/', Path.DirectorySeparatorChar]) >= 0 || newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            await _dialogs.ShowError(L("Il nome «%@» non è valido.", newName));
+            return;
+        }
+        var destination = Path.Combine(Path.GetDirectoryName(Paths.Standardize(item.Path))!, newName);
+        var summary = await Run(FileOperation.Move([new TransferPair(item.Path, destination)]), L("Rinomina in corso"), panel);
+        if (summary is { Failures.Count: 0, Cancelled: false })
+        {
+            panel.Navigate(panel.Directory, newName, recordHistory: false);
+        }
+    }
+
+    private async Task NewFolder()
+    {
+        var panel = Active;
+        var typed = (await _dialogs.AskText(L("Nuova cartella"), L("Nome della cartella da creare in %@:", Paths.LastComponent(panel.Directory)), "", L("Crea")))?.Trim();
+        if (string.IsNullOrEmpty(typed))
+        {
+            return;
+        }
+        var expanded = Paths.ExpandTilde(typed);
+        var absolute = Path.IsPathFullyQualified(expanded);
+        var path = absolute ? expanded : Path.Combine(panel.Directory, expanded);
+        try
+        {
+            Directory.CreateDirectory(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            await _dialogs.ShowError(e.Message);
+            return;
+        }
+        var first = expanded.Split(['/', Path.DirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        panel.Navigate(panel.Directory, absolute ? null : first, recordHistory: false);
+        Other.Refresh();
+    }
+
+    private async Task NewFile()
+    {
+        var panel = Active;
+        var typed = (await _dialogs.AskText(L("Nuovo file"), L("Nome del file da creare in %@:", Paths.LastComponent(panel.Directory)), "", L("Crea")))?.Trim();
+        if (string.IsNullOrEmpty(typed))
+        {
+            return;
+        }
+        var path = Path.Combine(panel.Directory, Paths.ExpandTilde(typed));
+        if (FileNode.Of(path) is not null)
+        {
+            await _dialogs.ShowError(L("«%@» esiste già", typed));
+            return;
+        }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using (File.Create(path))
+            {
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            await _dialogs.ShowError(e.Message);
+            return;
+        }
+        panel.Navigate(panel.Directory, Path.GetFileName(path), recordHistory: false);
+        Other.Refresh();
+        try
+        {
+            Platform.Edit(path);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+        {
+            await _dialogs.ShowError(e.Message);
+        }
+    }
+
+    private void Edit()
+    {
+        if (Active.CursorItem is not { IsParentEntry: false, IsDirectory: false } item)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        try
+        {
+            Platform.Edit(item.Path);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+        {
+            _ = _dialogs.ShowError(e.Message);
+        }
+    }
+
+    private async Task Remove(bool toTrash)
+    {
+        var panel = Active;
+        var targets = panel.Targets();
+        if (targets.Count == 0)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        var confirmed = toTrash
+            ? await _dialogs.Confirm(L("Spostare nel Cestino %@?", Describe(targets)), Listing(targets), Commands.Info(CommandId.Trash).Title)
+            : await _dialogs.Confirm(L("Eliminare definitivamente %@?", Describe(targets)),
+                Listing(targets) + "\n\n" + L("L'operazione non può essere annullata."), L("Elimina"), destructive: true);
+        if (!confirmed)
+        {
+            return;
+        }
+        await Run(FileOperation.Remove(targets.Select(t => t.Path).ToList(), toTrash),
+            toTrash ? L("Spostamento nel Cestino") : L("Eliminazione in corso"), panel);
+    }
+
+    /// <summary>The text the clipboard should hold, set by Copy Path; the window puts it there.</summary>
+    public string? ClipboardText
+    {
+        get;
+        set
+        {
+            field = value;
+            ClipboardRequested?.Invoke(value is null ? null : new ClipboardContent(value, null));
+        }
+    }
+
+    /// <summary>Files or text for the system clipboard.</summary>
+    public sealed record ClipboardContent(string? Text, IReadOnlyList<string>? Files);
+
+    public event Action<ClipboardContent?>? ClipboardRequested;
+
+    /// <summary>Asks the window for the files on the clipboard.</summary>
+    public Func<Task<IReadOnlyList<string>>>? ReadClipboardFiles { get; set; }
+
+    private void CopyFilesToClipboard()
+    {
+        var targets = Active.Targets();
+        if (targets.Count == 0)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        ClipboardRequested?.Invoke(new ClipboardContent(null, targets.Select(t => t.Path).ToList()));
+    }
+
+    private async Task PasteFiles()
+    {
+        var files = ReadClipboardFiles is null ? [] : await ReadClipboardFiles();
+        if (files.Count == 0)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        try
+        {
+            var pairs = TransferPlan.Resolve(files, Active.Directory + Path.DirectorySeparatorChar, Active.Directory);
+            await Run(FileOperation.Copy(pairs), L("Copia in corso"), Active);
+        }
+        catch (FileOperationException e)
+        {
+            await _dialogs.ShowError(e.Message);
+        }
+    }
+
+    /// <summary>
+    /// Runs an operation off the UI thread; a progress sheet appears only if
+    /// it takes more than a moment. Questions come back to the UI thread and
+    /// wait for the answer. Both panels are refreshed at the end, and the
+    /// marks of <paramref name="marks"/> are cleared when it succeeds.
+    /// </summary>
+    public async Task<FileOperation.Summary?> Run(FileOperation operation, string title, FilePanel? marks)
+    {
+        if (OperationRunning)
+        {
+            _dialogs.Beep();
+            return null;
+        }
+        OperationRunning = true;
+        var progress = _dialogs.BeginProgress(title, operation.Cancel);
+        operation.MoveToTrash = Platform.MoveToTrash;
+        operation.OnProgress = update => _post(() => progress.Update(update));
+        operation.OnConflict = (source, destination) => Ask(() =>
+            _dialogs.AskConflict(Path.GetFileName(destination), Path.GetDirectoryName(destination) ?? "", Facts(destination), Facts(source)));
+        operation.OnError = (path, error) => Ask(() => _dialogs.AskError(Path.GetFileName(path), error.Message));
+        operation.OnTrashFailed = (path, error) => Ask(() => _dialogs.AskTrashFailed(Path.GetFileName(path), error.Message));
+        FileOperation.Summary summary;
+        try
+        {
+            summary = await Task.Run(operation.Run);
+        }
+        finally
+        {
+            progress.Close();
+            OperationRunning = false;
+        }
+        if (!summary.Cancelled && summary.Failures.Count == 0)
+        {
+            marks?.MarkAll(false);
+        }
+        Left.Refresh();
+        Right.Refresh();
+        return summary;
+    }
+
+    /// <summary>A question from the operation's thread, answered on the UI thread.</summary>
+    private T Ask<T>(Func<Task<T>> question)
+    {
+        var answer = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _post(async () =>
+        {
+            try
+            {
+                answer.SetResult(await question());
+            }
+            catch (Exception e)
+            {
+                answer.SetException(e);
+            }
+        });
+        return answer.Task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Size and date, for the two sides of a conflict.</summary>
+    private string Facts(string path)
+    {
+        var parts = new List<string>();
+        if (Directory.Exists(path))
+        {
+            parts.Add(L("cartella"));
+            parts.Add(Formatter.Date(Directory.GetLastWriteTime(path)));
+        }
+        else if (File.Exists(path))
+        {
+            var info = new FileInfo(path);
+            parts.Add(Formatter.Size(info.Length));
+            parts.Add(Formatter.Date(info.LastWriteTime));
+        }
+        return string.Join(", ", parts);
+    }
+
+    // Command line
+
+    /// <summary>What is on the command line.</summary>
+    public string CommandText
+    {
+        get => _commandText;
+        set
+        {
+            if (_commandText != value)
+            {
+                _commandText = value;
+                Changed?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>Raised to ask the command line to show <see cref="CommandText"/> with the caret at the end.</summary>
+    public event Action? CommandTextReplaced;
+
+    public void TypeIntoCommandLine(string text)
+    {
+        CommandText += text;
+        CommandTextReplaced?.Invoke();
+    }
+
+    private void InsertIntoCommandLine(string? text)
+    {
+        if (text is null)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        var line = CommandText;
+        CommandText = line + (line.Length > 0 && !line.EndsWith(' ') ? " " : "") + text + " ";
+        CommandTextReplaced?.Invoke();
+    }
+
+    public ShellInfo Shell =>
+        OperatingSystem.IsWindows() && Settings.WindowsShell == "cmd"
+            ? new ShellInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), [], ShellFamily.Cmd)
+            : Platform.Shell;
+
+    private string Quote(string text) => ShellQuote.For(Shell.Family, text);
+
+    /// <summary>Return on the command line: runs it in the folder of the active panel.</summary>
+    public void RunCommandLine()
+    {
+        var command = CommandText.Trim();
+        if (command.Length == 0)
+        {
+            return;
+        }
+        if (CommandRunning)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        History.Add(command);
+        CommandText = "";
+        CommandTextReplaced?.Invoke();
+        var panel = Active;
+        var shell = new ShellCommand(command, panel.Directory, Shell);
+        AppendOutput(new OutputPiece(Prompt(panel.Directory) + command + "\n", OutputKind.Command));
+        if (!OutputVisible)
+        {
+            OutputVisible = true;
+            Requested?.Invoke(UiRequest.OutputChanged);
+        }
+        shell.OnOutput = text => _post(() => AppendOutput(new OutputPiece(TerminalText.Plain(text), OutputKind.Text)));
+        shell.OnExit = result => _post(() =>
+        {
+            _running = null;
+            if (result.WasTerminated)
+            {
+                AppendOutput(new OutputPiece(L("Interrotto") + "\n", OutputKind.Failure));
+            }
+            else if (result.ExitCode != 0)
+            {
+                AppendOutput(new OutputPiece(L("Codice di uscita %d", result.ExitCode) + "\n", OutputKind.Failure));
+            }
+            // cd in any form moves the panel.
+            if (result.Directory is { } directory && Directory.Exists(directory)
+                && !string.Equals(TransferPlan.RealPath(directory), TransferPlan.RealPath(panel.Directory), Paths.Comparison))
+            {
+                panel.Navigate(directory);
+            }
+            else
+            {
+                panel.Refresh();
+            }
+            Other.Refresh();
+            Changed?.Invoke();
+            CommandFinished?.Invoke();
+        });
+        try
+        {
+            _running = shell;
+            shell.Start();
+            Changed?.Invoke();
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _running = null;
+            AppendOutput(new OutputPiece(e.Message + "\n", OutputKind.Failure));
+        }
+    }
+
+    /// <summary>Raised when a command of the command line ends: lets the tests wait for it.</summary>
+    public event Action? CommandFinished;
+
+    private static string Prompt(string directory) => Paths.LastComponent(directory) + " › ";
+
+    private void RunInTerminal()
+    {
+        var command = CommandText.Trim();
+        History.Add(command);
+        CommandText = "";
+        CommandTextReplaced?.Invoke();
+        try
+        {
+            Platform.OpenTerminal(Active.Directory, command);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+        {
+            _ = _dialogs.ShowError(e.Message);
+        }
+    }
+
+    public void StopCommand() => _running?.Terminate();
+
+    /// <summary>Stops a running command and waits up to a few seconds for it: when quitting.</summary>
+    public void StopRunningCommand()
+    {
+        var running = _running;
+        if (running is null)
+        {
+            return;
+        }
+        running.Terminate();
+        for (var i = 0; i < 30 && _running is not null; i++)
+        {
+            Thread.Sleep(100);
+        }
+    }
+
+    public void ShowOutput(bool visible)
+    {
+        if (OutputVisible != visible)
+        {
+            OutputVisible = visible;
+            Requested?.Invoke(UiRequest.OutputChanged);
+        }
+    }
+
+    private void AppendOutput(OutputPiece piece)
+    {
+        if (piece.Text.Length == 0)
+        {
+            return;
+        }
+        Output.Add(piece);
+        _outputLength += piece.Text.Length;
+        OutputAppended?.Invoke(piece);
+        if (_outputLength > OutputLimit)
+        {
+            // A command that never stops writing must not fill the memory.
+            while (_outputLength > OutputLimit * 3 / 4 && Output.Count > 1)
+            {
+                _outputLength -= Output[0].Text.Length;
+                Output.RemoveAt(0);
+            }
+            OutputTrimmed?.Invoke();
+        }
+    }
+
+    public string OutputText()
+    {
+        var text = new StringBuilder();
+        foreach (var piece in Output)
+        {
+            text.Append(piece.Text);
+        }
+        return text.ToString();
+    }
+
+    // Settings
+
+    private void SaveLists()
+    {
+        Settings.Bookmarks = Bookmarks.Encode().ToList();
+        Settings.RecentFolders = Recent.Entries.ToList();
+        Settings.CommandHistory = History.Entries.ToList();
+    }
+
+    /// <summary>Puts the state in the settings and writes them.</summary>
+    public void SaveSettings()
+    {
+        SaveLists();
+        Settings.Left = Left.Save();
+        Settings.Right = Right.Save();
+        Settings.RightIsActive = ActiveSide == Side.Right;
+        Settings.Save();
+    }
+
+    public void NotifyChanged() => Changed?.Invoke();
+
+    public void Dispose()
+    {
+        Left.Dispose();
+        Right.Dispose();
+    }
+}

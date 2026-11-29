@@ -37,6 +37,9 @@ public interface IPlatform
     /// <summary>The usual folders: home, desktop, documents, downloads…</summary>
     IReadOnlyList<Place> Favourites();
 
+    /// <summary>The system's alert sound: a command that cannot be done now.</summary>
+    void Beep();
+
     /// <summary>The name the system's file manager goes by: Finder, Explorer, Files…</summary>
     string FileManagerName { get; }
 }

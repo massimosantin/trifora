@@ -1,8 +1,9 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Trifora.App.ViewModels;
+using Trifora.App.Model;
 using Trifora.App.Views;
+using Trifora.Core;
 
 namespace Trifora.App;
 
@@ -14,7 +15,11 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            desktop.MainWindow = new MainWindow { DataContext = MainWindowViewModel.AtHome() };
+            // The language first: every text is read in it from here on.
+            var settings = AppSettings.Load();
+            Localization.Use(Localization.Resolve(settings.Language, Localization.SystemLanguages()));
+            Commands.Reset();
+            desktop.MainWindow = new MainWindow(settings: settings);
         }
         base.OnFrameworkInitializationCompleted();
     }

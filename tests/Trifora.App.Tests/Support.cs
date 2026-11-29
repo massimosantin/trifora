@@ -1,0 +1,129 @@
+using Avalonia.Threading;
+using Trifora.App.Model;
+using Trifora.Core;
+
+namespace Trifora.App.Tests;
+
+/// <summary>Answers the questions of the workspace as a test says, and remembers them.</summary>
+internal sealed class FakeDialogs : IDialogs
+{
+    public Queue<string?> Texts { get; } = [];
+    public Queue<bool> Confirmations { get; } = [];
+    public Queue<FileOperation.ConflictChoice> Conflicts { get; } = [];
+    public List<string> Asked { get; } = [];
+    public List<string> Errors { get; } = [];
+    public int Beeps { get; private set; }
+
+    public Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false)
+    {
+        Asked.Add($"{title}|{message}|{initial}");
+        return Task.FromResult(Texts.Count > 0 ? Texts.Dequeue() : null);
+    }
+
+    public Task<bool> Confirm(string title, string message, string okTitle, bool destructive = false)
+    {
+        Asked.Add(title);
+        return Task.FromResult(Confirmations.Count > 0 && Confirmations.Dequeue());
+    }
+
+    public Task<FileOperation.ConflictChoice> AskConflict(string name, string folder, string existing, string incoming)
+    {
+        Asked.Add("conflict:" + name);
+        return Task.FromResult(Conflicts.Count > 0 ? Conflicts.Dequeue() : FileOperation.ConflictChoice.Cancel);
+    }
+
+    public Task<FileOperation.ErrorChoice> AskError(string name, string message)
+    {
+        Errors.Add(name + ": " + message);
+        return Task.FromResult(FileOperation.ErrorChoice.Skip);
+    }
+
+    public Task<FileOperation.TrashChoice> AskTrashFailed(string name, string message) => Task.FromResult(FileOperation.TrashChoice.Skip);
+
+    public Task ShowError(string message)
+    {
+        Errors.Add(message);
+        return Task.CompletedTask;
+    }
+
+    public IProgressSheet BeginProgress(string title, Action cancel) => new NoProgress();
+
+    public void Beep() => Beeps++;
+
+    private sealed class NoProgress : IProgressSheet
+    {
+        public void Update(FileOperation.Progress progress)
+        {
+        }
+
+        public void Close()
+        {
+        }
+    }
+}
+
+/// <summary>A folder tree for a test, and a workspace with both panels in it.</summary>
+internal sealed class Bench : IDisposable
+{
+    public Bench(Action<Bench>? setup = null)
+    {
+        Root = Paths.Standardize(Directory.CreateTempSubdirectory("TriforaApp-").FullName);
+        Directory.CreateDirectory(Path.Combine(Root, "left"));
+        Directory.CreateDirectory(Path.Combine(Root, "right"));
+        setup?.Invoke(this);
+        var settings = new AppSettings
+        {
+            Left = new SavedSide([new SavedTab(Path.Combine(Root, "left"))]),
+            Right = new SavedSide([new SavedTab(Path.Combine(Root, "right"))]),
+        };
+        Workspace = new Workspace(settings, Dialogs, Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
+        Workspace.Start();
+    }
+
+    public string Root { get; }
+    public FakeDialogs Dialogs { get; } = new();
+    public Workspace Workspace { get; }
+    public FilePanel Left => Workspace.Left;
+    public FilePanel Right => Workspace.Right;
+
+    public string PathOf(string relative) => Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
+
+    public string File(string relative, string content = "x")
+    {
+        var path = PathOf(relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        System.IO.File.WriteAllText(path, content);
+        return path;
+    }
+
+    public string Dir(string relative) => Directory.CreateDirectory(PathOf(relative)).FullName;
+
+    public static IReadOnlyList<string> Names(FilePanel panel) => panel.Items.Select(i => i.Name).ToList();
+
+    /// <summary>Runs the dispatcher until <paramref name="condition"/> holds, or fails after a few seconds.</summary>
+    public static async Task WaitFor(Func<bool> condition, int seconds = 10)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("The condition did not come true in time.");
+            }
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20);
+        }
+    }
+
+    public void Dispose()
+    {
+        Workspace.Dispose();
+        try
+        {
+            FileOperation.DeleteItem(Root);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+}

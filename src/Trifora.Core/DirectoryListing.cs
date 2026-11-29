@@ -40,7 +40,9 @@ public static class DirectoryListing
                 continue;
             }
 
-            var isSymlink = entry.LinkTarget is not null;
+            // Links carry the reparse-point attribute on every system: only
+            // those need the extra call that reads where they point.
+            var isSymlink = entry.Attributes.HasFlag(FileAttributes.ReparsePoint) && entry.LinkTarget is not null;
             var isDirectory = entry is DirectoryInfo;
             if (isSymlink)
             {

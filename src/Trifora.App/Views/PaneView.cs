@@ -1,0 +1,424 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Trifora.App.Model;
+using Trifora.Core;
+using static Trifora.Core.Texts;
+
+namespace Trifora.App.Views;
+
+/// <summary>
+/// One side of the window: the locations dropdown, the bookmarks star and the
+/// tabs; the path; the quick filter; the list; the status line.
+/// </summary>
+/// <remarks>As Bifora's <c>PaneController.swift</c> and the header and footer of its panel.</remarks>
+public sealed class PaneView : DockPanel
+{
+    private readonly Workspace _workspace;
+    private readonly FilePanel _panel;
+    private readonly Button _locations = new() { Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Stretch };
+    private readonly Button _star = new() { Padding = new Thickness(6, 2), Content = "☆", VerticalAlignment = VerticalAlignment.Stretch };
+    private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly Border _header = new() { Padding = new Thickness(8, 3), Cursor = new Cursor(StandardCursorType.Hand) };
+    private readonly TextBlock _path = new() { TextTrimming = TextTrimming.PrefixCharacterEllipsis, FontWeight = FontWeight.SemiBold };
+    private readonly TextBox _filter = new() { PlaceholderText = L("Filtro rapido"), IsVisible = false, Margin = new Thickness(4, 2) };
+    private readonly TextBlock _status = new() { Margin = new Thickness(8, 3), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly Border _statusHolder = new();
+
+    public PaneView(Workspace workspace, Side side)
+    {
+        _workspace = workspace;
+        _panel = workspace.Panel(side);
+        Side = side;
+        List = new FileListControl { Panel = _panel };
+
+        var tabsScroller = new ScrollViewer
+        {
+            Content = _tabs,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        var bar = new DockPanel { Margin = new Thickness(2, 2, 2, 0), Height = 28 };
+        DockPanel.SetDock(_locations, Dock.Left);
+        DockPanel.SetDock(_star, Dock.Left);
+        bar.Children.Add(_locations);
+        bar.Children.Add(_star);
+        bar.Children.Add(tabsScroller);
+
+        _header.Child = _path;
+        SetDock(bar, Dock.Top);
+        SetDock(_header, Dock.Top);
+        SetDock(_filter, Dock.Top);
+        _statusHolder.Child = _status;
+        SetDock(_statusHolder, Dock.Bottom);
+        Children.Add(bar);
+        Children.Add(_header);
+        Children.Add(_filter);
+        Children.Add(_statusHolder);
+        Children.Add(List);
+
+        _locations.Click += (_, _) => ShowLocations();
+        ToolTip.SetTip(_locations, L("Volumi, cloud, preferiti e rete"));
+        _star.Click += (_, _) => ShowBookmarks();
+        ToolTip.SetTip(_star, L("Segnalibri"));
+        _header.PointerPressed += (_, e) =>
+        {
+            _workspace.SetActive(Side);
+            if (e.GetCurrentPoint(_header).Properties.IsRightButtonPressed)
+            {
+                ShowPathMenu(e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+            }
+            List.Focus();
+        };
+        _filter.TextChanged += (_, _) =>
+        {
+            if (_panel.Tab.FilterOpen && (_filter.Text ?? "") != _panel.Tab.Filter)
+            {
+                _panel.SetFilter(_filter.Text ?? "");
+            }
+        };
+        _filter.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                _panel.SetFilterOpen(false);
+                List.Focus();
+                e.Handled = true;
+            }
+            else if (e.Key is Key.Enter or Key.Down)
+            {
+                List.Focus();
+                e.Handled = true;
+            }
+        };
+        List.GotFocus += (_, _) => _workspace.SetActive(Side);
+        _panel.Changed += Refresh;
+        _workspace.Changed += Refresh;
+        Refresh();
+    }
+
+    public Side Side { get; }
+    public FileListControl List { get; }
+    public Palette Palette { get; private set; } = Palette.Current(global::Trifora.Core.Theme.System);
+
+    public void ApplyAppearance(Palette palette, string? font, double size)
+    {
+        Palette = palette;
+        List.Palette = palette;
+        List.SetFont(font, size);
+        List.Formatter = _workspace.Formatter;
+        Refresh();
+    }
+
+    public void FocusFilter()
+    {
+        _filter.IsVisible = true;
+        _filter.Focus();
+        _filter.SelectAll();
+    }
+
+    /// <summary>Puts everything shown in line with the panel.</summary>
+    public void Refresh()
+    {
+        var active = _workspace.ActiveSide == Side;
+        List.IsActivePanel = active;
+        List.Formatter = _workspace.Formatter;
+        _header.Background = Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
+        _path.Foreground = active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
+        _path.Text = _panel.Directory;
+        ToolTip.SetTip(_header, _panel.Directory);
+        if (_shownDirectory != _panel.Directory)
+        {
+            // Disks are asked about only when the folder changes: it is slow on some systems.
+            _shownDirectory = _panel.Directory;
+            _locations.Content = VolumeTitle() + " ▾";
+            _freeSpace = FreeSpace();
+        }
+        _star.Content = _workspace.Bookmarks.IndexOf(_panel.Directory) is null ? "☆" : "★";
+        if (_filter.IsVisible != _panel.Tab.FilterOpen)
+        {
+            _filter.IsVisible = _panel.Tab.FilterOpen;
+        }
+        if (_panel.Tab.FilterOpen && (_filter.Text ?? "") != _panel.Tab.Filter)
+        {
+            _filter.Text = _panel.Tab.Filter;
+        }
+        RebuildTabs();
+        _status.Text = StatusText();
+        _status.Foreground = Palette.Brush(ThemeRole.Dimmed);
+        // The status line belongs to the list: it takes its background.
+        _statusHolder.Background = Palette.Brush(ThemeRole.PanelBackground);
+    }
+
+    private string? _shownDirectory;
+    private long? _freeSpace;
+    private string _tabsSignature = "";
+
+    private long? FreeSpace()
+    {
+        try
+        {
+            var drive = new DriveInfo(_panel.Directory);
+            return drive.IsReady ? drive.AvailableFreeSpace : null;
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private string VolumeTitle()
+    {
+        var volumes = _workspace.Platform.Volumes();
+        var best = volumes.Where(v => Paths.IsInside(_panel.Directory, v.Path)).MaxBy(v => v.Path.Length);
+        return best?.Title ?? "/";
+    }
+
+    private string StatusText()
+    {
+        var formatter = _workspace.Formatter;
+        var entries = _panel.Items.Where(i => !i.IsParentEntry).ToList();
+        long Size(FileItem item) => _panel.SizeOf(item) ?? 0;
+        var total = entries.Sum(Size);
+        string text;
+        var marked = entries.Where(_panel.IsMarked).ToList();
+        if (marked.Count == 0)
+        {
+            var folders = entries.Count(i => i.IsNavigable);
+            text = L("%d file, %d cartelle — %@", entries.Count - folders, folders, formatter.Size(total));
+        }
+        else
+        {
+            text = L("Selezionati %d di %d — %@ di %@", marked.Count, entries.Count, formatter.Size(marked.Sum(Size)), formatter.Size(total));
+        }
+        if (_freeSpace is { } free)
+        {
+            text += "  ·  " + L("%@ liberi", formatter.Abbreviated(free));
+        }
+        if (_panel.Tab.Filter.Trim().Length > 0)
+        {
+            var hidden = _panel.AllItems.Count(i => !i.IsParentEntry) - entries.Count;
+            text = L("Filtro «%@»: %d nascosti", _panel.Tab.Filter, hidden) + "  ·  " + text;
+        }
+        return text;
+    }
+
+    // Tabs
+
+    private void RebuildTabs()
+    {
+        // Rebuilt only when the tabs change, not at every move of the cursor.
+        var signature = _panel.SelectedIndex + "|" + _panel.ClosedTabs.Count + "|" + string.Join("|", _panel.Tabs.Select(t => t.Directory));
+        if (signature == _tabsSignature)
+        {
+            return;
+        }
+        _tabsSignature = signature;
+        _tabs.Children.Clear();
+        for (var i = 0; i < _panel.Tabs.Count; i++)
+        {
+            var index = i;
+            var tab = _panel.Tabs[i];
+            var selected = i == _panel.SelectedIndex;
+            var title = new TextBlock { Text = tab.Title, MaxWidth = _panel.Tabs.Count > 4 ? 90 : 160, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var close = new Button { Content = "×", Padding = new Thickness(3, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), IsVisible = _panel.Tabs.Count > 1, VerticalAlignment = VerticalAlignment.Center };
+            close.Click += (_, e) =>
+            {
+                _panel.CloseTab(index);
+                e.Handled = true;
+            };
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { title, close } };
+            var button = new ToggleButton { Content = content, IsChecked = selected, Padding = new Thickness(8, 2, 4, 2), VerticalAlignment = VerticalAlignment.Stretch };
+            ToolTip.SetTip(button, tab.Directory);
+            button.Click += (_, _) =>
+            {
+                _workspace.SetActive(Side);
+                _panel.SelectTab(index);
+                button.IsChecked = true;
+                List.Focus();
+            };
+            button.PointerPressed += (_, e) =>
+            {
+                var point = e.GetCurrentPoint(button).Properties;
+                if (point.IsMiddleButtonPressed)
+                {
+                    _panel.CloseTab(index);
+                    e.Handled = true;
+                }
+            };
+            button.ContextMenu = TabMenu(index);
+            _tabs.Children.Add(button);
+        }
+    }
+
+    private ContextMenu TabMenu(int index)
+    {
+        var other = _workspace.Panel(Side == Side.Left ? Side.Right : Side.Left);
+        var tab = _panel.Tabs[index];
+        var items = new List<Control>
+        {
+            Item(L("Duplica"), () => _panel.InsertTab(tab.Duplicate(), index + 1)),
+            Item(L("Apri nell'altro pannello"), () => other.InsertTab(tab.Duplicate(), other.SelectedIndex + 1)),
+            Item(L("Sposta nell'altro pannello"), () =>
+            {
+                other.InsertTab(tab.Duplicate(), other.SelectedIndex + 1);
+                _panel.CloseTab(index);
+            }, _panel.Tabs.Count > 1),
+            Item(L("Copia percorso"), () => _workspace.ClipboardText = tab.Directory),
+            new Separator(),
+            Item(L("Chiudi"), () => _panel.CloseTab(index), _panel.Tabs.Count > 1),
+            Item(L("Chiudi le altre"), () => _panel.CloseOtherTabs(index), _panel.Tabs.Count > 1),
+            Item(L("Chiudi le schede a destra"), () => _panel.CloseTabsToTheRight(index), index < _panel.Tabs.Count - 1),
+            Item(L("Riapri la scheda chiusa"), () => _panel.ReopenClosedTab(), _panel.ClosedTabs.Count > 0),
+        };
+        return new ContextMenu { ItemsSource = items };
+    }
+
+    internal static MenuItem Item(string header, Action action, bool enabled = true, bool isChecked = false)
+    {
+        var item = new MenuItem { Header = header, IsEnabled = enabled };
+        if (isChecked)
+        {
+            item.Icon = new TextBlock { Text = "✓" };
+        }
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    // Menus of the header
+
+    /// <summary>Alt+F1 / Alt+F2, or the button: volumes with their free space, then favourite folders.</summary>
+    public void ShowLocations()
+    {
+        var items = new List<Control>();
+        items.Add(new MenuItem { Header = L("Volumi"), IsEnabled = false });
+        var current = _panel.Directory;
+        foreach (var volume in _workspace.Platform.Volumes())
+        {
+            var free = volume.FreeBytes is { } bytes ? "  —  " + L("%@ liberi", _workspace.Formatter.Abbreviated(bytes)) : "";
+            items.Add(Item(volume.Title + free, () => _ = Go(volume.Path), isChecked: Paths.IsInside(current, volume.Path) && volume.Path.Length > 1));
+        }
+        items.Add(new Separator());
+        items.Add(new MenuItem { Header = L("Preferiti"), IsEnabled = false });
+        foreach (var place in _workspace.Platform.Favourites())
+        {
+            items.Add(Item(place.Title, () => _ = Go(place.Path), isChecked: Paths.Same(place.Path, current)));
+        }
+        Open(new ContextMenu { ItemsSource = items }, _locations);
+    }
+
+    private Task Go(string path)
+    {
+        _workspace.SetActive(Side);
+        var task = _workspace.GoTo(path, Side);
+        List.Focus();
+        return task;
+    }
+
+    /// <summary>Ctrl+D, or the star: the bookmarks, then add or remove the folder shown, and the list's settings.</summary>
+    public void ShowBookmarks()
+    {
+        var items = new List<Control>();
+        var current = _panel.Directory;
+        foreach (var bookmark in _workspace.Bookmarks.Items)
+        {
+            items.Add(Item(bookmark.Title, () =>
+            {
+                if (!Directory.Exists(bookmark.Path))
+                {
+                    _ = _workspace.GoTo(bookmark.Path, Side);
+                    return;
+                }
+                _ = Go(bookmark.Path);
+            }, isChecked: Paths.Same(bookmark.Path, current)));
+        }
+        if (items.Count > 0)
+        {
+            items.Add(new Separator());
+        }
+        if (_workspace.Bookmarks.IndexOf(current) is { } index)
+        {
+            items.Add(Item(L("Rimuovi «%@» dai segnalibri", Paths.LastComponent(current)), () =>
+            {
+                _workspace.Bookmarks.RemoveAt(index);
+                _workspace.Settings.Bookmarks = _workspace.Bookmarks.Encode().ToList();
+                _workspace.NotifyChanged();
+            }));
+        }
+        else
+        {
+            items.Add(Item(L("Aggiungi «%@» ai segnalibri", Paths.LastComponent(current)), () => _ = _workspace.Execute(CommandId.AddBookmark)));
+        }
+        items.Add(Item(L("Gestisci segnalibri…"), () => ManageBookmarks?.Invoke()));
+        Open(new ContextMenu { ItemsSource = items }, _star);
+    }
+
+    /// <summary>Opens the settings at the bookmarks.</summary>
+    public Action? ManageBookmarks { get; set; }
+
+    /// <summary>Alt+Down: the folders visited lately; with <paramref name="inOther"/>, they open in the other panel.</summary>
+    public void ShowRecentFolders(bool inOther = false)
+    {
+        Open(new ContextMenu { ItemsSource = RecentItems(inOther) }, _header);
+    }
+
+    private List<Control> RecentItems(bool inOther)
+    {
+        var items = new List<Control>();
+        var side = inOther ? (Side == Side.Left ? Side.Right : Side.Left) : Side;
+        foreach (var entry in _workspace.Recent.Entries.Take(30))
+        {
+            items.Add(Item(entry, () =>
+            {
+                _workspace.SetActive(side);
+                _ = _workspace.GoTo(entry, side);
+            }, isChecked: Paths.Same(entry, _panel.Directory)));
+        }
+        if (items.Count > 0)
+        {
+            items.Add(new Separator());
+        }
+        items.Add(Item(L("Cancella l'elenco"), () => _workspace.Recent.Clear()));
+        return items;
+    }
+
+    /// <summary>Right click on the path: every folder up to the disk, then what can be done with the folder.</summary>
+    private void ShowPathMenu(bool inOther)
+    {
+        var items = new List<Control>();
+        var side = inOther ? (Side == Side.Left ? Side.Right : Side.Left) : Side;
+        var suffix = inOther ? " " + L("(nell'altro pannello)") : "";
+        var folders = new List<string>();
+        for (string? folder = _panel.Directory; folder is not null; folder = Paths.Parent(folder))
+        {
+            folders.Add(folder);
+        }
+        foreach (var folder in folders)
+        {
+            var child = folders.IndexOf(folder) > 0 ? folders[folders.IndexOf(folder) - 1] : null;
+            items.Add(Item(Paths.LastComponent(folder) + suffix, () =>
+            {
+                _workspace.SetActive(side);
+                _workspace.Panel(side).Navigate(folder, child is null ? null : Paths.LastComponent(child));
+            }, isChecked: folder == _panel.Directory));
+        }
+        items.Add(new Separator());
+        items.Add(new MenuItem { Header = L("Cartelle recenti"), ItemsSource = RecentItems(inOther) });
+        items.Add(new Separator());
+        items.Add(Item(L("Copia percorso della cartella"), () => _workspace.ClipboardText = _panel.Directory));
+        items.Add(Item(L("Apri nell'altro pannello"), () => _workspace.Panel(Side == Side.Left ? Side.Right : Side.Left).Navigate(_panel.Directory)));
+        items.Add(Item(Commands.Info(CommandId.OpenTerminalHere).Title, () => _workspace.Platform.OpenTerminal(_panel.Directory, null)));
+        items.Add(Item(L("Aggiungi ai segnalibri"), () => _ = _workspace.Execute(CommandId.AddBookmark)));
+        Open(new ContextMenu { ItemsSource = items }, _header);
+    }
+
+    private static void Open(ContextMenu menu, Control anchor)
+    {
+        menu.Placement = PlacementMode.BottomEdgeAlignedLeft;
+        menu.PlacementTarget = anchor;
+        menu.Open(anchor);
+    }
+}
