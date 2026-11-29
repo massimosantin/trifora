@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `4bc1ec3` (2026-11-29). When a feature lands in
+**Reference:** Bifora `769b777` (0.6.6, 2026-11-29). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -27,7 +27,7 @@ Decided on 2026-11-29:
 - **Wave 3, done:** Git, SFTP, Docker, agents (MCP), project and
   personal commands, Copy as Context, editor integration, secrets, Go to
   File, Launch Agent Here, the `trifora` command (Bifora's `bifora`).
-- **Wave 4, done, in review (decided 2026-11-29):** what is left of Bifora,
+- **Wave 4, done (decided 2026-11-29):** what is left of Bifora,
   plus releasing Trifora. Updates with Velopack (Bifora's Sparkle, 12l3)
   and the packages of the three systems; Help's manual, What's New,
   GitHub and Report a Problem; cloud drives and network servers in the
@@ -37,8 +37,8 @@ Decided on 2026-11-29:
   Customize Toolbar, with the buttons of waves 2 and 3; the four pages of
   Appearance with a colour picker; tens of thousands of files and long
   sessions measured and made fluid.
-- **Wave 5, planned (2026-11-29):** Bifora from `4bc1ec3` to `769b777`
-  (0.6.5 and 0.6.6), as listed in "Bifora since the reference" below.
+- **Wave 5, done, in review (2026-11-29):** Bifora from `4bc1ec3` to
+  `769b777` (0.6.5 and 0.6.6), as listed in "Bifora 0.6.5 and 0.6.6" below.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -125,28 +125,34 @@ above; this one is new.
 | --- | --- | --- | --- |
 | 12l3. Automatic updates | U-01 – U-07 | partial | Velopack instead of Sparkle. Tested: U-01, U-02, U-04 – U-06 with a local feed. U-03: Velopack has no signature of its own. U-07: 0.1.0 published for the three systems on the repository, public since 2026-11-29 |
 
-## Bifora since the reference (wave 5)
+## Bifora 0.6.5 and 0.6.6 (wave 5)
 
-Bifora `4bc1ec3..769b777`, 11 commits, read on 2026-11-29. What each
-change asks of Trifora, and how it is meant to be done; nothing of it is
-built yet.
+Bifora `4bc1ec3..769b777`, 11 commits, read and built on 2026-11-29.
+Tested on macOS, Windows and Linux; what each row became is in the
+Status column, the choices in DECISIONS.md.
 
 | Bifora change | TESTING.md | In Trifora | How |
 | --- | --- | --- | --- |
-| Servers with no SFTP, through their shell (`SSHShell.swift`, `RemoteFileSystem.swift`) | Core "Servers without SFTP"; 12l F-10 | todo | With SSH.NET: when the SFTP subsystem is refused, the same connection runs `ls`, `cat`, `mkdir`, `mv`, `rm` through exec channels (no master connection to share); dates in UTC, names quoted for `sh`, what the login shell prints left out; "No SFTP, through the shell" in the status line. Tests against the throwaway sshd started with no `Subsystem sftp` |
-| Saved servers in a window of their own (`SavedServers.swift`, `ServersWindow.swift`) | Core "Saved servers"; 12l F-11 | todo | Bifora's JSON (name, group, user, port, folder, key, notes), the SFTP Servers window on Connect to SFTP Server (⌃⌘K; Ctrl+N elsewhere), New, Edit, Duplicate, Delete, the dropdown listing them by name. The password: in each system's own store — macOS's Keychain, Windows' Credential Manager, the Secret Service on Linux (through D-Bus, Tmds.DBus already shipped) — which changes the decision "no Remember" in DECISIONS.md |
-| The command line on the panel's server or container (`RemoteCommand.swift`, `Docker.swift`, `RemoteLaunch.swift`) | Core "Terminal on servers"; 12l F-12; 12t T-10 | todo | In the output mode: the line to `sh` in the panel's folder over the panel's SSH.NET connection (exec), or `docker exec -i … sh -s`; a `cd` moves the panel; a server that offers only SFTP dims the line with "This server offers only SFTP: no commands" |
-| A real terminal under the panels (`EmbeddedTerminal.swift`, `TerminalShell.swift`; SwiftTerm, MIT) | Core "Terminal shell"; 12t T-01 – T-09 | todo | The largest piece. A terminal control for Avalonia over a pseudo-terminal (ConPTY on Windows, forkpty on macOS and Linux): candidates with permissive licences are Porta.Pty or MiniPty for the PTY and AgentSpace.Avalonia.XTerm, Terminal.Avalonia or Exclr8.Terminal for the screen — to be tried first, before choosing. The shell kept open: zsh with Bifora's ZDOTDIR on macOS, the user's shell on Linux (bash's `PROMPT_COMMAND`, zsh's `precmd`), PowerShell on Windows (a `prompt` that writes OSC 7); a `cd` there moves the panel, moving the panel types a `cd` at the prompt (the foreground process group on Unix; OSC 133 prompt marks on Windows, where ConPTY gives no process group). A running program takes the keyboard and gives it back at the prompt. On a server the shell is an SSH.NET shell stream with a pty; in a container `docker exec -it` in a local PTY. Detach into a window, the whole window, the bar's buttons |
-| Where the command line runs: terminal or output (`Preferences.swift`, `MainMenu.swift`, `Toolbar.swift`) | 12t T-10, T-07; 17 G-37 | todo | Settings → Terminal → Command line, the terminal by default as in Bifora. Ctrl+O shows the pane the command line writes into and Ctrl+Shift+O the other (the menus swap their keys, the toolbar button follows); project and personal commands and git keep the output pane. Keys proposed for Windows and Linux, to record in DECISIONS.md: terminal or panels Alt+O (Bifora ⌃⌘O), whole window Alt+Shift+O (⌃⌥O), detach Ctrl+Alt+Shift+O (⌃⌥⌘O) |
-| Acknowledgements (`THIRD-PARTY-NOTICES.md`, `HelpMenu.swift`) | — | todo | A `THIRD-PARTY-NOTICES.md` with the notice of every package Trifora ships (made from the licence check's list) and Solarized's, inside the packages; Help → Acknowledgements opens it laid out in the viewer, else on GitHub |
-| Markdown wraps whatever Wrap says (`ViewerWindow.swift`) | 12c | todo | Trifora has a cousin of the bug: the laid-out page scrolls sideways and is 900 wide at most, so in a narrow viewer paragraphs do not wrap to the window. Lay it out to the viewer's width |
-| The output follows its end when hidden or small | 8 | check | Trifora scrolls to the end on every line and on showing the pane; to confirm with a test and keep it from following while the user reads back |
+| Servers with no SFTP, through their shell (`SSHShell.swift`, `RemoteFileSystem.swift`) | Core "Servers without SFTP"; 12l F-10 | done | With SSH.NET: when the SFTP subsystem is refused, the same connection runs `ls`, `cat`, `mkdir`, `mv`, `rm` through exec channels (no master connection to share); dates in UTC, names quoted for `sh`, what the login shell prints left out; "No SFTP, through the shell" in the status line. Tests against the throwaway sshd started with no `Subsystem sftp` |
+| Saved servers in a window of their own (`SavedServers.swift`, `ServersWindow.swift`) | Core "Saved servers"; 12l F-11 | done | Bifora's JSON (name, group, user, port, folder, key, notes), the SFTP Servers window on Connect to SFTP Server (⌃⌘K; Ctrl+N elsewhere), New, Edit, Duplicate, Delete, the dropdown listing them by name. The password: in each system's own store — macOS's Keychain, Windows' Credential Manager, the Secret Service on Linux (through D-Bus, Tmds.DBus already shipped) — which changes the decision "no Remember" in DECISIONS.md |
+| The command line on the panel's server or container (`RemoteCommand.swift`, `Docker.swift`, `RemoteLaunch.swift`) | Core "Terminal on servers"; 12l F-12; 12t T-10 | done | In the output mode: the line to `sh` in the panel's folder over the panel's SSH.NET connection (exec), or `docker exec -i … sh -s`; a `cd` moves the panel; a server that offers only SFTP dims the line with "This server offers only SFTP: no commands" |
+| A real terminal under the panels (`EmbeddedTerminal.swift`, `TerminalShell.swift`; SwiftTerm, MIT) | Core "Terminal shell"; 12t T-01 – T-09 | done | The largest piece. A terminal control for Avalonia over a pseudo-terminal (ConPTY on Windows, forkpty on macOS and Linux): candidates with permissive licences are Porta.Pty or MiniPty for the PTY and AgentSpace.Avalonia.XTerm, Terminal.Avalonia or Exclr8.Terminal for the screen — to be tried first, before choosing. The shell kept open: zsh with Bifora's ZDOTDIR on macOS, the user's shell on Linux (bash's `PROMPT_COMMAND`, zsh's `precmd`), PowerShell on Windows (a `prompt` that writes OSC 7); a `cd` there moves the panel, moving the panel types a `cd` at the prompt (the foreground process group on Unix; OSC 133 prompt marks on Windows, where ConPTY gives no process group). A running program takes the keyboard and gives it back at the prompt. On a server the shell is an SSH.NET shell stream with a pty; in a container `docker exec -it` in a local PTY. Detach into a window, the whole window, the bar's buttons |
+| Where the command line runs: terminal or output (`Preferences.swift`, `MainMenu.swift`, `Toolbar.swift`) | 12t T-10, T-07; 17 G-37 | done | Settings → Terminal → Command line, the terminal by default as in Bifora. Ctrl+O shows the pane the command line writes into and Ctrl+Shift+O the other (the menus swap their keys, the toolbar button follows); project and personal commands and git keep the output pane. Keys proposed for Windows and Linux, to record in DECISIONS.md: terminal or panels Alt+O (Bifora ⌃⌘O), whole window Alt+Shift+O (⌃⌥O), detach Ctrl+Alt+Shift+O (⌃⌥⌘O) |
+| Acknowledgements (`THIRD-PARTY-NOTICES.md`, `HelpMenu.swift`) | — | done | A `THIRD-PARTY-NOTICES.md` with the notice of every package Trifora ships (made from the licence check's list) and Solarized's, inside the packages; Help → Acknowledgements opens it laid out in the viewer, else on GitHub |
+| Markdown wraps whatever Wrap says (`ViewerWindow.swift`) | 12c | done | Trifora has a cousin of the bug: the laid-out page scrolls sideways and is 900 wide at most, so in a narrow viewer paragraphs do not wrap to the window. Lay it out to the viewer's width |
+| The output follows its end when hidden or small | 8 | done | Trifora scrolls to the end on every line and on showing the pane; to confirm with a test and keep it from following while the user reads back |
 | Manual (`docs/manual`) | — | n/a | Trifora has no manual yet; Help opens the README |
 
-Order: the terminal first as a trial of the libraries (it decides the
-packages), then three pieces that can go in parallel — servers (no SFTP,
-saved servers, passwords), the terminal with the command-line modes and
-commands on servers, the acknowledgements and the two fixes.
+As built: the terminal is Iciclecreek.Avalonia.Terminal (its screen,
+over XTerm.NET) on Porta.Pty (ConPTY, forkpty), chosen after trying
+seven screens and three pseudo-terminals; on a server it is an SSH.NET
+shell stream over the panel's connection. Passwords of saved servers go
+to macOS's Keychain (the same items as Bifora's), Windows' Credential
+Manager or the Secret Service. Not checked by hand yet: dead keys and
+input methods in the terminal (T-05), fish, the secret stores of Windows
+and Linux beyond the tests. Windows and Linux keys differ from the plan:
+Show Command Output is Alt+Shift+O (Ctrl+Shift+O is Go to Documents),
+the whole window F11.
 
 ## Core, by file of BiforaCore
 
