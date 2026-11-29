@@ -58,6 +58,8 @@ public sealed class AppSettings
     public double PanelFontSize { get; set; } = 13;
     public string? CommandFont { get; set; }
     public double CommandFontSize { get; set; } = 13;
+    /// <summary>The family of the viewer and of the comparison; null for the system's fixed-width one.</summary>
+    public string? ViewerFont { get; set; }
     public string AppearancePage { get; set; } = "theme";
 
     // Viewer and comparison

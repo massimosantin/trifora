@@ -6,3 +6,12 @@
 "Pulsanti disponibili" = "Available buttons";
 "Nella barra strumenti" = "On the toolbar";
 "Trascina i pulsanti da una lista all'altra, o nella barra strumenti per cambiarne l'ordine. Gli spazi si possono aggiungere più volte." = "Drag buttons from one list to the other, or along the toolbar to change their order. Spaces can be added more than once.";
+
+/* Settings → Appearance */
+"Il colore di ogni parte di Trifora, per l'aspetto chiaro e per quello scuro. ↺ torna al colore del sistema." = "The colour of each part of Trifora, for the light and the dark appearance. ↺ goes back to the colour of the system.";
+"Tema «%@», già pronto: cambiando un colore o una regola, Trifora ne fa una copia tua e la usa." = "Theme “%@”, ready-made: changing a colour or a rule makes a copy of your own and uses it.";
+"Trifora torna al tema Sistema." = "Trifora goes back to the System theme.";
+"«%@» non contiene un tema di Bifora o di Trifora." = "“%@” does not hold a Bifora or Trifora theme.";
+"Un tema di Bifora o di Trifora, esportato in un file JSON." = "A Bifora or Trifora theme, exported to a JSON file.";
+"Torna al colore del sistema" = "Back to the colour of the system";
+"Le righe dei pannelli crescono e calano con il loro font. Nel visualizzatore la dimensione si cambia anche con %1$@ e %2$@." = "The rows of the panels grow and shrink with their font. In the viewer the size is also changed with %1$@ and %2$@.";
