@@ -219,6 +219,10 @@ public sealed class PaneView : DockPanel
 
     private long? FreeSpace()
     {
+        if (RemoteLocation.IsAddress(_panel.Directory))
+        {
+            return null;
+        }
         try
         {
             var drive = new DriveInfo(_panel.Directory);
@@ -232,6 +236,11 @@ public sealed class PaneView : DockPanel
 
     private string VolumeTitle()
     {
+        if (RemoteLocation.Parse(_panel.Directory) is { } remote && RemoteLocation.IsAddress(_panel.Directory))
+        {
+            // On a server: that server.
+            return remote.Title;
+        }
         var volumes = _workspace.Platform.Volumes();
         var best = volumes.Where(v => Paths.IsInside(_panel.Directory, v.Path)).MaxBy(v => v.Path.Length);
         return best?.Title ?? "/";
@@ -239,6 +248,10 @@ public sealed class PaneView : DockPanel
 
     private string StatusText()
     {
+        if (_panel.Pending is { } pending)
+        {
+            return pending;
+        }
         var formatter = _workspace.Formatter;
         var entries = _panel.Items.Where(i => !i.IsParentEntry).ToList();
         long Size(FileItem item) => _panel.SizeOf(item) ?? 0;
@@ -453,6 +466,7 @@ public sealed class PaneView : DockPanel
         {
             items.Add(Item(place.Title, () => _ = Go(place.Path), isChecked: Paths.Same(place.Path, current)));
         }
+        items.AddRange(RemoteMenus.Items(_workspace, Side, () => List.Focus()));
         Open(new ContextMenu { ItemsSource = items }, _locations);
     }
 

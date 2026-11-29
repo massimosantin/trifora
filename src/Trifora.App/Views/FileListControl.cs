@@ -458,7 +458,7 @@ public sealed class FileListControl : Control
         {
             brush = palette.Brush(ThemeRole.Marked);
         }
-        else if (item.IsSymlink && !item.IsDirectory && !item.InArchive && !File.Exists(item.Path))
+        else if (item.IsSymlink && !item.IsDirectory && !item.InArchive && !RemoteLocation.IsAddress(item.Path) && !File.Exists(item.Path))
         {
             brush = palette.Brush(ThemeRole.BrokenLink);
         }
