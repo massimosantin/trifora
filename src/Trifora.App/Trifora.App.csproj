@@ -35,6 +35,8 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
     <PackageReference Include="Velopack" />
+    <PackageReference Include="Iciclecreek.Avalonia.Terminal" />
+    <PackageReference Include="Porta.Pty" />
   </ItemGroup>
 
   <ItemGroup>

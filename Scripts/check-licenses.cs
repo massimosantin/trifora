@@ -20,6 +20,7 @@ string[] allowed = ["MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC", 
 var reviewed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
     ["Avalonia.Angle.Windows.Natives"] = "BSD-3-Clause, ANGLE Project licence file (checked 2026-11-27)",
+    ["Unicode.net"] = "MIT, NeoSmart Technologies' LICENSE in the package (checked 2026-11-29)",
 };
 
 var root = FindRoot();

@@ -131,6 +131,20 @@ internal sealed class RemoteBench : IDisposable
 public class SftpWorkspaceTests
 {
     [AvaloniaFact]
+    public async Task The_terminal_of_a_server_panel_is_a_shell_on_the_server()
+    {
+        using var server = TestServer.Start();
+        server.File("remote/a.txt", "one");
+        using var bench = new RemoteBench(server);
+        await RemoteBench.Show(bench.Left, bench.Address("remote"));
+        bench.Workspace.HasTerminalScreen = true;
+        var session = bench.Workspace.ShowTerminal();
+        Assert.StartsWith("ssh ", session.Title, StringComparison.Ordinal);
+        await Bench.WaitFor(() => session.IsRunning, 20);
+        bench.Workspace.TerminateTerminals();
+    }
+
+    [AvaloniaFact]
     public async Task F01_shows_a_folder_of_the_server()
     {
         using var server = TestServer.Start();

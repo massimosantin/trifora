@@ -89,6 +89,8 @@ public sealed class AppSettings
 
     // Shell (Windows: "powershell" or "cmd")
     public string WindowsShell { get; set; } = "powershell";
+    /// <summary>Where the command line runs: the terminal under the panels (the default, as in Bifora) or the output.</summary>
+    public CommandLineMode CommandLineMode { get; set; } = CommandLineMode.Terminal;
     public string SettingsPage { get; set; } = "";
 
     // Tools

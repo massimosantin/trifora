@@ -191,6 +191,12 @@ public sealed partial class SettingsWindow : Window
     {
         var settings = _workspace.Settings;
         var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(Label(L("Riga di comando:")));
+        panel.Children.Add(Choice<CommandLineMode>(
+            [(CommandLineMode.Terminal, L("Nel terminale integrato")), (CommandLineMode.Output, L("Nell'output dei comandi"))],
+            settings.CommandLineMode, _workspace.SetCommandLineMode));
+        panel.Children.Add(Note(CommandLineModeNote));
+        panel.Children.Add(Label(L("Terminale esterno:")));
         panel.Children.Add(TerminalChoice());
         if (OperatingSystem.IsWindows())
         {
@@ -216,6 +222,11 @@ public sealed partial class SettingsWindow : Window
         panel.Children.Add(CommandLineToolSection());
         return panel;
     }
+
+    private static string CommandLineModeNote => OperatingSystem.IsMacOS()
+        ? L("Il terminale integrato è una shell vera sotto i pannelli, sempre aperta: vi, top e le domande funzionano, e un cd sposta il pannello. L'output dei comandi esegue ogni riga per conto suo e ne mostra l'output con il codice di uscita. Ctrl+O mostra quello scelto, Ctrl+Maiusc+O l'altro.")
+        : L("Il terminale integrato è una shell vera sotto i pannelli, sempre aperta: vi, top e le domande funzionano, e un cd sposta il pannello. L'output dei comandi esegue ogni riga per conto suo e ne mostra l'output con il codice di uscita. Ctrl+O mostra quello scelto, Ctrl+Maiusc+O l'altro.")
+            .Replace("Ctrl+Maiusc+O", "Alt+" + L("Maiusc") + "+O", StringComparison.Ordinal).Replace("Ctrl+Shift+O", "Alt+Shift+O", StringComparison.Ordinal);
 
     // Bookmarks
 

@@ -28,6 +28,9 @@
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
     <!-- Automatic updates and the packages of the three systems (MIT; no dependencies on .NET 10). -->
     <PackageVersion Include="Velopack" Version="1.2.161" />
+    <!-- The terminal under the panels: the screen (XTerm.NET's emulator) and the pseudo-terminal, ConPTY on Windows (all MIT). -->
+    <PackageVersion Include="Iciclecreek.Avalonia.Terminal" Version="4.1.4" />
+    <PackageVersion Include="Porta.Pty" Version="2.2.4" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

@@ -85,6 +85,14 @@ foreach (var (id, version) in packages)
         groups[key] = entry = new Group(copyright, license, licenseFile, CleanUrl(site));
     }
     entry.Packages.Add($"{id} {version}");
+    // The notices a package carries of what it holds (XTerm.NET's of xterm.js…) go with it.
+    foreach (var notice in Directory.EnumerateFiles(folder)
+        .Where(f => Path.GetFileName(f).StartsWith("THIRD-PARTY-NOTICES", StringComparison.OrdinalIgnoreCase)
+            || Path.GetFileName(f).StartsWith("NOTICE", StringComparison.OrdinalIgnoreCase))
+        .Order(StringComparer.Ordinal))
+    {
+        entry.Notices.Add((id, notice));
+    }
 }
 
 var text = new StringBuilder();
@@ -104,6 +112,7 @@ text.AppendLine("## Solarized");
 text.AppendLine();
 text.AppendLine("The colours of the Solarized theme. Copyright (c) 2011 Ethan Schoonover. MIT License. https://ethanschoonover.com/solarized/");
 text.AppendLine();
+var shownNotices = new Dictionary<string, string>(StringComparer.Ordinal);
 foreach (var group in groups.Values.OrderBy(g => g.Packages[0], StringComparer.OrdinalIgnoreCase))
 {
     text.AppendLine("## " + string.Join(", ", group.Packages));
@@ -116,6 +125,24 @@ foreach (var group in groups.Values.OrderBy(g => g.Packages[0], StringComparer.O
         text.AppendLine("```");
         text.AppendLine(File.ReadAllText(file).Trim());
         text.AppendLine("```");
+        text.AppendLine();
+    }
+    foreach (var (id, notice) in group.Notices)
+    {
+        var content = File.ReadAllText(notice).Trim();
+        // The same notices in several packages of a family are written once.
+        if (shownNotices.TryGetValue(content, out var first))
+        {
+            text.AppendLine("The notices " + id + " carries are those of " + first + ", above.");
+            text.AppendLine();
+            continue;
+        }
+        shownNotices[content] = id;
+        text.AppendLine("The notices " + id + " carries (" + Path.GetFileName(notice) + "):");
+        text.AppendLine();
+        text.AppendLine("~~~~");
+        text.AppendLine(content);
+        text.AppendLine("~~~~");
         text.AppendLine();
     }
 }
@@ -177,4 +204,6 @@ static string Run(string file, string arguments)
 sealed record Group(string Copyright, string License, string? LicenseFile, string Site)
 {
     public List<string> Packages { get; } = [];
+
+    public List<(string Id, string Path)> Notices { get; } = [];
 }

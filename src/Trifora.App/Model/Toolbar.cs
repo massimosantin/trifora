@@ -91,7 +91,7 @@ public static class ToolbarItems
 
         new("launchAgent", CommandId.LaunchAgent, L("Agente"), "✦"),
         new("openTerminalHere", CommandId.OpenTerminalHere, L("Terminale"), ">_"),
-        new("toggleConsole", CommandId.ToggleOutput, L("Output"), "▃"),
+        new("toggleConsole", CommandId.ToggleCommandPane, L("Terminale"), "▃"),
 
         // Trifora's own: the buttons its toolbar had before it could be arranged.
         new("quickFilter", CommandId.QuickFilter, L("Filtro rapido"), "⧩"),
@@ -163,7 +163,7 @@ public static class ToolbarItems
 
     /// <summary>Buttons that stay pressed while their command is on.</summary>
     public static bool IsToggle(CommandId id) =>
-        id is CommandId.ToggleHidden or CommandId.QuickFilter or CommandId.ToggleOutput or CommandId.ToggleRecentMark;
+        id is CommandId.ToggleHidden or CommandId.QuickFilter or CommandId.ToggleOutput or CommandId.ToggleRecentMark or CommandId.ToggleCommandPane;
 
     // Changes, as Customize Toolbar makes them
 

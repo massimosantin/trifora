@@ -1,0 +1,14 @@
+/* The terminal under the panels (wave 5): Bifora's keys and English, from its Localizable.strings at 769b777. */
+"Il terminale integrato è una shell vera sotto i pannelli, sempre aperta: vi, top e le domande funzionano, e un cd sposta il pannello. L'output dei comandi esegue ogni riga per conto suo e ne mostra l'output con il codice di uscita. Ctrl+O mostra quello scelto, Ctrl+Maiusc+O l'altro." = "The built-in terminal is a real shell under the panels, always open: vi, top and questions work, and a cd moves the panel. The command output runs each line on its own and shows its output with the exit code. Ctrl+O shows the one chosen, Ctrl+Shift+O the other.";
+"Mostra il terminale" = "Show Terminal";
+"Mostra o nasconde il terminale o l'output, dove scrive la riga di comando (⌃O)" = "Shows or hides the terminal or the output, where the command line writes (⌃O)";
+"Nascondi il terminale" = "Hide the terminal";
+"Nel terminale integrato" = "In the built-in terminal";
+"Nell'output dei comandi" = "In the command output";
+"Shell terminata: Invio nella riga di comando ne apre un'altra" = "Shell ended: Return in the command line opens another one";
+"Sposta questa shell in una finestra sua; qui ne parte un'altra" = "Moves this shell to a window of its own; another one starts here";
+"Stacca il terminale in una finestra" = "Detach Terminal into a Window";
+"Terminale a tutta finestra" = "Terminal in the Whole Window";
+"Terminale a tutta finestra, e ritorno (⌃⌥O)" = "Terminal in the whole window, and back (⌃⌥O)";
+"Terminale esterno:" = "External terminal:";
+"Terminale o pannelli" = "Terminal or Panels";

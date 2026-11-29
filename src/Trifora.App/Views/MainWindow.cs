@@ -23,6 +23,9 @@ public sealed partial class MainWindow : Window
     private readonly PaneView _left;
     private readonly PaneView _right;
     private readonly OutputView _output;
+    private readonly TerminalPane _terminal;
+    private readonly Grid _bottom;
+    private GridSplitter? _outputSplitter;
     private readonly CommandLineView _commandLine;
     private readonly FunctionKeyBar _keys;
     private readonly ToolbarView _toolbar;
@@ -45,6 +48,9 @@ public sealed partial class MainWindow : Window
         _left = new PaneView(_workspace, Side.Left) { ManageBookmarks = () => ShowSettings("bookmarks"), ColumnSettings = side => ShowSettings("columns", side) };
         _right = new PaneView(_workspace, Side.Right) { ManageBookmarks = () => ShowSettings("bookmarks"), ColumnSettings = side => ShowSettings("columns", side) };
         _output = new OutputView(_workspace) { IsVisible = false };
+        _terminal = new TerminalPane(_workspace) { IsVisible = false };
+        // The pane under the panels: the terminal or the output, one at a time.
+        _bottom = new Grid { IsVisible = false, Children = { _output, _terminal } };
         _commandLine = new CommandLineView(_workspace);
         _keys = new FunctionKeyBar(_workspace);
         _toolbar = new ToolbarView(_workspace, Run);
@@ -63,11 +69,12 @@ public sealed partial class MainWindow : Window
         Grid.SetRow(_panes, 0);
         var outputSplitter = new GridSplitter { ResizeDirection = GridResizeDirection.Rows, Height = 4, Background = Brushes.Transparent };
         Grid.SetRow(outputSplitter, 1);
-        Grid.SetRow(_output, 2);
+        Grid.SetRow(_bottom, 2);
         _center.Children.Add(_panes);
         _center.Children.Add(outputSplitter);
-        _center.Children.Add(_output);
-        outputSplitter.Bind(IsVisibleProperty, _output.GetObservable(IsVisibleProperty));
+        _center.Children.Add(_bottom);
+        _outputSplitter = outputSplitter;
+        outputSplitter.IsVisible = false;
         // Dragged down to its header, the output closes: only the command line is left, one line.
         outputSplitter.DragCompleted += (_, _) => CollapseOutputIfSmall();
 
@@ -132,6 +139,30 @@ public sealed partial class MainWindow : Window
         _right.TabDragged += OnTabDragged;
 
         _workspace.Requested += OnRequest;
+        _workspace.HasTerminalScreen = true;
+        _workspace.TerminalSize = () =>
+        {
+            UpdateLayout();
+            return _terminal.ScreenSize();
+        };
+        _workspace.TerminalChanged += UpdateBottom;
+        _workspace.TerminalFocusRequested += terminal => Dispatcher.UIThread.Post(() =>
+        {
+            if (terminal)
+            {
+                _terminal.FocusTerminal();
+            }
+            else
+            {
+                FocusActivePanel();
+            }
+        });
+        _workspace.TerminalDetached += Detach;
+        _workspace.CommandKeysChanged += () =>
+        {
+            BuildMenus();
+            UpdateCommandStates();
+        };
         _workspace.Changed += UpdateCommandStates;
         FollowPanelsForCommandStates();
         _workspace.Changed += () =>
@@ -202,6 +233,7 @@ public sealed partial class MainWindow : Window
         _right.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
         var mono = new FontFamily(settings.CommandFont ?? DefaultMonospace());
         _output.ApplyAppearance(palette, mono, settings.CommandFontSize);
+        _terminal.ApplyAppearance(palette, mono, settings.CommandFontSize);
         _commandLine.ApplyAppearance(palette, mono, settings.CommandFontSize);
         UpdateCommandStates();
     }
@@ -248,8 +280,14 @@ public sealed partial class MainWindow : Window
         {
             settings.DividerRatio = Math.Clamp(left / (left + right), 0.1, 0.9);
         }
-        // A command still running is stopped, with what it started.
+        // A command still running is stopped, with what it started; the shells of the terminal end.
         _workspace.StopRunningCommand();
+        foreach (var detached in DetachedTerminalWindow.All.ToList())
+        {
+            detached.Close();
+        }
+        _terminal.DetachAll();
+        _workspace.TerminateTerminals();
         _workspace.SaveSettings();
     }
 
@@ -281,17 +319,80 @@ public sealed partial class MainWindow : Window
     /// had before (Ctrl+O, or the next command).
     /// </summary>
     internal OutputView OutputPane => _output;
+    internal TerminalPane TerminalPane => _terminal;
     internal CommandLineView CommandLinePane => _commandLine;
     internal RowDefinition OutputRow => _center.RowDefinitions[2];
+    internal Grid Panes => _panes;
 
     internal void CollapseOutputIfSmall()
     {
         var height = _center.RowDefinitions[2].ActualHeight;
-        if (_output.IsVisible && height < OutputView.HeaderHeight + 24)
+        if (_bottom.IsVisible && !_workspace.TerminalFullWindow && height < OutputView.HeaderHeight + 24)
         {
             _center.RowDefinitions[2].Height = new GridLength(Math.Max(80, _workspace.Settings.OutputHeight));
-            _workspace.ShowOutput(false);
+            _workspace.HideBottom();
         }
+    }
+
+    /// <summary>
+    /// The pane under the panels as the workspace has it: the terminal or the
+    /// output, at the height it had, or nothing; the terminal over the whole
+    /// window with the panels hidden.
+    /// </summary>
+    private void UpdateBottom()
+    {
+        var wasVisible = _bottom.IsVisible;
+        var row = _center.RowDefinitions[2];
+        if (wasVisible && !_workspace.BottomVisible && _panes.IsVisible && _bottom.Bounds.Height >= OutputView.HeaderHeight + 24)
+        {
+            _workspace.Settings.OutputHeight = _bottom.Bounds.Height;
+        }
+        _terminal.IsVisible = _workspace.TerminalVisible;
+        _output.IsVisible = _workspace.OutputVisible && !_workspace.TerminalVisible;
+        _bottom.IsVisible = _terminal.IsVisible || _output.IsVisible;
+        _terminal.Update();
+        var full = _workspace.TerminalFullWindow && _terminal.IsVisible;
+        _panes.IsVisible = !full;
+        _center.RowDefinitions[0].Height = full ? new GridLength(0) : GridLength.Star;
+        if (_outputSplitter is { } splitter)
+        {
+            splitter.IsVisible = _bottom.IsVisible && !full;
+        }
+        if (full)
+        {
+            row.Height = GridLength.Star;
+            row.MinHeight = OutputView.HeaderHeight;
+        }
+        else if (_bottom.IsVisible)
+        {
+            if (!wasVisible || row.Height.IsStar)
+            {
+                row.Height = new GridLength(Math.Max(80, _workspace.Settings.OutputHeight));
+            }
+            row.MinHeight = OutputView.HeaderHeight;
+        }
+        else
+        {
+            row.Height = GridLength.Auto;
+            row.MinHeight = 0;
+        }
+        if (_output.IsVisible && !wasVisible)
+        {
+            _output.Rebuild();
+        }
+        UpdateCommandStates();
+    }
+
+    /// <summary>The shell shown goes to a window of its own; another one starts here.</summary>
+    private void Detach(TerminalSession session)
+    {
+        var size = _terminal.CurrentView?.Bounds.Size ?? new Size(800, 400);
+        if (_terminal.TakeOut(session) is not { } view)
+        {
+            return;
+        }
+        var window = new DetachedTerminalWindow(view, size);
+        window.Show();
     }
 
     /// <summary>A key the list passed on: the command line's when it has text, then Escape.</summary>
@@ -316,7 +417,7 @@ public sealed partial class MainWindow : Window
             }
             else
             {
-                _workspace.ShowOutput(false);
+                _workspace.HideBottom();
             }
             e.Handled = true;
         }
@@ -328,6 +429,22 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public async Task Run(CommandId id)
     {
+        // In the terminal, copy, paste and select all act on its text.
+        if (FocusManager?.GetFocusedElement() is TriforaTerminalView screen)
+        {
+            switch (id)
+            {
+                case CommandId.CopyFiles:
+                    await screen.CopyAsync();
+                    return;
+                case CommandId.PasteFiles:
+                    await screen.PasteAsync();
+                    return;
+                case CommandId.MarkAll:
+                    await screen.SelectInputAsync();
+                    return;
+            }
+        }
         if (FocusManager?.GetFocusedElement() is TextBox box)
         {
             switch (id)
@@ -450,22 +567,7 @@ public sealed partial class MainWindow : Window
                 _toolbar.IsVisible = _workspace.Settings.ToolbarVisible;
                 break;
             case UiRequest.OutputChanged:
-                _output.IsVisible = _workspace.OutputVisible;
-                if (_output.IsVisible)
-                {
-                    _center.RowDefinitions[2].Height = new GridLength(Math.Max(80, _workspace.Settings.OutputHeight));
-                    _center.RowDefinitions[2].MinHeight = OutputView.HeaderHeight;
-                    _output.Rebuild();
-                }
-                else
-                {
-                    if (_output.Bounds.Height >= OutputView.HeaderHeight + 24)
-                    {
-                        _workspace.Settings.OutputHeight = _output.Bounds.Height;
-                    }
-                    _center.RowDefinitions[2].Height = GridLength.Auto;
-                    _center.RowDefinitions[2].MinHeight = 0;
-                }
+                UpdateBottom();
                 break;
             case UiRequest.SettingsChanged:
                 ApplyAppearance();
@@ -595,6 +697,8 @@ public sealed partial class MainWindow : Window
 
     private void BuildMenus()
     {
+        // Made again when the keys change (the place of the command line): the items of before are let go.
+        _menuItems.Clear();
         var menus = Commands.Menus();
         if (OperatingSystem.IsMacOS())
         {
@@ -720,6 +824,7 @@ public sealed partial class MainWindow : Window
 
     private static bool IsToggle(CommandId id) => id is CommandId.ToggleHidden or CommandId.SortByName or CommandId.SortByExtension
         or CommandId.SortByDate or CommandId.SortBySize or CommandId.ToggleOutput or CommandId.ToggleTypeIntoCommandLine
+        or CommandId.ToggleTerminal or CommandId.TerminalFullWindow
         or CommandId.ToggleToolbar or CommandId.QuickFilter;
 
     /// <summary>
