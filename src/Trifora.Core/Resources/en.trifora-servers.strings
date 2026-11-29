@@ -5,3 +5,10 @@
 "«%@» ha un a capo nel nome: senza SFTP non si può copiare." = "“%@” has a line break in its name: without SFTP it cannot be copied.";
 "Impossibile leggere «%@»." = "Cannot read “%@”.";
 "«%@» non c'è più." = "“%@” is no longer there.";
+
+/* Saved servers (Bifora's SavedServers.swift and ServersWindow.swift). */
+"Manca il server." = "The server is missing.";
+"Il server è un nome o un indirizzo, senza spazi, «/» né «@»." = "The server is a name or an address, with no spaces, “/” or “@”.";
+"L'utente non può avere spazi, «@» né «:»." = "The user cannot have spaces, “@” or “:”.";
+"La porta va da 1 a 65535." = "The port goes from 1 to 65535.";
+"La cartella iniziale comincia con «/»." = "The start folder begins with “/”.";
