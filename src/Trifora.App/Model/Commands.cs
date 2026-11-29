@@ -30,6 +30,8 @@ public enum CommandId
     LeftVolumes, RightVolumes, Back, Forward, Parent, GoHome, GoDesktop, GoDocuments, GoDownloads, GoApplications, GoRoot,
     GoToFolder, RecentFolders, Bookmarks, AddBookmark,
     GoToFile,
+    // Go: servers and containers
+    ConnectSftp, OpenContainer, Disconnect,
     // App
     Settings, Quit, About, Shortcuts, Operations,
     // Agents
@@ -178,6 +180,9 @@ public static class Commands
         yield return new(CommandId.Bookmarks, L("Segnalibri"), G(Key.D, Ctrl), G(Key.D, Ctrl));
         yield return new(CommandId.AddBookmark, L("Aggiungi ai segnalibri"), G(Key.D, Cmd), G(Key.B, Ctrl | Shift));
         yield return new(CommandId.GoToFile, L("Vai al file…"), G(Key.P, Cmd), G(Key.P, Ctrl | Shift));
+        yield return new(CommandId.ConnectSftp, L("Connetti a un server SFTP…"), G(Key.K, Cmd | Ctrl), G(Key.N, Ctrl));
+        yield return new(CommandId.OpenContainer, L("Apri un contenitore Docker…"), null, null);
+        yield return new(CommandId.Disconnect, L("Disconnetti dal server"), null, null);
         // App
         yield return new(CommandId.Settings, L("Impostazioni…"), G(Key.OemComma, Cmd), G(Key.OemComma, Ctrl));
         yield return new(CommandId.Quit, L("Esci da Trifora"), G(Key.Q, Cmd), G(Key.Q, Ctrl));
@@ -288,6 +293,7 @@ public static class Commands
                 .. OperatingSystem.IsMacOS() ? new MenuEntry[] { C(CommandId.GoApplications) } : [],
                 C(CommandId.GoRoot), separator,
                 C(CommandId.GoToFolder), C(CommandId.GoToFile), C(CommandId.RecentFolders), separator,
+                C(CommandId.ConnectSftp), C(CommandId.OpenContainer), C(CommandId.Disconnect), separator,
                 C(CommandId.Bookmarks), C(CommandId.AddBookmark),
             ]),
             new(L("Finestra"), [C(CommandId.Operations)]),

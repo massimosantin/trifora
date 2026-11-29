@@ -1,6 +1,6 @@
 namespace Trifora.Core;
 
-/// <summary>Path helpers that behave the same on the three systems.</summary>
+/// <summary>Path helpers that behave the same on the three systems; <c>sftp://</c> and <c>docker://</c> addresses are paths too.</summary>
 public static class Paths
 {
     /// <summary>The user's home folder.</summary>
@@ -19,6 +19,10 @@ public static class Paths
     /// </summary>
     public static string Standardize(string path)
     {
+        if (RemoteLocation.IsAddress(path))
+        {
+            return RemoteLocation.Parse(path)?.Address ?? path;
+        }
         var full = Path.GetFullPath(path);
         var root = Path.GetPathRoot(full);
         if (root is not null && full.Length <= root.Length)
@@ -43,11 +47,18 @@ public static class Paths
     }
 
     /// <summary>Whether two paths name the same place, after standardizing them.</summary>
-    public static bool Same(string a, string b) => string.Equals(Standardize(a), Standardize(b), Comparison);
+    public static bool Same(string a, string b) =>
+        RemoteLocation.IsAddress(a) || RemoteLocation.IsAddress(b)
+            ? string.Equals(Standardize(a), Standardize(b), StringComparison.Ordinal)
+            : string.Equals(Standardize(a), Standardize(b), Comparison);
 
     /// <summary>The parent of a folder, or null at a root.</summary>
     public static string? Parent(string path)
     {
+        if (RemoteLocation.IsAddress(path))
+        {
+            return RemoteLocation.Parse(path)?.Parent?.Address;
+        }
         var standard = Standardize(path);
         return Path.GetDirectoryName(standard);
     }
@@ -55,6 +66,10 @@ public static class Paths
     /// <summary>The last component, or the path itself for a root.</summary>
     public static string LastComponent(string path)
     {
+        if (RemoteLocation.IsAddress(path))
+        {
+            return RemoteLocation.Parse(path)?.Name ?? path;
+        }
         var standard = Standardize(path);
         var name = Path.GetFileName(standard);
         return string.IsNullOrEmpty(name) ? standard : name;
@@ -63,6 +78,10 @@ public static class Paths
     /// <summary>Whether <paramref name="path"/> is <paramref name="folder"/> or inside it.</summary>
     public static bool IsInside(string path, string folder)
     {
+        if (RemoteLocation.IsAddress(path) || RemoteLocation.IsAddress(folder))
+        {
+            return RemoteLocation.Parse(path) is { } inner && RemoteLocation.Parse(folder) is { } outer && inner.IsInside(outer);
+        }
         var p = Standardize(path);
         var f = Standardize(folder);
         if (string.Equals(p, f, Comparison))

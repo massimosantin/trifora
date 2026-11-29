@@ -146,6 +146,7 @@ public sealed partial class MainWindow : Window
         _workspace.NoticeShown += text => ToolViews.ShowNotice(this, text);
         _workspace.ForwardRequested += () => AgentsHost.BringForward(this);
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
+        _workspace.RemoteDialogs = new RemoteDialogs(this);
 
         AddHandler(KeyDownEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(KeyUpEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -502,7 +503,8 @@ public sealed partial class MainWindow : Window
     private async Task DragOut(IReadOnlyList<FileItem> items, PointerPressedEventArgs press)
     {
         var transfer = new DataTransfer();
-        foreach (var item in items)
+        // Files of a server are not on this computer: nothing to drag.
+        foreach (var item in items.Where(i => !RemoteLocation.IsAddress(i.Path)))
         {
             IStorageItem? storage = item.IsDirectory
                 ? await StorageProvider.TryGetFolderFromPathAsync(item.Path)

@@ -89,6 +89,10 @@ public sealed partial class Workspace
     /// </summary>
     private async Task<string?> LocalFile(FileItem item, FilePanel panel)
     {
+        if (panel.IsRemote)
+        {
+            return await RemoteLocalFile(item, panel);
+        }
         if (panel.Archive is not { } location)
         {
             return item.Path;

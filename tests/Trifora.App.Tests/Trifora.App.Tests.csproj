@@ -5,6 +5,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The private sshd of the SFTP tests, shared with the core's tests. -->
+    <Compile Include="..\Trifora.Core.Tests\TestServer.cs" Link="TestServer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Trifora.App\Trifora.App.csproj" />
   </ItemGroup>
 </Project>

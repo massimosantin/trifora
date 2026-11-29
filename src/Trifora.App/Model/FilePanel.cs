@@ -128,6 +128,7 @@ public sealed class FilePanel : IDisposable
         tab.FilterOpen = false;
         Archive = null;
         Error = null;
+        LeaveRemote();
         Show(ResultItems(tab), null);
         Watch();
     }
@@ -186,6 +187,10 @@ public sealed class FilePanel : IDisposable
     /// <summary>Shows <paramref name="directory"/>; false (and the panel unchanged) when it cannot be read.</summary>
     public bool Navigate(string directory, string? cursorName = null, bool recordHistory = true)
     {
+        if (RemoteLocation.IsAddress(directory))
+        {
+            return NavigateRemote(directory, cursorName, recordHistory, quiet: false);
+        }
         var target = Paths.Standardize(directory);
         IReadOnlyList<FileItem> listed;
         ArchiveLocation? archive;
@@ -218,6 +223,7 @@ public sealed class FilePanel : IDisposable
         }
         Error = null;
         Archive = archive;
+        LeaveRemote();
         Show(listed, cursorName ?? (same ? CursorItem?.Name : null));
         Watch();
         if (!same)
@@ -252,6 +258,11 @@ public sealed class FilePanel : IDisposable
     /// <summary>Reads the folder again, keeping cursor and marks; falls back to the nearest existing ancestor.</summary>
     public void Refresh()
     {
+        if (RemoteLocation.IsAddress(Tab.Directory) && Tab.Results is null)
+        {
+            NavigateRemote(Tab.Directory, CursorItem?.Name, recordHistory: false, quiet: true);
+            return;
+        }
         if (Tab.Results is not null)
         {
             // A results list keeps what still exists.
@@ -297,6 +308,19 @@ public sealed class FilePanel : IDisposable
     public void ShowSelectedTab()
     {
         var tab = Tab;
+        if (RemoteLocation.IsAddress(tab.Directory) && tab.Results is null)
+        {
+            // A folder of a server: an empty list until it comes.
+            var cursor = tab.CursorName;
+            LeaveRemote();
+            Archive = null;
+            Error = null;
+            Show([], null);
+            Watch();
+            NavigateRemote(tab.Directory, cursor, recordHistory: false, quiet: false);
+            return;
+        }
+        LeaveRemote();
         if (tab.Results is not null)
         {
             Archive = null;
@@ -350,9 +374,9 @@ public sealed class FilePanel : IDisposable
             // ".." of a results list goes back to the folder searched.
             all.Add(FileItem.ParentEntry(tab.Directory) with { Path = tab.Directory });
         }
-        else if (Paths.Parent(tab.Directory) is not null)
+        else if (Paths.Parent(tab.Directory) is { } parent)
         {
-            all.Add(FileItem.ParentEntry(tab.Directory));
+            all.Add(RemoteLocation.IsAddress(tab.Directory) ? FileItem.ParentEntry(tab.Directory) with { Path = parent } : FileItem.ParentEntry(tab.Directory));
         }
         all.AddRange(sorted);
         _all = all;
@@ -397,7 +421,7 @@ public sealed class FilePanel : IDisposable
         var old = Interlocked.Exchange(ref _watcher, null);
         var directory = Directory;
         // An archive is read once, a results list is a list: F2 reads them again.
-        var skip = InArchive || InResults;
+        var skip = InArchive || InResults || RemoteLocation.IsAddress(directory);
         var listed = skip ? DateTime.MinValue : LastWrite(directory);
         _ = Task.Run(() =>
         {
@@ -481,6 +505,107 @@ public sealed class FilePanel : IDisposable
                 });
             }
         }, TaskScheduler.Default);
+    }
+
+    // Folders of servers and containers: listed by the workspace (Workspace.Remote.cs) in the background
+
+    /// <summary>The server or container whose folder is shown, with that folder; null on this computer.</summary>
+    public RemoteLocation? Remote { get; private set; }
+
+    public bool IsRemote => Remote is not null;
+
+    /// <summary>Lists a folder of a server or a container in the background, then calls <see cref="ShowRemote"/>; set by the workspace.</summary>
+    public Action<FilePanel, RemoteRequest>? RemoteLister { get; set; }
+
+    /// <summary>What the panel is waiting for ("Connecting to…"), shown in its status line; null when nothing.</summary>
+    public string? Pending { get; private set; }
+
+    /// <summary>Tells apart the answers of two remote listings: only the last one asked is shown.</summary>
+    public int RemoteGeneration { get; private set; }
+
+    private bool NavigateRemote(string address, string? cursorName, bool recordHistory, bool quiet)
+    {
+        if (RemoteLocation.Parse(address) is not { } location || RemoteLister is null)
+        {
+            Error = Texts.L("Indirizzo non valido");
+            Changed?.Invoke();
+            return false;
+        }
+        RemoteLister(this, new RemoteRequest(location, cursorName, recordHistory, quiet));
+        return true;
+    }
+
+    /// <summary>A remote listing starts: what answers before it is ignored.</summary>
+    public int BeginRemote(string pending)
+    {
+        Pending = pending;
+        Changed?.Invoke();
+        return ++RemoteGeneration;
+    }
+
+    private void LeaveRemote()
+    {
+        Remote = null;
+        Pending = null;
+        RemoteGeneration++;
+    }
+
+    /// <summary>Shows the folder of a server listed for <paramref name="generation"/>; false when another listing was asked meanwhile.</summary>
+    public bool ShowRemote(int generation, RemoteLocation location, IReadOnlyList<FileItem> listed, string? cursorName, bool recordHistory)
+    {
+        if (generation != RemoteGeneration)
+        {
+            return false;
+        }
+        var tab = Tab;
+        var address = location.Address;
+        var same = string.Equals(address, tab.Directory, StringComparison.Ordinal) && tab.Results is null;
+        var cursor = cursorName ?? (same ? (IsRemote ? CursorItem?.Name : tab.CursorName) : null);
+        tab.Results = null;
+        if (!same)
+        {
+            if (recordHistory)
+            {
+                tab.Back.Add(tab.Directory);
+                tab.Forward.Clear();
+            }
+            tab.Directory = address;
+            tab.Marked.Clear();
+            tab.FolderSizes.Clear();
+            tab.Filter = "";
+            tab.FilterOpen = false;
+            tab.TopRow = 0;
+        }
+        Error = null;
+        Archive = null;
+        Remote = location;
+        Pending = null;
+        Show(listed.Where(i => ShowHidden || !i.IsHidden).ToList(), cursor);
+        Watch();
+        if (!same)
+        {
+            Visited?.Invoke(address);
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// A remote listing failed: the panel stays where it was; a tab that was
+    /// waiting for its first listing goes to <paramref name="fallback"/> instead.
+    /// </summary>
+    public void FailRemote(int generation, string? error, string fallback)
+    {
+        if (generation != RemoteGeneration)
+        {
+            return;
+        }
+        Pending = null;
+        if (RemoteLocation.IsAddress(Tab.Directory) && !IsRemote)
+        {
+            Navigate(fallback, recordHistory: false);
+        }
+        Error = error;
+        Changed?.Invoke();
     }
 
     // Cursor and marks
@@ -849,3 +974,7 @@ public sealed class FilePanel : IDisposable
         _refreshDelay?.Cancel();
     }
 }
+
+/// <summary>A folder of a server or a container to list in a panel.</summary>
+/// <param name="Quiet">A refresh: a failure is not shown.</param>
+public sealed record RemoteRequest(RemoteLocation Location, string? CursorName, bool RecordHistory, bool Quiet);
