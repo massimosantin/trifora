@@ -43,8 +43,8 @@ public sealed class MainWindow : Window
         _workspace = workspace ?? new Workspace(settings, _dialogs, Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
         settings = _workspace.Settings;
 
-        _left = new PaneView(_workspace, Side.Left) { ManageBookmarks = () => ShowSettings("bookmarks") };
-        _right = new PaneView(_workspace, Side.Right) { ManageBookmarks = () => ShowSettings("bookmarks") };
+        _left = new PaneView(_workspace, Side.Left) { ManageBookmarks = () => ShowSettings("bookmarks"), ColumnSettings = side => ShowSettings("columns", side) };
+        _right = new PaneView(_workspace, Side.Right) { ManageBookmarks = () => ShowSettings("bookmarks"), ColumnSettings = side => ShowSettings("columns", side) };
         _output = new OutputView(_workspace) { IsVisible = false };
         _commandLine = new CommandLineView(_workspace);
         _keys = new FunctionKeyBar(_workspace);
@@ -395,17 +395,17 @@ public sealed class MainWindow : Window
 
     private SettingsWindow? _settingsWindow;
 
-    private void ShowSettings(string? page)
+    private void ShowSettings(string? page, Side? side = null)
     {
         if (_settingsWindow is { } open)
         {
-            open.ShowPage(page);
+            open.ShowPage(page, side);
             open.Activate();
             return;
         }
         _settingsWindow = new SettingsWindow(_workspace, ApplyAppearance);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
-        _settingsWindow.ShowPage(page);
+        _settingsWindow.ShowPage(page, side);
         _settingsWindow.Show(this);
     }
 

@@ -105,6 +105,16 @@ public sealed class PaneView : DockPanel
         };
         _panel.Changed += Refresh;
         _workspace.Changed += Refresh;
+        ApplyColumns();
+        _workspace.ColumnsChanged += side =>
+        {
+            if (side == Side)
+            {
+                ApplyColumns();
+            }
+        };
+        List.LayoutChanged += layout => _workspace.SetColumns(Side, layout);
+        List.HeaderMenuRequested += (_, _) => ShowHeaderMenu();
         Refresh();
     }
 
@@ -119,6 +129,48 @@ public sealed class PaneView : DockPanel
         List.SetFont(font, size);
         List.Formatter = _workspace.Formatter;
         Refresh();
+    }
+
+    /// <summary>Opens the settings at the columns of this side.</summary>
+    public Action<Side>? ColumnSettings { get; set; }
+
+    private void ApplyColumns()
+    {
+        List.Layout = _workspace.Columns(Side);
+        List.PermissionsStyle = _workspace.Settings.PermissionsStyle;
+        List.OwnerStyle = _workspace.Settings.OwnerStyle;
+    }
+
+    /// <summary>Right click on a column header: the columns to show, by group, and the layout's own commands.</summary>
+    private void ShowHeaderMenu()
+    {
+        var layout = _workspace.Columns(Side);
+        var items = new List<Control>();
+        foreach (var group in SortKeys.Groups)
+        {
+            if (items.Count > 0)
+            {
+                items.Add(new Separator());
+            }
+            foreach (var key in group)
+            {
+                var item = Item(key.Title(), () =>
+                {
+                    var changed = _workspace.Columns(Side);
+                    changed.Toggle(key);
+                    _workspace.SetColumns(Side, changed);
+                }, enabled: key != SortKey.Name, isChecked: layout.Contains(key));
+                ToolTip.SetTip(item, key.Help());
+                items.Add(item);
+            }
+        }
+        items.Add(new Separator());
+        var otherSide = Side == Side.Left ? Side.Right : Side.Left;
+        items.Add(Item(L("Copia nell'altro pannello"), () => _workspace.SetColumns(otherSide, _workspace.Columns(Side))));
+        items.Add(Item(L("Ripristina colonne predefinite"), () => _workspace.SetColumns(Side, ColumnLayout.Standard)));
+        items.Add(Item(L("Impostazioni colonne…"), () => ColumnSettings?.Invoke(Side)));
+        var menu = new ContextMenu { ItemsSource = items, Placement = PlacementMode.Pointer };
+        menu.Open(List);
     }
 
     public void FocusFilter()

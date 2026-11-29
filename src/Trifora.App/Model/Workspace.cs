@@ -48,6 +48,8 @@ public sealed partial class Workspace : IDisposable
         Formatter = new FileFormatter(settings.Formats, FormatCulture());
         Left = MakePanel(Side.Left, settings.Left);
         Right = MakePanel(Side.Right, settings.Right);
+        Left.DetailColumns = Columns(Side.Left).DetailColumns;
+        Right.DetailColumns = Columns(Side.Right).DetailColumns;
         ActiveSide = settings.RightIsActive ? Side.Right : Side.Left;
     }
 
@@ -127,6 +129,36 @@ public sealed partial class Workspace : IDisposable
         Formatter = new FileFormatter(Settings.Formats, FormatCulture());
         Changed?.Invoke();
         Requested?.Invoke(UiRequest.SettingsChanged);
+    }
+
+    /// <summary>The columns of a side after the name; the same for all its tabs.</summary>
+    public ColumnLayout Columns(Side side) =>
+        ColumnLayout.Decode(side == Side.Left ? Settings.LeftColumns : Settings.RightColumns);
+
+    /// <summary>Raised when the columns of a side change.</summary>
+    public event Action<Side>? ColumnsChanged;
+
+    public void SetColumns(Side side, ColumnLayout layout)
+    {
+        var encoded = layout.Encoded.ToList();
+        if (side == Side.Left)
+        {
+            Settings.LeftColumns = encoded;
+        }
+        else
+        {
+            Settings.RightColumns = encoded;
+        }
+        var panel = Panel(side);
+        var details = layout.DetailColumns;
+        var needsReading = !details.SetEquals(panel.DetailColumns);
+        panel.DetailColumns = details;
+        if (needsReading)
+        {
+            // New columns need what the listing did not read.
+            panel.Refresh();
+        }
+        ColumnsChanged?.Invoke(side);
     }
 
     public void SetActive(Side side)

@@ -91,6 +91,9 @@ public sealed class FilePanel : IDisposable
     /// <summary>The password known for an archive, given by the workspace (a 7z whose names are encrypted needs it to list).</summary>
     public Func<string, string?>? PassphraseFor { get; set; }
 
+    /// <summary>Set by the workspace: the columns that need more than name, size and date.</summary>
+    public IReadOnlySet<SortKey> DetailColumns { get; set; } = new HashSet<SortKey>();
+
     /// <summary>Set by the workspace: whether hidden files are listed.</summary>
     public bool ShowHidden { get; set; }
 
@@ -228,7 +231,7 @@ public sealed class FilePanel : IDisposable
     {
         if (System.IO.Directory.Exists(target))
         {
-            return (DirectoryListing.Load(target, ShowHidden), null);
+            return (DirectoryListing.Load(target, ShowHidden, DetailColumns.Count > 0 ? DetailColumns : null), null);
         }
         if (Trifora.Core.Archive.Locate(target) is { } location && Trifora.Core.Archive.CanBrowse(location.Archive))
         {

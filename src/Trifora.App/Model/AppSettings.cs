@@ -32,6 +32,12 @@ public sealed class AppSettings
     public SavedSide? Right { get; set; }
     public bool RightIsActive { get; set; }
     public bool ShowHidden { get; set; }
+
+    /// <summary>The columns of each side after the name, as Bifora saves them ("size:80").</summary>
+    public List<string>? LeftColumns { get; set; }
+    public List<string>? RightColumns { get; set; }
+    public PermissionsStyle PermissionsStyle { get; set; } = PermissionsStyle.Symbolic;
+    public OwnerStyle OwnerStyle { get; set; } = OwnerStyle.Name;
     public bool TypeIntoCommandLine { get; set; } = true;
 
     // Formats and language

@@ -14,7 +14,7 @@ namespace Trifora.App.Views;
 /// The settings: one tab per section, in alphabetical order of their titles in
 /// the language of the interface, as in Bifora. Every change applies at once.
 /// </summary>
-public sealed class SettingsWindow : Window
+public sealed partial class SettingsWindow : Window
 {
     private readonly Workspace _workspace;
     private readonly Action _applyAppearance;
@@ -38,6 +38,7 @@ public sealed class SettingsWindow : Window
             ("formats", L("Formati"), FormatsPage()),
             ("language", L("Lingua"), LanguagePage()),
             ("bookmarks", L("Segnalibri"), BookmarksPage()),
+            ("columns", L("Colonne"), ColumnsPage()),
             ("terminal", L("Terminale"), TerminalPage()),
         };
         foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
@@ -58,8 +59,12 @@ public sealed class SettingsWindow : Window
         Closed += (_, _) => _workspace.SaveSettings();
     }
 
-    public void ShowPage(string? id)
+    public void ShowPage(string? id, Side? side = null)
     {
+        if (side is { } chosen && _columnsSide is not null)
+        {
+            _columnsSide.SelectedIndex = chosen == Side.Left ? 0 : 1;
+        }
         if (id is not null && _pages.TryGetValue(id, out var tab))
         {
             _tabs.SelectedItem = tab;

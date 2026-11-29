@@ -27,8 +27,8 @@ public sealed class FileListControl : Control
     private double _rowHeight = 20;
     private double _dateWidth = 120;
     private double _sizeWidth = 80;
+    private ColumnLayout _layout = ColumnLayout.Standard;
 
-    private const double ExtensionWidth = 64;
     private const double IconWidth = 20;
     private const double Padding = 6;
 
@@ -216,13 +216,92 @@ public sealed class FileListControl : Control
 
     // Columns
 
-    private (double Name, double Extension, double Size, double Date) ColumnStarts()
+    /// <summary>The columns of this side after the name, their order and widths.</summary>
+    public ColumnLayout Layout
+    {
+        get => _layout;
+        set
+        {
+            _layout = value;
+            InvalidateVisual();
+        }
+    }
+
+    public PermissionsStyle PermissionsStyle { get; set; }
+    public OwnerStyle OwnerStyle { get; set; }
+
+    /// <summary>The header asks for its menu: the column clicked (null left of all of them) and where.</summary>
+    public event Action<SortKey?, Point>? HeaderMenuRequested;
+
+    /// <summary>The user dragged or widened a column: the layout has changed.</summary>
+    public event Action<ColumnLayout>? LayoutChanged;
+
+    /// <summary>Where each column starts and how wide it is; the name takes what the others leave.</summary>
+    private List<(SortKey Key, double X, double Width)> Columns()
     {
         var right = Bounds.Width - (_scrollBar.IsVisible ? _scrollBar.Bounds.Width : 0);
-        var date = right - _dateWidth;
-        var size = date - _sizeWidth;
-        var extension = size - ExtensionWidth;
-        return (0, Math.Max(extension, 60), Math.Max(size, 60 + ExtensionWidth), Math.Max(date, 60 + ExtensionWidth + _sizeWidth));
+        var others = _layout.Columns.Select(c => (c.Key, Width: Math.Max(c.Width, MinimumWidth(c.Key)))).ToList();
+        var nameWidth = Math.Max(80, right - others.Sum(c => c.Width));
+        var result = new List<(SortKey, double, double)> { (SortKey.Name, 0, nameWidth) };
+        var x = nameWidth;
+        foreach (var (key, width) in others)
+        {
+            result.Add((key, x, width));
+            x += width;
+        }
+        return result;
+    }
+
+    /// <summary>Size and date need room for what they write in the formats chosen.</summary>
+    private double MinimumWidth(SortKey key) => key switch
+    {
+        SortKey.Size or SortKey.Allocated => _sizeWidth,
+        SortKey.Date or SortKey.Created or SortKey.Changed or SortKey.Accessed or SortKey.Added => _dateWidth,
+        _ => key.MinimumWidth(),
+    };
+
+    /// <summary>What the cell of <paramref name="key"/> shows for a row, as Bifora's <c>text(of:for:)</c>.</summary>
+    private string CellText(SortKey key, FileItem item)
+    {
+        if (item.IsParentEntry)
+        {
+            return key == SortKey.Name ? ".." : "";
+        }
+        string Date(DateTime? value) => value is { } date ? Formatter.Date(date.Kind == DateTimeKind.Utc ? date.ToLocalTime() : date) : "";
+        switch (key)
+        {
+            case SortKey.Name:
+                return item.BaseName;
+            case SortKey.Extension:
+                return item.Extension;
+            case SortKey.Size:
+                return item.IsDirectory
+                    ? _panel?.SizeOf(item) is { } computed ? Formatter.ColumnSize(computed) : "<DIR>"
+                    : Formatter.ColumnSize(item.Size);
+            case SortKey.Date:
+                return Date(item.Modified);
+        }
+        if (item.Details is not { } details)
+        {
+            return "";
+        }
+        return key switch
+        {
+            SortKey.Created => Date(details.Created),
+            SortKey.Changed => Date(details.Changed),
+            SortKey.Accessed => Date(details.Accessed),
+            SortKey.Added => Date(details.Added),
+            SortKey.Kind => details.Kind ?? "",
+            SortKey.Permissions => details.Permissions(PermissionsStyle),
+            SortKey.Owner => details.OwnerText(OwnerStyle),
+            SortKey.Group => details.GroupText(OwnerStyle),
+            SortKey.LinkTarget => details.LinkTarget ?? "",
+            SortKey.Tags => string.Join(", ", details.Tags),
+            SortKey.Allocated => item.IsDirectory ? "" : Formatter.ColumnSize(details.Allocated),
+            SortKey.Flags => details.FlagNames,
+            SortKey.Links => details.Links.ToString(CultureInfo.CurrentCulture),
+            _ => "",
+        };
     }
 
     // Drawing
@@ -238,7 +317,7 @@ public sealed class FileListControl : Control
             return;
         }
         var items = _panel.Items;
-        var starts = ColumnStarts();
+        var columns = Columns();
         var listRight = Bounds.Width - (_scrollBar.IsVisible ? _scrollBar.Bounds.Width : 0);
         using (context.PushClip(new Rect(0, HeaderHeight, Bounds.Width, Math.Max(0, Bounds.Height - HeaderHeight))))
         {
@@ -259,7 +338,7 @@ public sealed class FileListControl : Control
                         context.DrawRectangle(palette.Brush(ThemeRole.CursorInactive), null, rowRect, 3, 3);
                     }
                 }
-                DrawRow(context, palette, item, y, starts, listRight);
+                DrawRow(context, palette, item, y, columns);
             }
         }
         if (_panel.Error is { } error && items.Count <= 1)
@@ -270,28 +349,28 @@ public sealed class FileListControl : Control
 
     private void DrawHeader(DrawingContext context, Palette palette)
     {
-        var starts = ColumnStarts();
-        var listRight = Bounds.Width;
         var line = new Pen(palette.Brush(ThemeRole.Dimmed), 0.5);
-        context.DrawLine(line, new Point(0, HeaderHeight - 0.5), new Point(listRight, HeaderHeight - 0.5));
+        context.DrawLine(line, new Point(0, HeaderHeight - 0.5), new Point(Bounds.Width, HeaderHeight - 0.5));
         var sort = _panel?.Tab.Sort ?? default;
         var text = palette.Brush(ThemeRole.Dimmed);
-        void Column(string title, double x, double width, SortKey key, TextAlignment alignment)
+        foreach (var (key, x, width) in Columns())
         {
-            var label = title + (sort.Key == key ? (sort.Descending ? " ▼" : " ▲") : "");
-            DrawText(context, label, new Point(x + Padding, (HeaderHeight - _fontSize * 1.3) / 2), text, width - Padding * 2, alignment, small: true);
+            var label = key.Title() + (sort.Key == key ? (sort.Descending ? " ▼" : " ▲") : "");
+            DrawText(context, label, new Point(x + Padding, (HeaderHeight - _fontSize * 1.3) / 2), text, width - Padding * 2,
+                key.IsRightAligned() ? TextAlignment.Right : TextAlignment.Left, small: true);
             if (x > 0)
             {
                 context.DrawLine(line, new Point(x, 3), new Point(x, HeaderHeight - 3));
             }
         }
-        Column(L("Nome"), starts.Name, starts.Extension - starts.Name, SortKey.Name, TextAlignment.Left);
-        Column(L("Est."), starts.Extension, starts.Size - starts.Extension, SortKey.Extension, TextAlignment.Left);
-        Column(L("Dimensione"), starts.Size, starts.Date - starts.Size, SortKey.Size, TextAlignment.Right);
-        Column(L("Modificato"), starts.Date, _dateWidth, SortKey.Date, TextAlignment.Left);
+        if (_dragColumn is not null && _dragX is { } dragX)
+        {
+            // Where the column being dragged would go.
+            context.DrawLine(new Pen(palette.Brush(ThemeRole.HeaderActive), 2), new Point(dragX, 0), new Point(dragX, HeaderHeight));
+        }
     }
 
-    private void DrawRow(DrawingContext context, Palette palette, FileItem item, double y, (double Name, double Extension, double Size, double Date) starts, double right)
+    private void DrawRow(DrawingContext context, Palette palette, FileItem item, double y, List<(SortKey Key, double X, double Width)> columns)
     {
         var panel = _panel!;
         var marked = panel.IsMarked(item);
@@ -301,7 +380,7 @@ public sealed class FileListControl : Control
         {
             brush = palette.Brush(ThemeRole.Marked);
         }
-        else if (item.IsSymlink && !item.IsDirectory && !File.Exists(item.Path))
+        else if (item.IsSymlink && !item.IsDirectory && !item.InArchive && !File.Exists(item.Path))
         {
             brush = palette.Brush(ThemeRole.BrokenLink);
         }
@@ -323,21 +402,19 @@ public sealed class FileListControl : Control
         }
 
         var textY = y + (_rowHeight - _fontSize * 1.3) / 2;
-        DrawIcon(context, item, new Point(starts.Name + Padding, y + (_rowHeight - 14) / 2), brush, dimmed ? 0.5 : 1);
-        var nameX = starts.Name + Padding + IconWidth;
-        DrawText(context, item.IsParentEntry ? ".." : item.BaseName, new Point(nameX, textY), brush, starts.Extension - nameX - Padding, TextAlignment.Left, middle: true);
-        if (item.IsParentEntry)
+        foreach (var (key, x, width) in columns)
         {
-            return;
-        }
-        DrawText(context, item.Extension, new Point(starts.Extension + Padding, textY), brush, starts.Size - starts.Extension - Padding * 2, TextAlignment.Left);
-        var size = item.IsDirectory
-            ? panel.SizeOf(item) is { } computed ? Formatter.ColumnSize(computed) : "<DIR>"
-            : Formatter.ColumnSize(item.Size);
-        DrawText(context, size, new Point(starts.Size + Padding, textY), brush, starts.Date - starts.Size - Padding * 2, TextAlignment.Right);
-        if (item.Modified is { } modified)
-        {
-            DrawText(context, Formatter.Date(modified), new Point(starts.Date + Padding, textY), brush, right - starts.Date - Padding * 2, TextAlignment.Left);
+            if (key == SortKey.Name)
+            {
+                DrawIcon(context, item, new Point(x + Padding, y + (_rowHeight - 14) / 2), brush, dimmed ? 0.5 : 1);
+                var nameX = x + Padding + IconWidth;
+                DrawText(context, CellText(key, item), new Point(nameX, textY), brush, x + width - nameX - Padding, TextAlignment.Left, middle: true);
+                continue;
+            }
+            // A broken link's target in the colour of broken links.
+            var cellBrush = key == SortKey.LinkTarget && item.Details?.LinkIsBroken == true && !marked ? palette.Brush(ThemeRole.BrokenLink) : brush;
+            DrawText(context, CellText(key, item), new Point(x + Padding, textY), cellBrush, width - Padding * 2,
+                key.IsRightAligned() ? TextAlignment.Right : TextAlignment.Left, middle: key is SortKey.LinkTarget or SortKey.Kind);
         }
     }
 
@@ -452,14 +529,26 @@ public sealed class FileListControl : Control
         var properties = e.GetCurrentPoint(this).Properties;
         if (point.Y < HeaderHeight)
         {
-            if (properties.IsLeftButtonPressed)
+            var columns = Columns();
+            var hit = columns.LastOrDefault(c => point.X >= c.X);
+            if (properties.IsRightButtonPressed)
             {
-                var starts = ColumnStarts();
-                var key = point.X < starts.Extension ? SortKey.Name
-                    : point.X < starts.Size ? SortKey.Extension
-                    : point.X < starts.Date ? SortKey.Size
-                    : SortKey.Date;
-                _panel.SortBy(key);
+                HeaderMenuRequested?.Invoke(hit.Width > 0 ? hit.Key : null, point);
+            }
+            else if (properties.IsLeftButtonPressed)
+            {
+                // On the left border of a column: widening it (the name gives up the room);
+                // elsewhere: sorting, or dragging the column to another place.
+                var edge = columns.Skip(1).FirstOrDefault(c => Math.Abs(point.X - c.X) <= 4);
+                if (edge.Width > 0)
+                {
+                    _resizing = (edge.Key, point.X, edge.Width);
+                }
+                else
+                {
+                    _headerPress = (hit.Key, point);
+                }
+                e.Pointer.Capture(this);
             }
             e.Handled = true;
             return;
@@ -495,6 +584,74 @@ public sealed class FileListControl : Control
             _panel.SetCursor(row);
         }
         e.Handled = true;
+    }
+
+    private (SortKey Key, double StartX, double StartWidth)? _resizing;
+    private (SortKey Key, Point Start)? _headerPress;
+    private SortKey? _dragColumn;
+    private double? _dragX;
+
+    protected override void OnPointerMoved(PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        var point = e.GetPosition(this);
+        if (_resizing is { } resizing)
+        {
+            var layout = _layout.Clone();
+            layout.SetWidth(Math.Max(MinimumWidth(resizing.Key) / 2, resizing.StartWidth - (point.X - resizing.StartX)), resizing.Key);
+            _layout = layout;
+            InvalidateVisual();
+            return;
+        }
+        if (_headerPress is { } press && press.Key != SortKey.Name && (Math.Abs(point.X - press.Start.X) > 8 || _dragColumn is not null))
+        {
+            _dragColumn = press.Key;
+            var columns = Columns();
+            // Nothing goes before the name.
+            _dragX = columns.Skip(1).Select(c => c.X).Append(columns[^1].X + columns[^1].Width).MinBy(x => Math.Abs(x - point.X));
+            InvalidateVisual();
+            return;
+        }
+        // The resize cursor over the borders of the header.
+        Cursor = point.Y < HeaderHeight && Columns().Skip(1).Any(c => Math.Abs(point.X - c.X) <= 4)
+            ? new Cursor(StandardCursorType.SizeWestEast)
+            : Cursor.Default;
+    }
+
+    protected override void OnPointerReleased(PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        e.Pointer.Capture(null);
+        if (_resizing is not null)
+        {
+            _resizing = null;
+            LayoutChanged?.Invoke(_layout);
+            return;
+        }
+        if (_dragColumn is { } dragged && _dragX is { } dragX)
+        {
+            var columns = Columns().Skip(1).ToList();
+            var from = columns.FindIndex(c => c.Key == dragged);
+            var to = columns.FindIndex(c => Math.Abs(c.X - dragX) < 0.5);
+            to = to < 0 ? columns.Count : to;
+            _dragColumn = null;
+            _dragX = null;
+            _headerPress = null;
+            if (from >= 0 && to != from && to != from + 1)
+            {
+                var layout = _layout.Clone();
+                layout.Move(from, to);
+                _layout = layout;
+                LayoutChanged?.Invoke(layout);
+            }
+            InvalidateVisual();
+            return;
+        }
+        if (_headerPress is { } press)
+        {
+            _headerPress = null;
+            _panel?.SortBy(press.Key);
+        }
     }
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
