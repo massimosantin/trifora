@@ -21,6 +21,7 @@
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Avalonia.AvaloniaEdit" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <ItemGroup>

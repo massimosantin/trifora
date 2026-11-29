@@ -34,6 +34,8 @@ public enum CommandId
     ConnectSftp, OpenContainer, Disconnect,
     // App
     Settings, Quit, About, Shortcuts, Operations,
+    // Help and updates
+    CheckForUpdates, Manual, WhatsNew, Repository, ReportProblem,
     // Agents
     CopyAsContext, LaunchAgent,
     // Git, and the recent changes of the View menu
@@ -189,6 +191,12 @@ public static class Commands
         yield return new(CommandId.About, L("Informazioni su Trifora"), null, null);
         yield return new(CommandId.Shortcuts, L("Scorciatoie da tastiera"), null, G(Key.F1));
         yield return new(CommandId.Operations, L("Operazioni in corso"), G(Key.O, Cmd | Alt), G(Key.O, Ctrl | Alt));
+        // Help and updates: the manual is ⌘? as in Bifora; F1 is already the list of keys on Windows and Linux.
+        yield return new(CommandId.CheckForUpdates, L("Controlla aggiornamenti…"), null, null);
+        yield return new(CommandId.Manual, L("Manuale di Trifora"), G(Key.Oem2, Cmd | Shift), null);
+        yield return new(CommandId.WhatsNew, L("Novità di questa versione"), null, null);
+        yield return new(CommandId.Repository, L("Trifora su GitHub"), null, null);
+        yield return new(CommandId.ReportProblem, L("Segnala un problema…"), null, null);
         // Agents
         yield return new(CommandId.CopyAsContext, L("Copia come contesto"), G(Key.C, Cmd | Alt | Shift), G(Key.C, Ctrl | Alt | Shift));
         yield return new(CommandId.LaunchAgent, L("Avvia l'agente qui"), G(Key.A, Cmd | Ctrl), G(Key.A, Alt | Shift));
@@ -297,7 +305,13 @@ public static class Commands
                 C(CommandId.Bookmarks), C(CommandId.AddBookmark),
             ]),
             new(L("Finestra"), [C(CommandId.Operations)]),
-            new(L("Aiuto"), [C(CommandId.Shortcuts), .. OperatingSystem.IsMacOS() ? Array.Empty<MenuEntry>() : [C(CommandId.About)]]),
+            new(L("Aiuto"),
+            [
+                C(CommandId.Manual), C(CommandId.Shortcuts), separator,
+                C(CommandId.WhatsNew), C(CommandId.Repository), C(CommandId.ReportProblem),
+                // On macOS these two are in the application's menu, as in Bifora.
+                .. OperatingSystem.IsMacOS() ? Array.Empty<MenuEntry>() : [separator, C(CommandId.CheckForUpdates), C(CommandId.About)],
+            ]),
         ];
         return menus;
     }
