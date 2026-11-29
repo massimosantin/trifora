@@ -21,6 +21,11 @@ rule whenever there is a choice.
 - A package whose licence is a file instead of an SPDX expression fails
   until someone reads the file and adds it, with the reason, to the
   `reviewed` list in the script.
+- `dotnet run Scripts/make-notices.cs` writes
+  [`THIRD-PARTY-NOTICES.md`](../THIRD-PARTY-NOTICES.md), the notices of
+  every package shipped, which goes inside the packages and opens from
+  Help → Acknowledgements (as Bifora's). Run it after adding or updating a
+  package.
 
 ## Packages in use
 

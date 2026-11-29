@@ -120,6 +120,10 @@ public sealed class ViewerWindow : Window
                 viewer.Show();
             }
         }
+        if (request.Formatted)
+        {
+            viewer.SetMode(Mode.Formatted);
+        }
         if (request.Line is { } line)
         {
             viewer.Reveal(line);
@@ -323,8 +327,16 @@ public sealed class ViewerWindow : Window
         Dispatcher.UIThread.Post(() => _editor.TextArea.Focus());
     }
 
-    private void ShowOther(Control control)
+    /// <param name="wraps">
+    /// Laid out to the viewer's width, as Markdown is: its paragraphs wrap
+    /// whatever Wrap says for text (Bifora fixed the same in 0.6.6). Pictures
+    /// and other pages scroll sideways instead.
+    /// </param>
+    private void ShowOther(Control control, bool wraps = false)
     {
+        _other.HorizontalScrollBarVisibility = wraps
+            ? Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+            : Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
         _showsText = true;
         _showsOther = true;
         _editor.IsVisible = false;
@@ -389,7 +401,7 @@ public sealed class ViewerWindow : Window
                     }
                     _message = null;
                     _shownLanguage = null;
-                    ShowOther(MarkdownView.Render(blocks, size, uri => _workspace.Platform.Open(uri.ToString())));
+                    ShowOther(MarkdownView.Render(blocks, size, uri => _workspace.Platform.Open(uri.ToString())), wraps: true);
                     UpdateControls();
                     UpdateStatus();
                 });
@@ -788,6 +800,12 @@ public sealed class ViewerWindow : Window
     internal string ShownText => _editor.Document.Text;
 
     internal bool ShowsRows => !_showsText;
+
+    /// <summary>The page laid out (Markdown, a picture), when one is shown: for the tests.</summary>
+    internal Control? LaidOutPage => _other.IsVisible ? _other.Content as Control : null;
+
+    /// <summary>The width the laid-out page has to fill: for the tests.</summary>
+    internal double PageViewportWidth => _other.Viewport.Width;
 
     private void ApplyPreferences()
     {

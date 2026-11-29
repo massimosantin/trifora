@@ -36,7 +36,8 @@ public static class MarkdownView
         {
             var block_ = new SelectableTextBlock
             {
-                TextWrapping = code ? TextWrapping.NoWrap : TextWrapping.Wrap,
+                // Code too: the page is as wide as the viewer, and nothing is cut off.
+                TextWrapping = TextWrapping.Wrap,
                 FontSize = fontSize,
                 FontWeight = weight,
                 Foreground = color,

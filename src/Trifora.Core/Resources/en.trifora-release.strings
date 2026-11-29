@@ -17,3 +17,4 @@
 "Questa copia di Trifora non si aggiorna da sola: non è stata installata da un suo pacchetto." = "This copy of Trifora does not update itself: it was not installed from one of its packages.";
 "Controllo in corso…" = "Checking…";
 "Trifora legge l'elenco delle versioni dalle release del suo repository su GitHub; prima di installare un pacchetto ne controlla l'impronta SHA-256." = "Trifora reads the list of versions from the releases of its repository on GitHub; before installing a package it checks its SHA-256 fingerprint.";
+"Riconoscimenti" = "Acknowledgements";

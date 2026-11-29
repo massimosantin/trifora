@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Trifora.App.Model;
 using Trifora.Core;
 using static Trifora.Core.Texts;
@@ -20,6 +21,8 @@ public sealed class OutputView : Border
     private readonly TextBlock _status = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
     private readonly Button _stop;
     private Palette _palette = Palette.Current(global::Trifora.Core.Theme.System);
+    private bool _follows = true;
+    private bool _scrolling;
 
     /// <summary>The height of the header: the pane is never made smaller than this and the command line under it.</summary>
     public const double HeaderHeight = 26;
@@ -69,12 +72,29 @@ public sealed class OutputView : Border
         DockPanel.SetDock(separator, Dock.Top);
         DockPanel.SetDock(header, Dock.Top);
         Child = new DockPanel { Children = { separator, header, _scroller } };
+        // The end stays in sight unless the user scrolls back to read; at the
+        // end again, it is followed again. Hidden or small, it is followed too.
+        _scroller.ScrollChanged += (_, e) =>
+        {
+            // Only a move of the user's counts: text added grows the extent and leaves the offset.
+            if (!_scrolling && e.OffsetDelta.Y != 0 && _scroller.IsEffectivelyVisible && _scroller.Viewport.Height > 0)
+            {
+                _follows = AtEnd;
+            }
+        };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.Property == IsVisibleProperty && IsVisible)
+            {
+                FollowEnd();
+            }
+        };
 
         workspace.OutputAppended += piece =>
         {
             _text.Inlines ??= [];
             _text.Inlines.Add(Run(piece));
-            _scroller.ScrollToEnd();
+            FollowEnd();
             UpdateHeader();
         };
         workspace.OutputTrimmed += Rebuild;
@@ -142,8 +162,39 @@ public sealed class OutputView : Border
         {
             _text.Inlines.Add(Run(piece));
         }
-        _scroller.ScrollToEnd();
+        FollowEnd();
         UpdateHeader();
+    }
+
+    /// <summary>Whether the last line is in sight.</summary>
+    internal bool AtEnd => _scroller.Offset.Y >= _scroller.Extent.Height - _scroller.Viewport.Height - 2;
+
+    /// <summary>The scrolling of the text: for the tests.</summary>
+    internal ScrollViewer Scroller => _scroller;
+
+    /// <summary>Whether new lines bring the end into sight: false while the user reads back.</summary>
+    internal bool Follows => _follows;
+
+    /// <summary>
+    /// Brings the last line into sight, once the new text is laid out (at
+    /// once it would go to where the end was), unless the user reads back.
+    /// </summary>
+    private void FollowEnd()
+    {
+        if (!_follows)
+        {
+            return;
+        }
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_follows)
+            {
+                return;
+            }
+            _scrolling = true;
+            _scroller.ScrollToEnd();
+            _scrolling = false;
+        }, DispatcherPriority.Background);
     }
 
     private Run Run(OutputPiece piece) => new(piece.Text)

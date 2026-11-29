@@ -1,8 +1,10 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Trifora.App.Model;
 using Trifora.App.Views;
 using Trifora.Core;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
@@ -215,5 +217,37 @@ public class ViewerTests
         Assert.Contains(Texts.L("File binari: confrontati byte per byte."), binary.NoteText, StringComparison.Ordinal);
         Assert.Contains("0x2", binary.NoteText, StringComparison.Ordinal);
         binary.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Acknowledgements_open_laid_out_and_paragraphs_wrap_to_a_narrow_viewer()
+    {
+        var words = string.Join(' ', Enumerable.Repeat("word", 120));
+        using var bench = new Bench(b => b.File("notices/THIRD-PARTY-NOTICES.md", "# Third-party notices\n\n" + words + "\n\n```\n" + words + "\n```\n"));
+        var asked = new List<ViewRequest>();
+        bench.Workspace.ViewRequested += asked.Add;
+        bench.Workspace.AcknowledgementsFolder = bench.PathOf("notices");
+        Assert.Contains(Commands.Menus().Single(m => m.Title == L("Aiuto")).Items.OfType<CommandEntry>(), c => c.Id == CommandId.Acknowledgements);
+        await bench.Workspace.Execute(CommandId.Acknowledgements);
+        var request = Assert.Single(asked);
+        Assert.True(request.Formatted);
+        Assert.EndsWith("THIRD-PARTY-NOTICES.md", request.DisplayPath, StringComparison.Ordinal);
+
+        // Laid out, and as wide as the viewer whatever Wrap says: nothing to scroll sideways.
+        bench.Workspace.Settings.ViewerWraps = false;
+        var viewer = ViewerWindow.Show(bench.Workspace, null, request);
+        viewer.Width = 420;
+        await Settle(() => viewer.LaidOutPage is not null);
+        await Settle();
+        var page = Assert.IsAssignableFrom<Control>(viewer.LaidOutPage);
+        Assert.True(viewer.PageViewportWidth > 0);
+        Assert.True(page.Bounds.Width <= viewer.PageViewportWidth + 1, $"page {page.Bounds.Width}, viewer {viewer.PageViewportWidth}");
+        viewer.Close();
+
+        // Without notices beside the program: the file on GitHub.
+        bench.Workspace.AcknowledgementsFolder = bench.PathOf("nowhere");
+        asked.Clear();
+        await bench.Workspace.Execute(CommandId.Acknowledgements);
+        Assert.Empty(asked);
     }
 }

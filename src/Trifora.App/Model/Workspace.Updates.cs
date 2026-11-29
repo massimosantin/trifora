@@ -64,8 +64,31 @@ public sealed partial class Workspace
             case CommandId.ReportProblem:
                 OpenAddress(HelpLinks.NewIssue(Updates.CurrentVersion, HelpLinks.SystemDescription()));
                 break;
+            case CommandId.Acknowledgements:
+                ShowAcknowledgements();
+                break;
         }
     }
+
+    /// <summary>
+    /// Help → Acknowledgements: the notices of what Trifora uses, laid out in
+    /// the viewer; on GitHub when the program has none beside it (as Bifora).
+    /// </summary>
+    private void ShowAcknowledgements()
+    {
+        var notices = Path.Combine(AcknowledgementsFolder ?? AppContext.BaseDirectory, HelpLinks.NoticesFile);
+        if (File.Exists(notices))
+        {
+            ViewRequested?.Invoke(new ViewRequest(notices, notices, Formatted: true));
+        }
+        else
+        {
+            OpenAddress(HelpLinks.Notices);
+        }
+    }
+
+    /// <summary>Where the notices are looked for instead of beside the program (tests).</summary>
+    internal string? AcknowledgementsFolder { get; set; }
 
     /// <summary>When Trifora starts: a check in the background, if Settings → Updates wants one.</summary>
     public Task CheckForUpdatesAtStart() =>

@@ -16,6 +16,12 @@ public static class HelpLinks
     /// <summary>Help → What's New in This Version: the release of this version.</summary>
     public static string ReleaseNotes(string version) => Updates.Repository + "/releases/tag/v" + version;
 
+    /// <summary>The notices of what Trifora uses, beside the program and in the repository.</summary>
+    public const string NoticesFile = "THIRD-PARTY-NOTICES.md";
+
+    /// <summary>Help → Acknowledgements when the program has no notices beside it.</summary>
+    public static string Notices => Updates.Repository + "/blob/main/" + NoticesFile;
+
     /// <summary>Help → Trifora on GitHub.</summary>
     public static string Project => Updates.Repository;
 

@@ -190,4 +190,52 @@ public class WindowTests
         Assert.True(stream.Length > 1000);
         Assert.NotNull(App.WindowIcon);
     }
+
+    [AvaloniaFact]
+    public async Task The_output_follows_its_end_even_when_hidden_unless_the_user_reads_back()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        var finished = 0;
+        bench.Workspace.CommandFinished += () => finished++;
+        async Task Run(string command)
+        {
+            var before = finished;
+            bench.Workspace.CommandText = command;
+            bench.Workspace.RunCommandLine();
+            await Bench.WaitFor(() => finished > before);
+            for (var i = 0; i < 10; i++)
+            {
+                Dispatcher.UIThread.RunJobs();
+                await Task.Delay(20);
+            }
+        }
+        var lines = OperatingSystem.IsWindows() ? "1..200 | ForEach-Object { $_ }" : "seq 1 200";
+        await Run(lines);
+        Assert.True(window.OutputPane.AtEnd, "the end is not in sight");
+
+        // Hidden while the lines come: shown again, it shows the end.
+        bench.Workspace.ShowOutput(false);
+        Dispatcher.UIThread.RunJobs();
+        await Run(lines);
+        bench.Workspace.ShowOutput(true);
+        for (var i = 0; i < 10; i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(20);
+        }
+        Assert.True(window.OutputPane.AtEnd, "shown again, the end is not in sight");
+
+        // Read back: new lines leave the text where the user is; at the end again, it follows.
+        window.OutputPane.Scroller.Offset = new Vector(0, 0);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.OutputPane.Follows);
+        await Run(lines);
+        Assert.Equal(0, window.OutputPane.Scroller.Offset.Y);
+        window.OutputPane.Scroller.ScrollToEnd();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.OutputPane.Follows);
+        await Run(lines);
+        Assert.True(window.OutputPane.AtEnd);
+    }
 }
