@@ -67,6 +67,40 @@ macOS, Windows and Linux, and checks the licences of shipped packages. The
 runners for Windows and Linux are x64, so together with the ARM VMs both
 architectures are covered.
 
+## Releases and updates
+
+```bash
+RELEASE_NOTES=notes.md Scripts/release.sh 0.2.0    # all six runtimes
+Scripts/release.sh 0.2.0 osx-arm64 win-x64         # only these
+```
+
+It builds self-contained copies and packs them with Velopack's `vpk` (a
+local tool: `dotnet tool restore`) into `releases/`, one channel per
+runtime: the `.nupkg` the updates download, `releases.<rid>.json`, an
+installer and a portable zip. It refuses a version already there and
+uploads nothing; at the end it prints the `vpk upload github` lines. Keep
+`releases/` between versions: vpk makes the small delta packages from the
+previous one. macOS packages are made on a Mac; Windows ones anywhere
+(signed only on Windows); Linux AppImages need `mksquashfs`. No
+certificates yet: the head of the script lists the variables that pass
+them to vpk for signing and notarization.
+
+Updates read the GitHub releases of the repository, which is private for
+now: see "Updates and packages" in [DECISIONS.md](DECISIONS.md). To try an
+update without GitHub, as Bifora's TESTING.md does with a local appcast:
+
+```bash
+TRIFORA_RELEASES_DIR=/tmp/feed Scripts/release.sh 0.1.0 osx-arm64
+cp /tmp/feed/Trifora-osx-arm64-Portable.zip /tmp/old.zip    # the copy to install
+TRIFORA_RELEASES_DIR=/tmp/feed Scripts/release.sh 0.2.0 osx-arm64
+# unzip /tmp/old.zip, then start it with
+TRIFORA_UPDATES_FEED=/tmp/feed Trifora.app/Contents/MacOS/Trifora
+```
+
+On macOS Velopack logs to `~/Library/Logs/velopack_Trifora.log`; a check
+that fails in the background is also written to standard error. The icon:
+`Scripts/make-icons.sh` after changing `Packaging/AppIcon.svg`.
+
 ## Following Bifora
 
 See [PARITY.md](PARITY.md). Porting order:

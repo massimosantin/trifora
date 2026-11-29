@@ -80,6 +80,8 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Settings | ⌘, | Ctrl+, | |
 | Quit | ⌘Q | Ctrl+Q, Alt+F4 | |
 | Keyboard Shortcuts | Help menu | F1 | |
+| Trifora Manual | ⇧⌘/ (⌘?) | — | F1 is the list of keys, as Total Commander's help key; the manual has no key |
+| Check for Updates… | — (Trifora menu) | — (Help menu) | In the application's menu on macOS, as in Bifora; in Help on Windows and Linux, which have no such menu |
 | Git: Stage / Unstage | ⌃S / ⌃U | Alt+Shift+S / Alt+Shift+U | Ctrl+S is the quick filter, Ctrl+U swaps the panels; Ctrl+Shift+U is IBus's Unicode input on Linux |
 | Git: Commit… | ⇧⌘K | Ctrl+Shift+K | |
 | Git: Status | ⌃T | Alt+Shift+I | Ctrl+T opens a tab, Alt+Shift+T a terminal |
@@ -281,3 +283,63 @@ Shift+↓, which marks too.
   into the other panel's folder rather than for a destination to type, and
   commands typed with a server in the panel run in the home folder here.
   Bonjour's list of servers and Connect to Server for SMB are macOS only.
+
+## Updates and packages
+
+Decided on 2026-11-29, with one question left open (the feed, below).
+
+- **Velopack instead of Sparkle.** Velopack (MIT) updates Trifora on the
+  three systems: `VelopackApp.Run()` is the first line of `Main`, so that
+  its installer and updater can start Trifora for their hooks; it never
+  installs an update at start (`SetAutoApplyOnStartup(false)`), so
+  `Trifora --mcp` and the `trifora` command are never held up or restarted.
+  Only a copy installed from a package updates itself; elsewhere (`dotnet
+  run`, the tests) Check for Updates is dimmed and Settings → Updates says
+  why (U-01).
+- **How it behaves**, as Bifora's Sparkle where it can: with "Check
+  automatically" on (the default) Trifora reads the list of versions when
+  it starts. A newer version is shown in a window with its number, its
+  notes and Install and Relaunch; with "Download and install updates
+  automatically" on (off by default, and only with the first) it is
+  downloaded in the background and installed when Trifora quits, without
+  opening it again. Check for Updates… says "You're up to date" or shows
+  the window; errors are told only when the check was asked for. Velopack
+  checks each package against the SHA-256 in the list; unlike Sparkle's
+  EdDSA signature, that list comes from the same place as the packages,
+  so the trust is GitHub's HTTPS and, once there are certificates, the
+  code signatures of the packages.
+- **The feed: open decision.** The list of versions and the packages are
+  the assets of the GitHub releases of `massimosantin/trifora`
+  (`Updates.Repository` in `src/Trifora.App/Model/Updates.cs`, the one
+  place that names it; the Help menu uses it too). That repository is
+  private, so no copy of Trifora can read its releases without a token:
+  **updates work for no one until Massimo chooses** to make the repository
+  public, to publish the releases in a public repository of their own
+  (only `Updates.Repository` changes), or to host the feed elsewhere (a
+  web folder: Velopack's `SimpleWebSource`). For trying, `TRIFORA_UPDATES_TOKEN`
+  gives a token that can read the private releases, and `TRIFORA_UPDATES_FEED`
+  a local folder of packages made by `Scripts/release.sh` instead of
+  GitHub. Neither is meant for users.
+- **Channels**: one per system and processor (`osx-arm64`, `osx-x64`,
+  `win-arm64`, `win-x64`, `linux-arm64`, `linux-x64`), so each copy finds
+  its own packages in the same release.
+- **Packages**: `Scripts/release.sh <version>` builds them with `vpk`
+  (pinned in `.config/dotnet-tools.json`) into `releases/`, refuses a
+  version already built, and uploads nothing. macOS: an `.app` with
+  `Packaging/Info.plist` (bundle id `com.massimosantin.trifora`), a `.pkg`
+  installer and a portable zip, made only on a Mac. Windows: `Setup.exe`
+  and a portable zip, which vpk makes on the Mac too, unsigned. Linux: an
+  AppImage, which needs `mksquashfs` (`squashfs-tools`; `brew install
+  squashfs` on a Mac). Not signed or notarized yet: there are no
+  certificates; the script passes them to vpk when the environment names
+  them (see the script's head).
+- **The icon** (`Packaging/AppIcon.svg`) is a trifora drawn as Bifora's
+  icon draws a bifora; `Scripts/make-icons.sh` makes the `.icns`, `.ico`
+  and `.png` from it.
+- **Help menu.** Trifora Manual opens the README on GitHub: there is no
+  manual of Trifora yet, PDF or otherwise. What's New in This Version opens
+  the release `v<version>`, Trifora on GitHub the repository, Report a
+  Problem a new issue with Trifora's version and the system's name, version
+  and processor at the end of its text (nothing about the user). All four
+  open in the browser through the system (`open`, the shell, `xdg-open`).
+  While the repository is private, they open only for those who can see it.
