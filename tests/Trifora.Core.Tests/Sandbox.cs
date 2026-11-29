@@ -33,7 +33,17 @@ internal sealed class Sandbox : IDisposable
     {
         try
         {
-            System.IO.File.CreateSymbolicLink(PathOf(relative), target);
+            var link = PathOf(relative);
+            var resolved = Path.IsPathFullyQualified(target) ? target : Path.Combine(Path.GetDirectoryName(link)!, target);
+            // Windows tells links to folders from links to files.
+            if (Directory.Exists(resolved))
+            {
+                Directory.CreateSymbolicLink(link, target);
+            }
+            else
+            {
+                System.IO.File.CreateSymbolicLink(link, target);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

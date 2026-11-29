@@ -130,7 +130,7 @@ public static class TransferPlan
                 // The target may itself lie under links: resolve it again.
                 current = target is null ? next : RealPath(target.FullName);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 current = next;
             }
