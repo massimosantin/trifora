@@ -144,6 +144,7 @@ public sealed class MainWindow : Window
         _workspace.CompareRequested += request => CompareWindow.Show(_workspace, this, request);
         SearchInFilesWindow.Viewer = (owner, path, line) => ViewerWindow.Show(_workspace, owner, new ViewRequest(path, path, line));
         _workspace.NoticeShown += text => ToolViews.ShowNotice(this, text);
+        _workspace.ForwardRequested += () => AgentsHost.BringForward(this);
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
 
         AddHandler(KeyDownEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -784,6 +785,7 @@ public sealed class MainWindow : Window
             items.Add(new Separator());
             items.Add(Command(CommandId.Reveal));
             items.Add(Command(CommandId.CopyPath));
+            items.Add(Command(CommandId.CopyAsContext));
             if (item.IsDirectory)
             {
                 items.Add(PaneView.Item(L("Calcola dimensione"), () => _workspace.Active.ComputeSize(item)));
@@ -806,6 +808,7 @@ public sealed class MainWindow : Window
             });
             items.Add(Toggle(CommandId.ToggleHidden));
             items.Add(Command(CommandId.OpenTerminalHere));
+            items.Add(Command(CommandId.LaunchAgent));
             items.Add(Command(CommandId.CalculateFolderSizes));
             items.Add(new Separator());
             items.Add(PaneView.Item(L("Copia percorso della cartella"), () => _workspace.ClipboardText = _workspace.Active.Directory));

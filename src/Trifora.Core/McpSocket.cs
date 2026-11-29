@@ -227,7 +227,8 @@ public sealed class McpSocketListener(string path, Func<string, JsonObject, McpT
             _socket = socket;
             _stopping = stopping;
         }
-        _ = AcceptLoop(socket, stopping.Token);
+        // Away from the caller's thread: an app's UI thread must never be needed to accept.
+        _ = Task.Run(() => AcceptLoop(socket, stopping.Token));
     }
 
     public void Stop()
@@ -266,7 +267,7 @@ public sealed class McpSocketListener(string path, Func<string, JsonObject, McpT
             Socket client;
             try
             {
-                client = await socket.AcceptAsync(stopping);
+                client = await socket.AcceptAsync(stopping).ConfigureAwait(false);
             }
             catch (SocketException e) when (e.SocketErrorCode == SocketError.Interrupted && !stopping.IsCancellationRequested)
             {

@@ -189,6 +189,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
         CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
         CommandId.GoApplications => OperatingSystem.IsMacOS(),
+        CommandId.CopyAsContext or CommandId.LaunchAgent => CanExecuteAgent(id),
         _ => CanExecuteTool(id),
     };
 
@@ -487,6 +488,9 @@ public sealed partial class Workspace : IDisposable
                 break;
             case CommandId.Operations:
                 Requested?.Invoke(UiRequest.Operations);
+                break;
+            case CommandId.CopyAsContext or CommandId.LaunchAgent:
+                await ExecuteAgent(id);
                 break;
         }
     }
