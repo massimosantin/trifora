@@ -104,8 +104,8 @@ previous one. macOS packages are made on a Mac; Windows ones anywhere
 certificates yet: the head of the script lists the variables that pass
 them to vpk for signing and notarization.
 
-Updates read the GitHub releases of the repository, which is private for
-now: see "Updates and packages" in [DECISIONS.md](DECISIONS.md). To try an
+Updates read the GitHub releases of the repository: see "Updates and
+packages" in [DECISIONS.md](DECISIONS.md). To try an
 update without GitHub, as Bifora's TESTING.md does with a local appcast:
 
 ```bash

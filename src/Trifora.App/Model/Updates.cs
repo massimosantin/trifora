@@ -27,12 +27,11 @@ public sealed class Updates
     /// Trifora's repository. Its GitHub Releases are the feed of the updates
     /// (Velopack's GithubSource), and the Help menu opens its pages.
     /// </summary>
-    /// <remarks>The repository is private for now: see "Updates" in docs/DECISIONS.md.</remarks>
     public const string Repository = "https://github.com/massimosantin/trifora";
 
     /// <summary>
-    /// For trying updates against the private repository only: a GitHub token
-    /// that can read its releases. Never set it for users.
+    /// A GitHub token for reading the releases, if ever needed (GitHub limits
+    /// the requests made without one). Not needed: the repository is public.
     /// </summary>
     public const string TokenVariable = "TRIFORA_UPDATES_TOKEN";
 

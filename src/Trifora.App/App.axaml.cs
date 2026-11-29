@@ -1,4 +1,7 @@
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Platform;
+using Avalonia.Styling;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Trifora.App.Model;
@@ -9,7 +12,18 @@ namespace Trifora.App;
 
 public partial class App : Application
 {
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        // Every window of Trifora, of whatever class, wears the trifora.
+        Styles.Add(new Style(x => x.Is<Window>())
+        {
+            Setters = { new Setter(Window.IconProperty, WindowIcon) },
+        });
+    }
+
+    /// <summary>Trifora's icon: Packaging/AppIcon.png, built into the program.</summary>
+    public static WindowIcon WindowIcon { get; } = new(AssetLoader.Open(new Uri("avares://Trifora/Assets/AppIcon.png")));
 
     public override void OnFrameworkInitializationCompleted()
     {

@@ -182,4 +182,12 @@ public class WindowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(height, window.OutputRow.Height.Value);
     }
+
+    [AvaloniaFact]
+    public void The_icon_of_the_windows_is_built_into_the_program()
+    {
+        using var stream = Avalonia.Platform.AssetLoader.Open(new Uri("avares://Trifora/Assets/AppIcon.png"));
+        Assert.True(stream.Length > 1000);
+        Assert.NotNull(App.WindowIcon);
+    }
 }

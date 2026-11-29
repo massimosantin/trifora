@@ -5,6 +5,8 @@
     <AssemblyName>Trifora</AssemblyName>
     <RootNamespace>Trifora.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The icon of Trifora.exe in Explorer; the drawing is Packaging/AppIcon.svg. -->
+    <ApplicationIcon>..\..\Packaging\AppIcon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
     <!-- Views built in code return their panels as Control on purpose. -->
@@ -13,6 +15,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Trifora.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The icon of the windows, from the drawing in Packaging/ (Scripts/make-icons.sh). -->
+    <AvaloniaResource Include="..\..\Packaging\AppIcon.png" Link="Assets\AppIcon.png" />
   </ItemGroup>
 
   <ItemGroup>

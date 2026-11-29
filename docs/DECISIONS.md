@@ -365,14 +365,12 @@ Decided on 2026-11-29, with one question left open (the feed, below).
   so the trust is GitHub's HTTPS and, once there are certificates, the
   code signatures of the packages.
 - **The feed** (decided by Massimo on 2026-11-29): the GitHub releases of
-  the private repository `massimosantin/trifora` (`Updates.Repository` in
+  the repository `massimosantin/trifora` (`Updates.Repository` in
   `src/Trifora.App/Model/Updates.cs`, the one place that names it; the
-  Help menu uses it too). Without a token GitHub answers 404 for a private
-  repository, so a copy of Trifora finds updates only where
-  `TRIFORA_UPDATES_TOKEN` holds a token that can read the repository (a
-  fine-grained token with Contents: read-only on it alone); elsewhere
-  Check for Updates says the list cannot be read. No token is ever put in
-  the program. `TRIFORA_UPDATES_FEED` reads a local folder of packages
+  Help menu uses it too), public since 2026-11-29, so every copy reads
+  them without a token. `TRIFORA_UPDATES_TOKEN` can still give one, should
+  GitHub's limit on requests without a token ever matter; no token is ever
+  put in the program. `TRIFORA_UPDATES_FEED` reads a local folder of packages
   made by `Scripts/release.sh` instead of GitHub, for trying.
 - **Publishing a version**: `Scripts/release.sh <version>`, a tag
   `v<version>`, and `gh release create v<version> releases/*` with the
@@ -392,8 +390,12 @@ Decided on 2026-11-29, with one question left open (the feed, below).
   certificates; the script passes them to vpk when the environment names
   them (see the script's head).
 - **The icon** (`Packaging/AppIcon.svg`) is a trifora drawn as Bifora's
-  icon draws a bifora; `Scripts/make-icons.sh` makes the `.icns`, `.ico`
-  and `.png` from it.
+  icon draws a bifora: the same tile, grid, wall, cornice, columns, glass
+  and construction lines, three lights where Bifora has two, the middle
+  one taller so that the three read apart at 16 and 32 pixels, and a
+  roundel over each column. `Scripts/make-icons.sh` makes the `.icns`,
+  `.ico` and `.png` from it; the `.png` is built into the program for the
+  windows' icon, the `.ico` into `Trifora.exe`.
 - **Help menu.** Trifora Manual opens the README on GitHub: there is no
   manual of Trifora yet, PDF or otherwise. What's New in This Version opens
   the release `v<version>`, Trifora on GitHub the repository, Report a
