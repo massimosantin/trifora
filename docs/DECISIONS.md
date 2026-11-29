@@ -19,6 +19,7 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Open | ⌘↓, Return | Enter | |
 | View | F3 | F3 | |
 | Edit | F4 | F4 | |
+| Open Folder in Editor | ⌥F4 | Ctrl+Shift+F4 | Alt+F4 closes the window on Windows and Linux |
 | Compare Files | ⇧F3 | Shift+F3 | |
 | New Folder | F7 | F7 | |
 | New File | ⇧F4 | Shift+F4 | |
@@ -59,6 +60,8 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Show Output / Clear Output | ⌃O / ⌘K | Ctrl+O / Ctrl+K | |
 | Open Terminal Here | ⌥⌘T | Alt+Shift+T | Ctrl+Alt+T opens the system's terminal on many Linux desktops |
 | Launch Agent Here | ⌃⌘A | Alt+Shift+A | Next to Open Terminal Here, Alt+Shift+T |
+| Repeat Last Project Command | ⌃⌘R | Ctrl+Alt+R | Ctrl+R refreshes, as in Total Commander |
+| My Commands 1–9 | ⌃⌥1 – ⌃⌥9 | Alt+Shift+1 – Alt+Shift+9 | Ctrl+Alt is AltGr on Windows, which types characters on many layouts |
 | Volumes of the left / right panel | ⌥F1 / ⌥F2 | Alt+F1 / Alt+F2 | Total Commander's |
 | Back / Forward | ⌥← / ⌥→ | Alt+← / Alt+→ | |
 | Parent Folder | ⌘↑, Backspace | Ctrl+PgUp, Backspace | Total Commander's |
@@ -67,6 +70,7 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Applications | ⌥⌘A | — | macOS only |
 | Disk Root | ⌘/ | Ctrl+\ | Total Commander's |
 | Go to Folder | ⇧⌘G | Ctrl+Shift+G | |
+| Go to File | ⌘P | Ctrl+Shift+P | Ctrl+P inserts the folder in the command line, as in Total Commander |
 | Recent Folders | ⌥↓ | Alt+↓ | Total Commander's folder history |
 | Bookmarks | ⌃D | Ctrl+D | Total Commander's hotlist |
 | Add to Bookmarks | ⌘D | Ctrl+Shift+B | Ctrl+D shows the bookmarks; Ctrl+Shift+D goes to the desktop |
@@ -115,8 +119,11 @@ Shift+↓, which marks too.
   the icons of each system's files are not reachable alike on the three.
 - **F3** opens Trifora's viewer for every file, pictures included (in
   its Formatted mode): Quick Look is macOS only, so there is no choice
-  between the two as in Bifora's settings. F4 in the viewer and in Compare
-  Files opens the file in the editor at its start, not at the line.
+  between the two as in Bifora's settings. F4 in the viewer, in Compare
+  Files and on a result of Search in Files opens the file in the editor of
+  the settings at the line, when the editor takes one (see "The editor"
+  below); the system's text editor, used until one is chosen, opens it at
+  its start.
 - **The viewer's text** is drawn by AvaloniaEdit (MIT), as Bifora's is by
   AppKit's text view: its find bar is AvaloniaEdit's. Syntax colours, line
   numbers, wrapping, size of the text, the hexadecimal view, large files a
@@ -176,3 +183,51 @@ Shift+↓, which marks too.
 - **Launch Agent Here** runs the agent in the system's terminal (Terminal,
   Windows Terminal or PowerShell, the desktop's terminal), since Trifora
   has no choice of terminal yet.
+- **The editor** of F4 is chosen in Settings → For Developers, as in
+  Bifora; the agent's part of that page comes with the agents. Trifora
+  knows where each editor is installed on each system (the folders of
+  macOS; `%LOCALAPPDATA%\Programs`, `%ProgramFiles%` and the PATH on
+  Windows, only `.exe` programs, since `.cmd` scripts mangle their
+  arguments; the PATH, `/opt`, snap, flatpak and JetBrains Toolbox on
+  Linux) and tells it the line as it expects: on macOS as Bifora does (a
+  `vscode://` URL for Visual Studio Code, Cursor, VSCodium, Windsurf,
+  TextMate's and BBEdit's URLs, `xed`, Zed's and Sublime Text's own tools,
+  `--line` for the JetBrains IDEs); elsewhere `-g file:line` (the editors
+  made from Visual Studio Code), `file:line` (Sublime Text, Zed),
+  `--line N` (JetBrains, Kate, KWrite), `+N` (gedit, gVim), `-nN`
+  (Notepad++). Xcode, TextMate, BBEdit, Nova, CotEditor and TextEdit are
+  macOS only; Notepad++ is Windows only; gedit, GNOME Text Editor, KWrite
+  and Mousepad Linux only. GNOME Text Editor and Mousepad are given the
+  file only. Another application can be chosen with Other Application…:
+  it gets the files, without lines.
+- **The terminal** of Open Terminal Here, Run in a Terminal and the
+  commands sent to the terminal is chosen in Settings → Terminal. macOS:
+  Bifora's (Terminal, iTerm2, Ghostty, kitty, WezTerm, Alacritty), given a
+  `.command` script. Windows: Windows Terminal (the default when it is
+  installed), the console window, WezTerm, Alacritty, given the shell of
+  the command line with `-NoExit` (`/k` for cmd). Linux: GNOME Terminal,
+  Konsole, Xfce Terminal, Ptyxis, GNOME Console, Tilix, kitty, Alacritty,
+  WezTerm, foot, x-terminal-emulator, xterm, given a script that goes to
+  the folder, runs the command in the user's shell with its configuration
+  and leaves it open; the default is the desktop's own (Konsole on KDE,
+  Xfce Terminal on Xfce), else the first one installed. Another
+  application gets the script with `-e` on Linux, the shell's arguments on
+  Windows, the script to open on macOS.
+- **Project commands** run in the terminal from a submenu "In the
+  Terminal" at the end of each project file's section, instead of holding
+  Option: menus on Windows and Linux have no alternate items.
+- **Your own commands** are kept in `commands.json` in the settings folder,
+  with Bifora's JSON (name, command, mode, asksFirst), so that a list can be
+  copied between the two apps. Values are quoted for the shell of the
+  command line: PowerShell's quotes on Windows. The examples Add offers on
+  Windows are those that work there (Visual Studio Code, `fc.exe`).
+- **Secrets**: the question before files leave comes, so far, before
+  packing them, the one operation of Bifora's list Trifora has; copying as
+  context, sending to an SFTP server and staging in git ask it when they
+  arrive (`Workspace.AskAboutSecrets`). The tooltip on a secret's name in
+  the panel is not there yet.
+- **Go to File** is a small window of its own over the main one, which
+  closes when it loses the keyboard, where Bifora has a panel floating
+  over its window. In a repository it lists the files `git ls-files` gives
+  (git from the PATH; on macOS not the stand-in of `/usr/bin` unless the
+  developer tools are installed), else it walks the folder.

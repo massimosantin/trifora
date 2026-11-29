@@ -94,6 +94,13 @@ public sealed class AppSettings
     /// <summary>The command of Launch Agent Here: <c>claude</c> when none is set.</summary>
     [JsonIgnore]
     public string AgentCommandOrDefault => AgentCommand.Trim().Length == 0 ? AgentPreset.DefaultCommand : AgentCommand.Trim();
+    // Editor, terminal and secrets (the user's own commands are kept in commands.json, as Bifora's JSON)
+    /// <summary>The editor of F4: a known one by its identifier ("vscode"), or the path of another application; null for the system's.</summary>
+    public string? Editor { get; set; }
+    /// <summary>The terminal of Open Terminal Here and Run in Terminal: a known one ("iterm2"), or the path of another application; null for the system's.</summary>
+    public string? Terminal { get; set; }
+    /// <summary>Secret files in their colour, and a question before they leave (an archive, a server, git).</summary>
+    public bool ProtectsSecrets { get; set; } = true;
 
     public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
 

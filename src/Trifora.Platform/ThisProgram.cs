@@ -9,7 +9,7 @@ namespace Trifora.Platform;
 /// How the program was started, and how it starts another copy of itself:
 /// what the <c>trifora</c> command and <c>Trifora --mcp</c> need.
 /// </summary>
-public static partial class ProgramStart
+public static partial class ThisProgram
 {
     /// <summary>
     /// The path the program was started by, the name of a link included

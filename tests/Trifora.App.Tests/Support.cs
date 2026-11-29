@@ -83,6 +83,15 @@ internal sealed class FakeDialogs : IDialogs
 
     public void Beep() => Beeps++;
 
+    /// <summary>The answers to the questions with several of them, by index; -1 when the queue is empty.</summary>
+    public Queue<int> Choices { get; } = [];
+
+    public Task<int> Choose(string title, string message, IReadOnlyList<string> answers)
+    {
+        Asked.Add("choose:" + title + "|" + message);
+        return Task.FromResult(Choices.Count > 0 ? Choices.Dequeue() : -1);
+    }
+
     private sealed class NoProgress : IProgressSheet
     {
         public void Update(FileOperation.Progress progress)

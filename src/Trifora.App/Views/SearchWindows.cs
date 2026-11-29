@@ -562,7 +562,7 @@ public sealed class SearchInFilesWindow : Window
     {
         if (Selected is { } match)
         {
-            _workspace.Platform.Edit(match.File);
+            _workspace.OpenInEditor([match.File], match.Line);
         }
     }
 

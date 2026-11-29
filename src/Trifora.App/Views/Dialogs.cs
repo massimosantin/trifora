@@ -157,6 +157,14 @@ public sealed class Dialogs(Window owner) : IDialogs
 
     public IProgressSheet BeginProgress(string title, Action cancel, Action? toBackground = null) => new ProgressSheet(owner, title, cancel, toBackground);
 
+    public async Task<int> Choose(string title, string message, IReadOnlyList<string> answers)
+    {
+        var dialog = new DialogWindow(title, message, null,
+            answers.Select((answer, index) => (answer, index.ToString(System.Globalization.CultureInfo.InvariantCulture), index == 0, answer == L("Annulla"))).ToList());
+        await dialog.ShowDialog(owner);
+        return int.TryParse(dialog.Result, System.Globalization.CultureInfo.InvariantCulture, out var chosen) ? chosen : -1;
+    }
+
     public void Beep() => Trifora.Platform.CurrentPlatform.Instance.Beep();
 }
 

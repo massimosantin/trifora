@@ -441,17 +441,8 @@ public sealed class CompareWindow : Window
         new ContextMenu { ItemsSource = items }.Open(side.Editor);
     }
 
-    private void OpenInEditor(Side side)
-    {
-        try
-        {
-            _workspace.Platform.Edit(side.Path);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
-        {
-            _ = _dialogs.ShowError(e.Message);
-        }
-    }
+    /// <summary>F4: the file of a side in the editor, at the line of the caret; from a gap, the nearest line above.</summary>
+    private void OpenInEditor(Side side) => _workspace.OpenInEditor([side.Path], side.FileLine());
 
     private void SwapSides()
     {
@@ -583,6 +574,20 @@ public sealed class CompareWindow : Window
                     }
                 });
             });
+        }
+
+        /// <summary>The line of the file at the caret, from 1; in a gap, the nearest line above it; null when there is none.</summary>
+        public int? FileLine()
+        {
+            var labels = _margin.Labels;
+            for (var row = Math.Min(Editor.TextArea.Caret.Line - 1, labels.Count - 1); row >= 0; row--)
+            {
+                if (labels[row] is { } line)
+                {
+                    return line;
+                }
+            }
+            return null;
         }
 
         public void PlaceCaret(int row)

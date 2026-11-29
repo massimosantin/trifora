@@ -17,7 +17,7 @@ namespace Trifora.App.Views;
 /// the command line and the function keys. Keys are looked up here among the
 /// shortcuts of <see cref="Commands"/> once the focused control has passed on them.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private readonly Workspace _workspace;
     private readonly PaneView _left;
@@ -189,7 +189,7 @@ public sealed class MainWindow : Window
         var theme = settings.UserThemes.FirstOrDefault(t => t.Id == settings.ThemeId) ?? global::Trifora.Core.Theme.BuiltInWithId(settings.ThemeId) ?? global::Trifora.Core.Theme.System;
         var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         var accent = Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
-        var palette = new Palette(theme, dark, accent);
+        var palette = new Palette(theme, dark, accent) { MarksSecrets = settings.ProtectsSecrets };
         SourceStyle.Palette = palette;
         SourceStyle.NotifyChanged();
         _left.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
@@ -407,6 +407,12 @@ public sealed class MainWindow : Window
             case UiRequest.Shortcuts:
                 new ShortcutsWindow().Show(this);
                 break;
+            case UiRequest.GoToFile:
+                ShowGoToFile();
+                break;
+            case UiRequest.EditUserCommands:
+                ShowSettings("commands");
+                break;
             case UiRequest.ToggleToolbar:
                 _toolbar.IsVisible = _workspace.Settings.ToolbarVisible;
                 break;
@@ -585,6 +591,9 @@ public sealed class MainWindow : Window
                 case SubmenuEntry sub:
                     menu.Items.Add(new NativeMenuItem(sub.Title) { Menu = Native(sub.Items) });
                     break;
+                case DynamicSubmenuEntry dynamic:
+                    menu.Items.Add(NativeDynamic(dynamic));
+                    break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
                     var item = new NativeMenuItem(info.Title) { Gesture = info.Gesture };
@@ -609,6 +618,9 @@ public sealed class MainWindow : Window
                     break;
                 case SubmenuEntry sub:
                     list.Add(new MenuItem { Header = sub.Title, ItemsSource = Managed(sub.Items) });
+                    break;
+                case DynamicSubmenuEntry dynamic:
+                    list.Add(ManagedDynamic(dynamic));
                     break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
@@ -782,6 +794,11 @@ public sealed class MainWindow : Window
             items.Add(Command(CommandId.Rename));
             items.Add(Command(CommandId.Trash));
             items.Add(Command(CommandId.Delete));
+            if (UserCommandsSubmenu() is { } userCommands)
+            {
+                items.Add(new Separator());
+                items.Add(userCommands);
+            }
             items.Add(new Separator());
             items.Add(Command(CommandId.Reveal));
             items.Add(Command(CommandId.CopyPath));

@@ -41,6 +41,8 @@ public sealed partial class SettingsWindow : Window
             ("columns", L("Colonne"), ColumnsPage()),
             ("terminal", L("Terminale"), TerminalPage()),
             ("agents", L("Agenti"), AgentsPage()),
+            ("commands", L("Comandi"), CommandsPage()),
+            ("developers", L("Per sviluppatori"), DevelopersPage()),
         };
         foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
         {
@@ -187,6 +189,7 @@ public sealed partial class SettingsWindow : Window
     {
         var settings = _workspace.Settings;
         var panel = new StackPanel { Spacing = 6 };
+        panel.Children.Add(TerminalChoice());
         if (OperatingSystem.IsWindows())
         {
             panel.Children.Add(Label(L("Shell della riga di comando")));

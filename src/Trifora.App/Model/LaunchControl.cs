@@ -146,7 +146,7 @@ public sealed class LaunchControl(Workspace workspace, string? folder = null) : 
 
     /// <summary>A new Trifora, not tied to the terminal, given the request.</summary>
     public static void StartApp(LaunchRequest? request) =>
-        ProgramStart.StartDetached(Environment.ProcessPath ?? "Trifora", request is null ? [] : ["--from-cli", request.Encoded()]);
+        ThisProgram.StartDetached(Environment.ProcessPath ?? "Trifora", request is null ? [] : ["--from-cli", request.Encoded()]);
 }
 
 /// <summary>
@@ -191,7 +191,7 @@ public static class LaunchCommandLine
             try
             {
                 // On Windows the program in front lets the other bring its window forward.
-                ProgramStart.AllowForeground(id);
+                ThisProgram.AllowForeground(id);
                 var result = McpSocket.Call("open", new JsonObject { ["request"] = request.Encoded() }, socket, TimeSpan.FromSeconds(30));
                 if (result.IsError)
                 {
@@ -228,11 +228,11 @@ public static class CommandLineEntry
         {
             return McpBridge.RunStandardStreams();
         }
-        if (!LaunchArguments.IsCommandLine(ProgramStart.Name(), arguments))
+        if (!LaunchArguments.IsCommandLine(ThisProgram.Name(), arguments))
         {
             return null;
         }
-        ProgramStart.AttachParentConsole();
+        ThisProgram.AttachParentConsole();
         var settings = AppSettings.Load();
         Localization.Use(Localization.Resolve(settings.Language, Localization.SystemLanguages()));
         return LaunchCommandLine.Run(LaunchArguments.CommandArguments(arguments), Environment.CurrentDirectory, Console.Out, Console.Error);

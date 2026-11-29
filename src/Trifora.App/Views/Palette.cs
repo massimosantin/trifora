@@ -24,6 +24,9 @@ public sealed class Palette
     }
 
     public bool IsDark => _dark;
+
+    /// <summary>Whether the names of secret files have their colour (Settings → For Developers).</summary>
+    public bool MarksSecrets { get; init; } = true;
     public Color Accent { get; }
     public Theme Theme => _theme;
 
