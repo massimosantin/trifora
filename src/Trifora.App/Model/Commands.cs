@@ -10,6 +10,7 @@ public enum CommandId
     Open, View, Edit, CompareFiles, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
     CopyPath, Reveal, Pack, PackWithPassword, Unpack, EnterArchive,
     MultiRename,
+    OpenFolderInEditor,
     // Edit
     CopyFiles, PasteFiles,
     // Tools
@@ -24,9 +25,11 @@ public enum CommandId
     // Commands
     FocusCommandLine, InsertName, InsertPath, InsertDirectory, RunCommand, RunInTerminal, StopCommand, StopCommandAlternate,
     ToggleOutput, ClearOutput, OpenTerminalHere, ToggleTypeIntoCommandLine,
+    RepeatProjectCommand, UserCommand1, UserCommand2, UserCommand3, UserCommand4, UserCommand5, UserCommand6, UserCommand7, UserCommand8, UserCommand9,
     // Go
     LeftVolumes, RightVolumes, Back, Forward, Parent, GoHome, GoDesktop, GoDocuments, GoDownloads, GoApplications, GoRoot,
     GoToFolder, RecentFolders, Bookmarks, AddBookmark,
+    GoToFile,
     // App
     Settings, Quit, About, Shortcuts, Operations,
 }
@@ -92,6 +95,7 @@ public static class Commands
         yield return new(CommandId.EnterArchive, L("Entra nell'archivio"), G(Key.PageDown, Ctrl), G(Key.PageDown, Ctrl), Hidden: true);
         yield return new(CommandId.Reveal, RevealTitle, G(Key.R, Cmd | Shift), G(Key.R, Ctrl | Shift));
         yield return new(CommandId.MultiRename, L("Rinomina multipla…"), G(Key.M, Ctrl), G(Key.M, Ctrl));
+        yield return new(CommandId.OpenFolderInEditor, L("Apri la cartella nell'editor"), G(Key.F4, Alt), G(Key.F4, Ctrl | Shift));
         // Edit
         yield return new(CommandId.CopyFiles, L("Copia"), G(Key.C, Cmd), G(Key.C, Ctrl));
         yield return new(CommandId.PasteFiles, L("Incolla"), G(Key.V, Cmd), G(Key.V, Ctrl));
@@ -147,6 +151,11 @@ public static class Commands
         yield return new(CommandId.ClearOutput, L("Cancella output"), G(Key.K, Cmd), G(Key.K, Ctrl));
         yield return new(CommandId.OpenTerminalHere, OpenTerminalTitle, G(Key.T, Cmd | Alt), G(Key.T, Alt | Shift));
         yield return new(CommandId.ToggleTypeIntoCommandLine, L("Scrivi nella riga di comando dai pannelli"), null, null);
+        foreach (var info in UserCommandKeys.Infos())
+        {
+            yield return info;
+        }
+        yield return new(CommandId.RepeatProjectCommand, L("Ripeti l'ultimo comando del progetto"), G(Key.R, Cmd | Ctrl), G(Key.R, Ctrl | Alt));
         // Go
         yield return new(CommandId.LeftVolumes, L("Volumi del pannello sinistro"), G(Key.F1, Alt), G(Key.F1, Alt));
         yield return new(CommandId.RightVolumes, L("Volumi del pannello destro"), G(Key.F2, Alt), G(Key.F2, Alt));
@@ -163,6 +172,7 @@ public static class Commands
         yield return new(CommandId.RecentFolders, L("Cartelle recenti…"), G(Key.Down, Alt), G(Key.Down, Alt));
         yield return new(CommandId.Bookmarks, L("Segnalibri"), G(Key.D, Ctrl), G(Key.D, Ctrl));
         yield return new(CommandId.AddBookmark, L("Aggiungi ai segnalibri"), G(Key.D, Cmd), G(Key.B, Ctrl | Shift));
+        yield return new(CommandId.GoToFile, L("Vai al file…"), G(Key.P, Cmd), G(Key.P, Ctrl | Shift));
         // App
         yield return new(CommandId.Settings, L("Impostazioni…"), G(Key.OemComma, Cmd), G(Key.OemComma, Ctrl));
         yield return new(CommandId.Quit, L("Esci da Trifora"), G(Key.Q, Cmd), G(Key.Q, Ctrl));
@@ -187,7 +197,7 @@ public static class Commands
         var separator = new SeparatorEntry();
         List<MenuEntry> file =
         [
-            C(CommandId.Open), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.CompareFiles), separator,
+            C(CommandId.Open), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.OpenFolderInEditor), C(CommandId.CompareFiles), separator,
             C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), C(CommandId.MultiRename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
             new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),
@@ -229,6 +239,8 @@ public static class Commands
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,
                 C(CommandId.RunCommand), C(CommandId.RunInTerminal), C(CommandId.StopCommand), separator,
                 C(CommandId.ToggleOutput), C(CommandId.ClearOutput), separator,
+                new DynamicSubmenuEntry(L("Comandi personali"), DynamicMenu.UserCommands),
+                new DynamicSubmenuEntry(L("Comandi del progetto"), DynamicMenu.ProjectCommands), C(CommandId.RepeatProjectCommand), separator,
                 C(CommandId.OpenTerminalHere), separator, C(CommandId.ToggleTypeIntoCommandLine),
             ]),
             new(L("Vai"),
@@ -238,7 +250,7 @@ public static class Commands
                 C(CommandId.GoHome), C(CommandId.GoDesktop), C(CommandId.GoDocuments), C(CommandId.GoDownloads),
                 .. OperatingSystem.IsMacOS() ? new MenuEntry[] { C(CommandId.GoApplications) } : [],
                 C(CommandId.GoRoot), separator,
-                C(CommandId.GoToFolder), C(CommandId.RecentFolders), separator,
+                C(CommandId.GoToFolder), C(CommandId.GoToFile), C(CommandId.RecentFolders), separator,
                 C(CommandId.Bookmarks), C(CommandId.AddBookmark),
             ]),
             new(L("Finestra"), [C(CommandId.Operations)]),

@@ -983,18 +983,8 @@ public sealed class ViewerWindow : Window
         return row + 1;
     }
 
-    /// <summary>F4: the file in the editor. (Trifora's editors open at the start: the line is not passed on.)</summary>
-    private void OpenInEditor()
-    {
-        try
-        {
-            _workspace.Platform.Edit(_path);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
-        {
-            _ = _dialogs.ShowError(e.Message);
-        }
-    }
+    /// <summary>F4: the file in the editor, at the line the reader is at when the editor takes one; without a line in hexadecimal and laid out.</summary>
+    private void OpenInEditor() => _workspace.OpenInEditor([_path], CurrentLine());
 
     private async Task Find()
     {

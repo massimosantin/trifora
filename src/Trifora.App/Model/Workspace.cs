@@ -15,6 +15,7 @@ public enum UiRequest
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
     FindFiles, SearchInFiles, SynchronizeFolders, BackgroundChanged, Operations,
     MultiRename, Checksums, DiskUsage, CleanUpBuildFolders, ChangeAttributes,
+    GoToFile, EditUserCommands,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -189,6 +190,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
         CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
         CommandId.GoApplications => OperatingSystem.IsMacOS(),
+        CommandId.OpenFolderInEditor or CommandId.GoToFile or CommandId.RepeatProjectCommand or (>= CommandId.UserCommand1 and <= CommandId.UserCommand9) => CanExecuteCommands(id),
         _ => CanExecuteTool(id),
     };
 
@@ -404,7 +406,7 @@ public sealed partial class Workspace : IDisposable
                 Requested?.Invoke(UiRequest.OutputChanged);
                 break;
             case CommandId.OpenTerminalHere:
-                Platform.OpenTerminal(Active.Directory, null);
+                OpenInTerminal(null, Active.Directory);
                 break;
             case CommandId.ToggleTypeIntoCommandLine:
                 Settings.TypeIntoCommandLine = !Settings.TypeIntoCommandLine;
@@ -487,6 +489,9 @@ public sealed partial class Workspace : IDisposable
                 break;
             case CommandId.Operations:
                 Requested?.Invoke(UiRequest.Operations);
+                break;
+            case CommandId.OpenFolderInEditor or CommandId.GoToFile or CommandId.RepeatProjectCommand or (>= CommandId.UserCommand1 and <= CommandId.UserCommand9):
+                await ExecuteCommands(id);
                 break;
         }
     }
@@ -797,32 +802,10 @@ public sealed partial class Workspace : IDisposable
         }
         panel.Navigate(panel.Directory, Path.GetFileName(path), recordHistory: false);
         Other.Refresh();
-        try
-        {
-            Platform.Edit(path);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
-        {
-            await _dialogs.ShowError(e.Message);
-        }
+        OpenInEditor([path]);
     }
 
-    private void Edit()
-    {
-        if (Active.CursorItem is not { IsParentEntry: false, IsDirectory: false } item)
-        {
-            _dialogs.Beep();
-            return;
-        }
-        try
-        {
-            Platform.Edit(item.Path);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
-        {
-            _ = _dialogs.ShowError(e.Message);
-        }
-    }
+    private void Edit() => EditTargets();
 
     private async Task Remove(bool toTrash)
     {
@@ -1167,14 +1150,7 @@ public sealed partial class Workspace : IDisposable
         History.Add(command);
         CommandText = "";
         CommandTextReplaced?.Invoke();
-        try
-        {
-            Platform.OpenTerminal(Active.Directory, command);
-        }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
-        {
-            _ = _dialogs.ShowError(e.Message);
-        }
+        OpenInTerminal(command, Active.Directory);
     }
 
     public void StopCommand() => _running?.Terminate();

@@ -44,4 +44,10 @@ public interface IDialogs
     Task<TextOrBackground?> AskTextOrBackground(string title, string message, string initial, string okTitle);
 
     void Beep();
+
+    /// <summary>
+    /// A question with several answers, the first of them chosen by Return; the
+    /// index of the one chosen, -1 when the question is closed or Esc is pressed.
+    /// </summary>
+    Task<int> Choose(string title, string message, IReadOnlyList<string> answers) => Task.FromResult(-1);
 }

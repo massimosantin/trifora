@@ -470,7 +470,7 @@ public sealed class FileListControl : Control
         {
             brush = palette.Brush(ThemeRole.Folder);
         }
-        else if (!item.IsParentEntry && SecretNames.IsSecret(item.Name))
+        else if (!item.IsParentEntry && palette.MarksSecrets && SecretNames.IsSecret(item.Name))
         {
             brush = palette.Brush(ThemeRole.Secret);
         }

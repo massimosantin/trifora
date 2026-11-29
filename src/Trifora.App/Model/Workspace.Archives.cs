@@ -226,6 +226,10 @@ public sealed partial class Workspace
             _dialogs.Beep();
             return;
         }
+        if ((await AskAboutSecrets(sources.Select(s => s.Path), L("metterli in un archivio"), offersExclude: false)).Choice == SecretsChoice.Cancel)
+        {
+            return;
+        }
         var folderName = Paths.Parent(panel.Directory) is null ? L("Archivio") : Paths.LastComponent(panel.Directory);
         var defaultName = (sources.Count == 1 ? (sources[0].IsDirectory ? sources[0].Name : Path.GetFileNameWithoutExtension(sources[0].Name)) : folderName) + ".zip";
         var answer = await _dialogs.AskTextOrBackground(
