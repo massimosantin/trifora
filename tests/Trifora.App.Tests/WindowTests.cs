@@ -145,6 +145,8 @@ public class WindowTests
     public async Task The_output_has_a_header_and_closes_to_the_command_line_alone()
     {
         using var bench = new Bench();
+        // The command line in the output pane, Settings → Terminal → Command line.
+        bench.Workspace.Settings.CommandLineMode = CommandLineMode.Output;
         var window = Open(bench);
         var finished = 0;
         bench.Workspace.CommandFinished += () => finished++;

@@ -284,10 +284,10 @@ public sealed class CommandLineView : DockPanel
                     _workspace.CommandText = "";
                     ShowText();
                 }
-                else if (_workspace.OutputVisible)
+                else if (_workspace.BottomVisible)
                 {
-                    // As in Bifora: Esc on an empty line hides the output, leaving the command line alone.
-                    _workspace.ShowOutput(false);
+                    // As in Bifora: Esc on an empty line hides the output or the terminal, leaving the command line alone.
+                    _workspace.HideBottom();
                 }
                 else
                 {

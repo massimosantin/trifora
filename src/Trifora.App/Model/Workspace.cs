@@ -56,6 +56,7 @@ public sealed partial class Workspace : IDisposable
         Right.DetailColumns = Columns(Side.Right).DetailColumns;
         ActiveSide = settings.RightIsActive ? Side.Right : Side.Left;
         StartGit();
+        InitTerminal();
     }
 
     public AppSettings Settings { get; }
@@ -211,6 +212,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.SortByDate => Active.Tab.Sort.Key == SortKey.Date,
         CommandId.SortBySize => Active.Tab.Sort.Key == SortKey.Size,
         CommandId.ToggleOutput => OutputVisible,
+        CommandId.ToggleTerminal or CommandId.TerminalFullWindow or CommandId.ToggleCommandPane => IsTerminalChecked(id),
         CommandId.ToggleTypeIntoCommandLine => Settings.TypeIntoCommandLine,
         CommandId.ToggleToolbar => Settings.ToolbarVisible,
         CommandId.QuickFilter => Active.Tab.FilterOpen,
@@ -225,7 +227,7 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
-        if (await ExecuteRemote(id))
+        if (await ExecuteRemote(id) || ExecuteTerminal(id))
         {
             return;
         }
@@ -1126,6 +1128,17 @@ public sealed partial class Workspace : IDisposable
         var command = CommandText.Trim();
         if (command.Length == 0)
         {
+            return;
+        }
+        // The terminal under the panels: the line typed into its shell; it stays while a program runs there.
+        if (RunsInTerminal)
+        {
+            if (!NavigateFromCommandLine(command) && SendToTerminal(command))
+            {
+                History.Add(command);
+                CommandText = "";
+                CommandTextReplaced?.Invoke();
+            }
             return;
         }
         if (CommandRunning)

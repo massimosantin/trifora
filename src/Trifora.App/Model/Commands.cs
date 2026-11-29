@@ -43,6 +43,8 @@ public enum CommandId
     GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, ToggleRecentMark,
     // View: the toolbar's own window
     CustomizeToolbar,
+    // Commands: the terminal under the panels, and the toolbar's button for the pane of the command line
+    ToggleTerminal, TerminalOrPanels, TerminalFullWindow, DetachTerminal, ToggleCommandPane,
 }
 
 /// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
@@ -80,6 +82,13 @@ public static class Commands
 
     /// <summary>Forgets the titles, after the language changes (tests).</summary>
     public static void Reset() => _all = null;
+
+    /// <summary>
+    /// Whether the command line types into the terminal (the default): Ctrl+O
+    /// shows the pane it writes into and the second key the other one, so the
+    /// keys of Show Terminal and Show Command Output swap with the setting.
+    /// </summary>
+    public static bool CommandLineInTerminal { get; set; } = true;
 
     public static CommandInfo Info(CommandId id) => All[id];
 
@@ -159,7 +168,18 @@ public static class Commands
         yield return new(CommandId.RunInTerminal, RunInTerminalTitle, null, null);
         yield return new(CommandId.StopCommand, L("Interrompi comando"), G(Key.C, Ctrl), G(Key.Pause, Ctrl));
         yield return new(CommandId.StopCommandAlternate, L("Interrompi comando"), null, G(Key.Cancel, Ctrl), Hidden: true);
-        yield return new(CommandId.ToggleOutput, L("Mostra output dei comandi"), G(Key.O, Ctrl), G(Key.O, Ctrl));
+        // The pane the command line writes into on Ctrl+O, the other one on Ctrl+Shift+O (Alt+Shift+O on
+        // Windows and Linux, where Ctrl+Shift+O is Documents); the terminal's own keys as in Bifora, Alt and F11 elsewhere.
+        var first = (Mac: G(Key.O, Ctrl), Pc: G(Key.O, Ctrl));
+        var second = (Mac: G(Key.O, Ctrl | Shift), Pc: G(Key.O, Alt | Shift));
+        var terminal = CommandLineInTerminal ? first : second;
+        var output = CommandLineInTerminal ? second : first;
+        yield return new(CommandId.ToggleTerminal, L("Mostra il terminale"), terminal.Mac, terminal.Pc);
+        yield return new(CommandId.TerminalOrPanels, L("Terminale o pannelli"), G(Key.O, Ctrl | Cmd), G(Key.O, Alt));
+        yield return new(CommandId.TerminalFullWindow, L("Terminale a tutta finestra"), G(Key.O, Ctrl | Alt), G(Key.F11));
+        yield return new(CommandId.DetachTerminal, L("Stacca il terminale in una finestra"), G(Key.O, Ctrl | Alt | Cmd), G(Key.O, Ctrl | Alt | Shift));
+        yield return new(CommandId.ToggleOutput, L("Mostra output dei comandi"), output.Mac, output.Pc);
+        yield return new(CommandId.ToggleCommandPane, CommandPaneTitle, null, null, Hidden: true);
         yield return new(CommandId.ClearOutput, L("Cancella output"), G(Key.K, Cmd), G(Key.K, Ctrl));
         yield return new(CommandId.OpenTerminalHere, OpenTerminalTitle, G(Key.T, Cmd | Alt), G(Key.T, Alt | Shift));
         yield return new(CommandId.ToggleTypeIntoCommandLine, L("Scrivi nella riga di comando dai pannelli"), null, null);
@@ -230,6 +250,10 @@ public static class Commands
 
     private static string RunInTerminalTitle => OperatingSystem.IsMacOS() ? L("Esegui nel Terminale") : L("Esegui in un terminale");
 
+    private static string CommandPaneTitle => OperatingSystem.IsMacOS()
+        ? L("Mostra o nasconde il terminale o l'output, dove scrive la riga di comando (⌃O)")
+        : L("Mostra o nasconde il terminale o l'output, dove scrive la riga di comando (⌃O)").Replace("⌃O", "Ctrl+O", StringComparison.Ordinal);
+
     private static string OpenTerminalTitle => OperatingSystem.IsMacOS() ? L("Apri il Terminale qui") : L("Apri un terminale qui");
 
     /// <summary>The menu bar, with only the commands Trifora has so far.</summary>
@@ -280,6 +304,7 @@ public static class Commands
             [
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,
                 C(CommandId.RunCommand), C(CommandId.RunInTerminal), C(CommandId.StopCommand), separator,
+                C(CommandId.ToggleTerminal), C(CommandId.TerminalOrPanels), C(CommandId.TerminalFullWindow), C(CommandId.DetachTerminal),
                 C(CommandId.ToggleOutput), C(CommandId.ClearOutput), separator,
                 new DynamicSubmenuEntry(L("Comandi personali"), DynamicMenu.UserCommands),
                 new DynamicSubmenuEntry(L("Comandi del progetto"), DynamicMenu.ProjectCommands), C(CommandId.RepeatProjectCommand), separator,
