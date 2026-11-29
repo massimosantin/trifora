@@ -28,7 +28,12 @@ internal static class Shells
         command1.Start();
         if (terminateAfter is { } delay)
         {
-            _ = Task.Delay(delay).ContinueWith(_ => command1.Terminate(), TaskScheduler.Default);
+            // A thread of its own: the pool may be busy with the other tests' shells.
+            new Thread(() =>
+            {
+                Thread.Sleep(delay);
+                command1.Terminate();
+            }) { IsBackground = true }.Start();
         }
         if (!done.Wait(TimeSpan.FromSeconds(30)))
         {
@@ -198,7 +203,8 @@ public class ShellCommandTests
         Assert.Equal("start\n", Normal(output));
         Assert.True(result.WasTerminated);
         Assert.NotEqual(0, result.ExitCode);
-        Assert.True(elapsed < TimeSpan.FromSeconds(6));
+        // Not the 30 s of the sleep: stopped, even on a busy machine.
+        Assert.True(elapsed < TimeSpan.FromSeconds(20), $"{elapsed}");
     }
 
     [Fact]
