@@ -1,0 +1,8 @@
+/* English texts of the viewer and Compare Files used only by Trifora: the shortcut is given for each system. */
+
+"Differenza precedente (%@)" = "Previous Difference (%@)";
+"Differenza successiva (%@)" = "Next Difference (%@)";
+"Esadecimale (%@)" = "Hexadecimal (%@)";
+"JSON e property list impaginati, Markdown come si legge (%@)" = "JSON and property lists laid out, Markdown as it reads (%@)";
+"Legge di nuovo i due file (%@)" = "Reads both files again (%@)";
+"Testo (%@)" = "Text (%@)";

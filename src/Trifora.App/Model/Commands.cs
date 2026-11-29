@@ -9,10 +9,12 @@ public enum CommandId
     // File
     Open, View, Edit, CompareFiles, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
     CopyPath, Reveal, Pack, PackWithPassword, Unpack, EnterArchive,
+    MultiRename,
     // Edit
     CopyFiles, PasteFiles,
     // Tools
     FindFiles, FindFilesAlternate, SearchInFiles, CompareFolders, SynchronizeFolders,
+    DiskUsage, CleanUpBuildFolders, ChangeAttributes, Checksums, MakeSymbolicLink, ToggleExecutable,
     // Selection
     MarkGroup, UnmarkGroup, InvertMarks, MarkAll, UnmarkAll,
     // View
@@ -89,6 +91,7 @@ public static class Commands
         yield return new(CommandId.Unpack, L("Estrai…"), G(Key.F9, Alt), G(Key.F9, Alt));
         yield return new(CommandId.EnterArchive, L("Entra nell'archivio"), G(Key.PageDown, Ctrl), G(Key.PageDown, Ctrl), Hidden: true);
         yield return new(CommandId.Reveal, RevealTitle, G(Key.R, Cmd | Shift), G(Key.R, Ctrl | Shift));
+        yield return new(CommandId.MultiRename, L("Rinomina multipla…"), G(Key.M, Ctrl), G(Key.M, Ctrl));
         // Edit
         yield return new(CommandId.CopyFiles, L("Copia"), G(Key.C, Cmd), G(Key.C, Ctrl));
         yield return new(CommandId.PasteFiles, L("Incolla"), G(Key.V, Cmd), G(Key.V, Ctrl));
@@ -98,6 +101,12 @@ public static class Commands
         yield return new(CommandId.SearchInFiles, L("Cerca nel testo…"), G(Key.F, Cmd | Shift), G(Key.F, Ctrl | Shift));
         yield return new(CommandId.CompareFolders, L("Confronta cartelle"), G(Key.F2, Shift), G(Key.F2, Shift));
         yield return new(CommandId.SynchronizeFolders, L("Sincronizza cartelle…"), G(Key.S, Cmd | Alt), G(Key.S, Ctrl | Alt));
+        yield return new(CommandId.DiskUsage, L("Cosa occupa spazio…"), null, null);
+        yield return new(CommandId.CleanUpBuildFolders, L("Pulisci le cartelle di build…"), null, null);
+        yield return new(CommandId.ChangeAttributes, L("Modifica attributi…"), G(Key.I, Cmd), G(Key.Enter, Alt));
+        yield return new(CommandId.Checksums, L("Checksum…"), null, null);
+        yield return new(CommandId.MakeSymbolicLink, L("Crea collegamento simbolico…"), G(Key.F5, Ctrl | Shift), G(Key.F5, Ctrl | Shift));
+        yield return new(CommandId.ToggleExecutable, L("Rendi eseguibile o no"), null, null);
         // Selection
         yield return new(CommandId.MarkGroup, L("Seleziona gruppo…"), G(Key.OemPlus, Cmd), G(Key.OemPlus, Ctrl));
         yield return new(CommandId.UnmarkGroup, L("Deseleziona gruppo…"), G(Key.OemMinus, Cmd), G(Key.OemMinus, Ctrl));
@@ -179,7 +188,7 @@ public static class Commands
         List<MenuEntry> file =
         [
             C(CommandId.Open), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.CompareFiles), separator,
-            C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), separator,
+            C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), C(CommandId.MultiRename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
             new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),
             new SubmenuEntry(L("Copia negli appunti"), [C(CommandId.CopyPath)]),
@@ -209,7 +218,12 @@ public static class Commands
                 C(CommandId.NextTab), C(CommandId.PreviousTab), separator,
                 C(CommandId.SwitchPanel), C(CommandId.SwapPanels), C(CommandId.TargetEqualsSource),
             ]),
-            new(L("Strumenti"), [C(CommandId.FindFiles), C(CommandId.SearchInFiles), separator, C(CommandId.CompareFolders), C(CommandId.SynchronizeFolders)]),
+            new(L("Strumenti"),
+            [
+                C(CommandId.FindFiles), C(CommandId.SearchInFiles), separator, C(CommandId.CompareFolders), C(CommandId.SynchronizeFolders), separator,
+                C(CommandId.DiskUsage), C(CommandId.CleanUpBuildFolders), separator,
+                C(CommandId.ChangeAttributes), C(CommandId.Checksums), C(CommandId.MakeSymbolicLink), C(CommandId.ToggleExecutable),
+            ]),
             new(L("Comandi"),
             [
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,

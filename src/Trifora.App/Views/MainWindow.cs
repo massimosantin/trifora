@@ -143,6 +143,7 @@ public sealed class MainWindow : Window
         _workspace.ViewRequested += request => ViewerWindow.Show(_workspace, this, request);
         _workspace.CompareRequested += request => CompareWindow.Show(_workspace, this, request);
         SearchInFilesWindow.Viewer = (owner, path, line) => ViewerWindow.Show(_workspace, owner, new ViewRequest(path, path, line));
+        _workspace.NoticeShown += text => ToolViews.ShowNotice(this, text);
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
 
         AddHandler(KeyDownEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -386,6 +387,21 @@ public sealed class MainWindow : Window
                 break;
             case UiRequest.SearchInFiles:
                 new SearchInFilesWindow(_workspace).Show(this);
+                break;
+            case UiRequest.MultiRename when _workspace.MultiRenameSession is { } rename:
+                _ = new MultiRenameWindow(rename).ShowDialog(this);
+                break;
+            case UiRequest.Checksums when _workspace.ChecksumSession is { } checksums:
+                new ChecksumWindow(checksums).Show(this);
+                break;
+            case UiRequest.DiskUsage when _workspace.DiskUsageSession is { } usage:
+                new DiskUsageWindow(_workspace, usage).Show(this);
+                break;
+            case UiRequest.CleanUpBuildFolders when _workspace.CleanupSession is { } cleanup:
+                new CleanupWindow(_workspace, cleanup).Show(this);
+                break;
+            case UiRequest.ChangeAttributes when _workspace.AttributesSession is { } attributes:
+                _ = new AttributesWindow(attributes).ShowDialog(this);
                 break;
             case UiRequest.Shortcuts:
                 new ShortcutsWindow().Show(this);

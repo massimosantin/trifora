@@ -118,7 +118,8 @@ public class WindowTests
         var plain = Label(4);
         bar.Update(KeyModifiers.Shift);
         Assert.NotEqual(plain, Label(4));
-        Assert.False(((Button)bar.Children[7]).IsEnabled);
+        // Shift+F7 does nothing.
+        Assert.False(((Button)bar.Children[5]).IsEnabled);
         bar.Update(KeyModifiers.None);
         Assert.Equal(plain, Label(4));
         window.Close();
