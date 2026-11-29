@@ -53,11 +53,11 @@ public sealed partial class Workspace
     }
 
     /// <summary>F5 in an archive: the members, extracted, then moved where they go with the usual questions.</summary>
-    private async Task ExtractMembers(string archive, IReadOnlyList<TransferPair> pairs, FilePanel marks)
+    private async Task ExtractMembers(string archive, IReadOnlyList<TransferPair> pairs, FilePanel marks, bool background = false)
     {
         var members = pairs.Select(p => (Member: Path.GetRelativePath(archive, p.Source).Replace(Path.DirectorySeparatorChar, '/'), p.Destination)).ToList();
         var directory = Path.GetDirectoryName(Paths.Standardize(pairs[0].Destination))!;
-        await Extract(archive, members, directory, marks);
+        await Extract(archive, members, directory, marks, background);
     }
 
     /// <summary>
@@ -68,9 +68,9 @@ public sealed partial class Workspace
     /// <paramref name="directory"/>. A protected archive asks for its password,
     /// again when it is wrong, and remembers it.
     /// </summary>
-    private async Task<bool> Extract(string archive, IReadOnlyList<(string Member, string Destination)>? members, string directory, FilePanel? marks)
+    private async Task<bool> Extract(string archive, IReadOnlyList<(string Member, string Destination)>? members, string directory, FilePanel? marks, bool background = false)
     {
-        if (OperationRunning)
+        if (!background && OperationRunning)
         {
             _dialogs.Beep();
             return false;
@@ -91,7 +91,9 @@ public sealed partial class Workspace
                 Directory.CreateDirectory(staging);
                 _passwords.TryGetValue(archive, out var password);
                 var job = ArchiveJob.Extract(archive, members?.Select(m => m.Member).ToList(), staging, password);
-                var error = await RunJob(job, L("Estrazione in corso"));
+                var error = await RunJob(job, L("Estrazione in corso"), marks, background);
+                // The second step goes on where the first one ended.
+                background = LastRunInBackground;
                 if (error is null)
                 {
                     break;
@@ -124,7 +126,7 @@ public sealed partial class Workspace
                 return true;
             }
             Directory.CreateDirectory(directory);
-            var summary = await Run(FileOperation.Move(pairs), L("Estrazione in corso"), marks);
+            var summary = await Run(FileOperation.Move(pairs), L("Estrazione in corso"), background ? null : marks, background);
             return summary is { Cancelled: false };
         }
         finally
@@ -144,11 +146,15 @@ public sealed partial class Workspace
         }
     }
 
-    /// <summary>Runs an archive job off the UI thread with a progress sheet; the error it ended with, if any.</summary>
-    private async Task<ArchiveException?> RunJob(ArchiveJob job, string title)
+    /// <summary>
+    /// Runs an archive job off the UI thread with a progress sheet (which can
+    /// send it to the background), or in the background from the start; the
+    /// error it ended with, if any.
+    /// </summary>
+    private async Task<ArchiveException?> RunJob(ArchiveJob job, string title, FilePanel? marks = null, bool background = false)
     {
-        OperationRunning = true;
-        var progress = _dialogs.BeginProgress(title, job.Cancel);
+        var tracker = new OperationTracker(this, title, job.Cancel, marks);
+        tracker.Start(background);
         var last = 0L;
         job.OnItem = name =>
         {
@@ -157,7 +163,7 @@ public sealed partial class Workspace
             if (now - last > 100)
             {
                 last = now;
-                _post(() => progress.Update(new FileOperation.Progress(null, name)));
+                _post(() => tracker.Update(new FileOperation.Progress(null, name)));
             }
         };
         try
@@ -175,8 +181,8 @@ public sealed partial class Workspace
         }
         finally
         {
-            progress.Close();
-            OperationRunning = false;
+            tracker.End();
+            LastRunInBackground = tracker.InBackground;
         }
     }
 
@@ -222,11 +228,13 @@ public sealed partial class Workspace
         }
         var folderName = Paths.Parent(panel.Directory) is null ? L("Archivio") : Paths.LastComponent(panel.Directory);
         var defaultName = (sources.Count == 1 ? (sources[0].IsDirectory ? sources[0].Name : Path.GetFileNameWithoutExtension(sources[0].Name)) : folderName) + ".zip";
-        var typed = (await _dialogs.AskText(
+        var answer = await _dialogs.AskTextOrBackground(
             withPassword ? L("Comprimi con password") : L("Comprimi"),
             withPassword ? L("Comprimi %@ in un archivio .zip protetto da password:", Describe(sources))
                 : L("Comprimi %@ nell'archivio (.zip, .tar.gz, .tar.zst…):", Describe(sources)),
-            DefaultDestination + defaultName, L("Comprimi")))?.Trim();
+            DefaultDestination + defaultName, L("Comprimi"));
+        var typed = answer?.Text.Trim();
+        var background = answer?.Background == true;
         if (string.IsNullOrEmpty(typed))
         {
             return;
@@ -274,10 +282,13 @@ public sealed partial class Workspace
         }
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
         var job = ArchiveJob.Create(target, panel.Directory, sources.Select(s => s.Name).ToList(), password);
-        var error = await RunJob(job, L("Compressione in corso"));
+        var error = await RunJob(job, L("Compressione in corso"), panel, background);
         if (error is null)
         {
-            panel.MarkAll(false);
+            if (!LastRunInBackground)
+            {
+                panel.MarkAll(false);
+            }
         }
         else if (error.Kind != ArchiveException.Reason.Cancelled)
         {
@@ -302,7 +313,9 @@ public sealed partial class Workspace
             _dialogs.Beep();
             return;
         }
-        var typed = (await _dialogs.AskText(L("Estrai"), L("%1$@ %2$@ in:", L("Estrai"), Describe(archives)), DefaultDestination, L("Estrai")))?.Trim();
+        var answer = await _dialogs.AskTextOrBackground(L("Estrai"), L("%1$@ %2$@ in:", L("Estrai"), Describe(archives)), DefaultDestination, L("Estrai"));
+        var typed = answer?.Text.Trim();
+        var background = answer?.Background == true;
         if (string.IsNullOrEmpty(typed))
         {
             return;
@@ -318,10 +331,12 @@ public sealed partial class Workspace
         var first = true;
         foreach (var archive in archives)
         {
-            if (!await Extract(archive.Path, null, directory, first ? panel : null))
+            if (!await Extract(archive.Path, null, directory, first ? panel : null, background))
             {
                 break;
             }
+            // Once one has gone to the background the next ones start there.
+            background = LastRunInBackground;
             first = false;
         }
     }

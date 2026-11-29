@@ -35,6 +35,29 @@ public sealed class Dialogs(Window owner) : IDialogs
         return dialog.Result == "ok" ? box.Text ?? "" : null;
     }
 
+    public async Task<TextOrBackground?> AskTextOrBackground(string title, string message, string initial, string okTitle)
+    {
+        var box = new TextBox { Text = initial, MinWidth = 420 };
+        var dialog = new DialogWindow(title, message, box,
+            [(okTitle, "ok", true, false), (L("In secondo piano"), "background", false, false), (L("Annulla"), "cancel", false, true)]);
+        // Option+Return (Alt+Enter) is In Background, as in Bifora.
+        box.KeyDown += (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter && e.KeyModifiers == Avalonia.Input.KeyModifiers.Alt)
+            {
+                dialog.Choose("background");
+                e.Handled = true;
+            }
+        };
+        dialog.Opened += (_, _) =>
+        {
+            box.Focus();
+            box.SelectAll();
+        };
+        await dialog.ShowDialog(owner);
+        return dialog.Result is "ok" or "background" ? new TextOrBackground(box.Text ?? "", dialog.Result == "background") : null;
+    }
+
     public async Task<bool> Confirm(string title, string message, string okTitle, bool destructive = false)
     {
         var dialog = new DialogWindow(title, message, null, [(okTitle, "ok", !destructive, false), (L("Annulla"), "cancel", destructive, true)], destructiveFirst: destructive);
@@ -132,7 +155,7 @@ public sealed class Dialogs(Window owner) : IDialogs
         return dialog.ShowDialog(owner);
     }
 
-    public IProgressSheet BeginProgress(string title, Action cancel) => new ProgressSheet(owner, title, cancel);
+    public IProgressSheet BeginProgress(string title, Action cancel, Action? toBackground = null) => new ProgressSheet(owner, title, cancel, toBackground);
 
     public void Beep() => Trifora.Platform.CurrentPlatform.Instance.Beep();
 }
@@ -195,6 +218,13 @@ public sealed class DialogWindow : Window
 
     /// <summary>The result of the button pressed; null when the window was closed otherwise.</summary>
     public string? Result { get; private set; }
+
+    /// <summary>Closes with this result, as its button would.</summary>
+    public void Choose(string result)
+    {
+        Result = result;
+        Close();
+    }
 }
 
 /// <summary>The progress of an operation: appears only after a moment, says the file in hand, can stop it.</summary>
@@ -210,11 +240,14 @@ public sealed class ProgressSheet : IProgressSheet
     private FileOperation.Progress? _last;
     private bool _closed;
 
-    public ProgressSheet(Window owner, string title, Action cancel)
+    private readonly Action? _toBackground;
+
+    public ProgressSheet(Window owner, string title, Action cancel, Action? toBackground = null)
     {
         _owner = owner;
         _title = title;
         _cancel = cancel;
+        _toBackground = toBackground;
         _delay = new DispatcherTimer(TimeSpan.FromMilliseconds(400), DispatcherPriority.Normal, (_, _) => Show());
         _delay.Start();
     }
@@ -228,8 +261,17 @@ public sealed class ProgressSheet : IProgressSheet
         }
         _bar = new ProgressBar { Minimum = 0, Maximum = 1, Width = 380, IsIndeterminate = true };
         _name = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis, Width = 380 };
-        var cancel = new Button { Content = L("Annulla"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Right };
+        var cancel = new Button { Content = L("Annulla"), IsCancel = true };
         cancel.Click += (_, _) => _cancel();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        if (_toBackground is { } toBackground)
+        {
+            var background = new Button { Content = L("In secondo piano") };
+            ToolTip.SetTip(background, L("L'operazione continua nel pannello delle operazioni e la finestra torna libera"));
+            background.Click += (_, _) => toBackground();
+            buttons.Children.Add(background);
+        }
+        buttons.Children.Add(cancel);
         _window = new Window
         {
             Title = _title,
@@ -241,7 +283,7 @@ public sealed class ProgressSheet : IProgressSheet
             {
                 Margin = new Thickness(20),
                 Spacing = 10,
-                Children = { new TextBlock { Text = _title, FontWeight = FontWeight.SemiBold }, _bar, _name, cancel },
+                Children = { new TextBlock { Text = _title, FontWeight = FontWeight.SemiBold }, _bar, _name, buttons },
             },
         };
         _window.Closing += (_, e) =>

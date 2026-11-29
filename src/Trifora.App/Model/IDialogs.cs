@@ -9,6 +9,9 @@ public interface IProgressSheet
     void Close();
 }
 
+/// <summary>What a prompt that can send its operation to the background returns.</summary>
+public sealed record TextOrBackground(string Text, bool Background);
+
 /// <summary>
 /// The questions Trifora asks. The window shows them as dialogs; the tests
 /// answer them without a screen.
@@ -34,7 +37,11 @@ public interface IDialogs
     /// <summary>A password, or null when cancelled; with <paramref name="confirming"/> it is typed twice, until the two agree.</summary>
     Task<string?> AskPassword(string title, string message, bool confirming = false);
 
-    IProgressSheet BeginProgress(string title, Action cancel);
+    /// <param name="toBackground">Given when the operation can go on in the background: the sheet offers it.</param>
+    IProgressSheet BeginProgress(string title, Action cancel, Action? toBackground = null);
+
+    /// <summary>A line of text with an In Background button next to OK; null when cancelled.</summary>
+    Task<TextOrBackground?> AskTextOrBackground(string title, string message, string initial, string okTitle);
 
     void Beep();
 }

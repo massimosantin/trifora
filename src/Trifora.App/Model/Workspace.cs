@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using SortKey = Trifora.Core.SortKey;
 using System.Text;
@@ -12,7 +13,7 @@ public enum UiRequest
 {
     FocusCommandLine, FocusPanel, ShowQuickFilter, LeftVolumes, RightVolumes, RecentFolders, Bookmarks,
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
-    FindFiles, SearchInFiles, SynchronizeFolders,
+    FindFiles, SearchInFiles, SynchronizeFolders, BackgroundChanged, Operations,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -66,7 +67,7 @@ public sealed partial class Workspace : IDisposable
     public FolderHistory Recent { get; }
     public CommandHistory History { get; }
     public FileFormatter Formatter { get; private set; }
-    public bool OperationRunning { get; private set; }
+    public bool OperationRunning { get; internal set; }
     public bool OutputVisible { get; private set; }
     public List<OutputPiece> Output { get; } = [];
     public bool CommandRunning => _running is not null;
@@ -473,6 +474,9 @@ public sealed partial class Workspace : IDisposable
             case CommandId.Shortcuts:
                 Requested?.Invoke(UiRequest.Shortcuts);
                 break;
+            case CommandId.Operations:
+                Requested?.Invoke(UiRequest.Operations);
+                break;
         }
     }
 
@@ -663,11 +667,13 @@ public sealed partial class Workspace : IDisposable
         }
         // Copying out of an archive is extracting.
         var verb = move ? L("Sposta") : panel.InArchive ? L("Estrai") : L("Copia");
-        var typed = await _dialogs.AskText(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), DefaultDestination, verb);
-        if (typed is null)
+        var answer = await _dialogs.AskTextOrBackground(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), DefaultDestination, verb);
+        if (answer is null)
         {
             return;
         }
+        var typed = answer.Text;
+        var background = answer.Background;
         IReadOnlyList<TransferPair> pairs;
         try
         {
@@ -686,10 +692,10 @@ public sealed partial class Workspace : IDisposable
         }
         if (panel.InArchive && panel.Archive is { } location)
         {
-            await ExtractMembers(location.Archive, pairs, panel);
+            await ExtractMembers(location.Archive, pairs, panel, background);
             return;
         }
-        await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel);
+        await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel, background);
     }
 
     private async Task Rename()
@@ -883,17 +889,17 @@ public sealed partial class Workspace : IDisposable
     /// wait for the answer. Both panels are refreshed at the end, and the
     /// marks of <paramref name="marks"/> are cleared when it succeeds.
     /// </summary>
-    public async Task<FileOperation.Summary?> Run(FileOperation operation, string title, FilePanel? marks)
+    public async Task<FileOperation.Summary?> Run(FileOperation operation, string title, FilePanel? marks, bool background = false)
     {
-        if (OperationRunning)
+        if (!background && OperationRunning)
         {
             _dialogs.Beep();
             return null;
         }
-        OperationRunning = true;
-        var progress = _dialogs.BeginProgress(title, operation.Cancel);
+        var tracker = new OperationTracker(this, title, operation.Cancel, marks);
+        tracker.Start(background);
         operation.MoveToTrash = Platform.MoveToTrash;
-        operation.OnProgress = update => _post(() => progress.Update(update));
+        operation.OnProgress = update => _post(() => tracker.Update(update));
         operation.OnConflict = (source, destination) => Ask(() =>
             _dialogs.AskConflict(Path.GetFileName(destination), Path.GetDirectoryName(destination) ?? "", Facts(destination), Facts(source)));
         operation.OnError = (path, error) => Ask(() => _dialogs.AskError(Path.GetFileName(path), error.Message));
@@ -905,16 +911,95 @@ public sealed partial class Workspace : IDisposable
         }
         finally
         {
-            progress.Close();
-            OperationRunning = false;
+            tracker.End();
         }
-        if (!summary.Cancelled && summary.Failures.Count == 0)
+        if (!tracker.InBackground && !summary.Cancelled && summary.Failures.Count == 0)
         {
             marks?.MarkAll(false);
         }
+        LastRunInBackground = tracker.InBackground;
         Left.Refresh();
         Right.Refresh();
         return summary;
+    }
+
+    /// <summary>Whether the last operation ended in the background: the next step of the same job goes on there.</summary>
+    internal bool LastRunInBackground { get; private set; }
+
+    /// <summary>The operations going on in the background, in the order they started.</summary>
+    public ObservableCollection<BackgroundOperation> Background { get; } = [];
+
+    /// <summary>
+    /// Follows one operation: in the foreground with a progress sheet that
+    /// can send it to the background, or in the background from the start,
+    /// as a row of the Operations in Progress panel.
+    /// </summary>
+    internal sealed class OperationTracker(Workspace workspace, string title, Action cancel, FilePanel? marks)
+    {
+        private IProgressSheet? _sheet;
+        private BackgroundOperation? _entry;
+
+        public bool InBackground => _entry is not null;
+
+        public void Start(bool background)
+        {
+            if (background)
+            {
+                ToBackground();
+                return;
+            }
+            workspace.OperationRunning = true;
+            _sheet = workspace._dialogs.BeginProgress(title, cancel, ToBackground);
+        }
+
+        /// <summary>Into the background: the window is free again, and a new operation can start.</summary>
+        public void ToBackground()
+        {
+            if (_entry is not null)
+            {
+                return;
+            }
+            _entry = new BackgroundOperation(title, cancel);
+            workspace.Background.Add(_entry);
+            if (_sheet is not null)
+            {
+                _sheet.Close();
+                _sheet = null;
+                workspace.OperationRunning = false;
+            }
+            // The marks are cleared at once: the user's next ones are theirs.
+            marks?.MarkAll(false);
+            workspace.Requested?.Invoke(UiRequest.BackgroundChanged);
+        }
+
+        public void Update(FileOperation.Progress progress)
+        {
+            _sheet?.Update(progress);
+            _entry?.Update(progress.Fraction, progress.CurrentName);
+        }
+
+        public void End()
+        {
+            if (_entry is not null)
+            {
+                workspace.Background.Remove(_entry);
+                workspace.Requested?.Invoke(UiRequest.BackgroundChanged);
+            }
+            else
+            {
+                _sheet?.Close();
+                workspace.OperationRunning = false;
+            }
+        }
+    }
+
+    /// <summary>Stops every operation in the background (quitting).</summary>
+    public void CancelBackground()
+    {
+        foreach (var operation in Background.ToList())
+        {
+            operation.Cancel();
+        }
     }
 
     /// <summary>A question from the operation's thread, answered on the UI thread.</summary>

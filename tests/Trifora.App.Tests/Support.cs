@@ -62,7 +62,24 @@ internal sealed class FakeDialogs : IDialogs
         return Task.FromResult(Passwords.Count > 0 ? Passwords.Dequeue() : null);
     }
 
-    public IProgressSheet BeginProgress(string title, Action cancel) => new NoProgress();
+    /// <summary>The In Background action of the last progress sheet, to press it.</summary>
+    public Action? LastToBackground { get; private set; }
+
+    public IProgressSheet BeginProgress(string title, Action cancel, Action? toBackground = null)
+    {
+        LastToBackground = toBackground;
+        return new NoProgress();
+    }
+
+    /// <summary>Whether the next prompts answer with In Background.</summary>
+    public bool InBackground { get; set; }
+
+    public Task<TextOrBackground?> AskTextOrBackground(string title, string message, string initial, string okTitle)
+    {
+        Asked.Add($"{title}|{message}|{initial}");
+        var text = Texts.Count > 0 ? Texts.Dequeue() : null;
+        return Task.FromResult(text is null ? null : new TextOrBackground(text, InBackground));
+    }
 
     public void Beep() => Beeps++;
 

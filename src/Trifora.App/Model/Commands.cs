@@ -26,7 +26,7 @@ public enum CommandId
     LeftVolumes, RightVolumes, Back, Forward, Parent, GoHome, GoDesktop, GoDocuments, GoDownloads, GoApplications, GoRoot,
     GoToFolder, RecentFolders, Bookmarks, AddBookmark,
     // App
-    Settings, Quit, About, Shortcuts,
+    Settings, Quit, About, Shortcuts, Operations,
 }
 
 /// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
@@ -157,6 +157,7 @@ public static class Commands
         yield return new(CommandId.Quit, L("Esci da Trifora"), G(Key.Q, Cmd), G(Key.Q, Ctrl));
         yield return new(CommandId.About, L("Informazioni su Trifora"), null, null);
         yield return new(CommandId.Shortcuts, L("Scorciatoie da tastiera"), null, G(Key.F1));
+        yield return new(CommandId.Operations, L("Operazioni in corso"), G(Key.O, Cmd | Alt), G(Key.O, Ctrl | Alt));
     }
 
     private static string TrashTitle => OperatingSystem.IsWindows() ? L("Sposta nel Cestino di Windows") : L("Sposta nel Cestino");
@@ -224,6 +225,7 @@ public static class Commands
                 C(CommandId.GoToFolder), C(CommandId.RecentFolders), separator,
                 C(CommandId.Bookmarks), C(CommandId.AddBookmark),
             ]),
+            new(L("Finestra"), [C(CommandId.Operations)]),
             new(L("Aiuto"), [C(CommandId.Shortcuts), .. OperatingSystem.IsMacOS() ? Array.Empty<MenuEntry>() : [C(CommandId.About)]]),
         ];
         return menus;

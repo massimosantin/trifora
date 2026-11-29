@@ -156,7 +156,7 @@ public sealed class MainWindow : Window
             // Again once the system has done its own focusing of the new window.
             Dispatcher.UIThread.Post(FocusActivePanel, DispatcherPriority.Background);
         };
-        Closing += (_, _) => SaveWindow();
+        Closing += OnClosing;
         ActualThemeVariantChanged += (_, _) => ApplyAppearance();
     }
 
@@ -362,6 +362,20 @@ public sealed class MainWindow : Window
             case UiRequest.FindFiles:
                 new FindFilesWindow(_workspace).Show(this);
                 break;
+            case UiRequest.Operations:
+                ShowOperations();
+                break;
+            case UiRequest.BackgroundChanged:
+                // The panel appears with the first operation sent there and goes away with the last.
+                if (_workspace.Background.Count > 0)
+                {
+                    ShowOperations();
+                }
+                else
+                {
+                    _operationsWindow?.Close();
+                }
+                break;
             case UiRequest.SynchronizeFolders:
                 new SyncWindow(_workspace).Show(this);
                 break;
@@ -395,6 +409,44 @@ public sealed class MainWindow : Window
                 break;
         }
         UpdateCommandStates();
+    }
+
+    private OperationsWindow? _operationsWindow;
+
+    private void ShowOperations()
+    {
+        if (_operationsWindow is { } open)
+        {
+            open.Activate();
+            return;
+        }
+        _operationsWindow = new OperationsWindow(_workspace);
+        _operationsWindow.Closed += (_, _) => _operationsWindow = null;
+        _operationsWindow.Show(this);
+    }
+
+    private bool _quitting;
+
+    /// <summary>Quitting with operations in the background asks first; stopping them, it waits for them to end.</summary>
+    private async void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_quitting || _workspace.Background.Count == 0)
+        {
+            SaveWindow();
+            return;
+        }
+        e.Cancel = true;
+        if (!await _dialogs.Confirm(L("Ci sono operazioni in corso"), L("Uscendo vengono interrotte; quello che hanno già fatto resta."), L("Interrompi ed esci")))
+        {
+            return;
+        }
+        _workspace.CancelBackground();
+        for (var i = 0; i < 100 && _workspace.Background.Count > 0; i++)
+        {
+            await Task.Delay(100);
+        }
+        _quitting = true;
+        Close();
     }
 
     public static string Version => typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
