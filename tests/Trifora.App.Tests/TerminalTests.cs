@@ -86,6 +86,54 @@ public class TerminalTests
         window.Close();
     }
 
+    /// <summary>
+    /// Bifora's RemoteTerminalTests: in a container the shell is <c>docker exec -it</c>
+    /// in the folder, in a pseudo-terminal of this computer (a stand-in for docker here),
+    /// and a shell elsewhere is never known to wait at its prompt.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task A_container_shell_is_docker_exec_in_a_pseudo_terminal()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The stand-in for docker is a shell script.");
+        }
+        using var bench = new Bench();
+        var tool = bench.File("tools/docker", "#!/bin/sh\necho \"tool: $*\"\nexec /bin/sh\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(tool, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+        var backend = new ContainerShellBackend(tool, "web");
+        Assert.Equal("docker exec web", backend.Title("/app"));
+        using var session = new TerminalSession(new TerminalPlace(RemoteLocation.Container("web")), backend, action => Dispatcher.UIThread.Post(action));
+        await session.StartAsync("/app", 80, 24);
+        Assert.True(session.IsRunning);
+        var output = new System.Text.StringBuilder();
+        var reading = Task.Run(() =>
+        {
+            var buffer = new byte[4096];
+            int read;
+            while ((read = session.Connection!.ReaderStream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                lock (output)
+                {
+                    output.Append(System.Text.Encoding.UTF8.GetString(buffer, 0, read));
+                }
+            }
+        });
+        await Bench.WaitFor(() =>
+        {
+            lock (output)
+            {
+                return output.ToString().Contains("tool: exec -it -w /app web sh -c", StringComparison.Ordinal);
+            }
+        });
+        Assert.False(session.IsIdle);
+        session.Close();
+        Assert.False(session.IsRunning);
+    }
+
     /// <summary>On Windows cmd.exe, chosen in the settings, reports its folder through its PROMPT and follows the panel too.</summary>
     [AvaloniaFact]
     public async Task Cmd_reports_its_folder_and_follows_the_panel()
