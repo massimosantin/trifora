@@ -31,7 +31,8 @@ public sealed class TerminalShellTests
         Assert.Equal("\u0015 builtin cd -- '/a b/it'\\''s'\r", TerminalShell.ChangeDirectory("/a b/it's", ShellFamily.Posix));
         Assert.Equal(" Set-Location -LiteralPath 'C:\\a b\\it''s'\r", TerminalShell.ChangeDirectory(@"C:\a b\it's", ShellFamily.PowerShell));
         Assert.Equal(" cd /d \"C:\\a b\"\r", TerminalShell.ChangeDirectory(@"C:\a b", ShellFamily.Cmd));
-        Assert.Equal("it_IT.UTF-8", TerminalShell.Language(CultureInfo.GetCultureInfo("it-IT")));
+        Assert.Equal("it_IT.UTF-8", TerminalShell.Language(CultureInfo.GetCultureInfo("it-IT"), _ => true));
+        Assert.Equal("en_US.UTF-8", TerminalShell.Language(CultureInfo.GetCultureInfo("en-IT"), name => name != "en_IT.UTF-8"));
         Assert.Equal("en_US.UTF-8", TerminalShell.Language(CultureInfo.InvariantCulture));
     }
 

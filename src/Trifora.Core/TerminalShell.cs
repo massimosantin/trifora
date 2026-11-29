@@ -225,14 +225,20 @@ public static class TerminalShell
         return added;
     }
 
-    /// <summary><c>it_IT.UTF-8</c> for the language and region of <paramref name="culture"/>, <c>en_US.UTF-8</c> failing them.</summary>
-    public static string Language(CultureInfo? culture = null)
+    /// <summary>
+    /// <c>it_IT.UTF-8</c> for the language and region of <paramref name="culture"/>,
+    /// <c>en_US.UTF-8</c> failing them or when the system has no such locale
+    /// (English in Italy, <c>en_IT</c>, is a region macOS has no locale for).
+    /// </summary>
+    public static string Language(CultureInfo? culture = null, Func<string, bool>? exists = null)
     {
         culture ??= CultureInfo.CurrentCulture;
+        exists ??= name => !OperatingSystem.IsMacOS() || Directory.Exists(Path.Combine("/usr/share/locale", name));
         var parts = culture.Name.Split('-');
-        return parts.Length >= 2 && parts[0].Length == 2 && parts[^1].Length == 2
+        var name = parts.Length >= 2 && parts[0].Length == 2 && parts[^1].Length == 2
             ? $"{parts[0]}_{parts[^1].ToUpperInvariant()}.UTF-8"
             : "en_US.UTF-8";
+        return exists(name) ? name : "en_US.UTF-8";
     }
 
     /// <summary>
