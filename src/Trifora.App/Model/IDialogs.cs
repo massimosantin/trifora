@@ -28,6 +28,9 @@ public interface IDialogs
 
     Task ShowError(string message);
 
+    /// <summary>Tells something that needs no answer.</summary>
+    Task Inform(string title, string message);
+
     /// <summary>A password, or null when cancelled; with <paramref name="confirming"/> it is typed twice, until the two agree.</summary>
     Task<string?> AskPassword(string title, string message, bool confirming = false);
 

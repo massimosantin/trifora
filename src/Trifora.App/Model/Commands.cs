@@ -12,7 +12,7 @@ public enum CommandId
     // Edit
     CopyFiles, PasteFiles,
     // Tools
-    FindFiles, FindFilesAlternate, SearchInFiles,
+    FindFiles, FindFilesAlternate, SearchInFiles, CompareFolders, SynchronizeFolders,
     // Selection
     MarkGroup, UnmarkGroup, InvertMarks, MarkAll, UnmarkAll,
     // View
@@ -94,6 +94,8 @@ public static class Commands
         yield return new(CommandId.FindFiles, L("Cerca file…"), G(Key.F, Cmd), G(Key.F7, Alt));
         yield return new(CommandId.FindFilesAlternate, L("Cerca file…"), G(Key.F7, Alt), G(Key.F, Ctrl), Hidden: true);
         yield return new(CommandId.SearchInFiles, L("Cerca nel testo…"), G(Key.F, Cmd | Shift), G(Key.F, Ctrl | Shift));
+        yield return new(CommandId.CompareFolders, L("Confronta cartelle"), G(Key.F2, Shift), G(Key.F2, Shift));
+        yield return new(CommandId.SynchronizeFolders, L("Sincronizza cartelle…"), G(Key.S, Cmd | Alt), G(Key.S, Ctrl | Alt));
         // Selection
         yield return new(CommandId.MarkGroup, L("Seleziona gruppo…"), G(Key.OemPlus, Cmd), G(Key.OemPlus, Ctrl));
         yield return new(CommandId.UnmarkGroup, L("Deseleziona gruppo…"), G(Key.OemMinus, Cmd), G(Key.OemMinus, Ctrl));
@@ -204,7 +206,7 @@ public static class Commands
                 C(CommandId.NextTab), C(CommandId.PreviousTab), separator,
                 C(CommandId.SwitchPanel), C(CommandId.SwapPanels), C(CommandId.TargetEqualsSource),
             ]),
-            new(L("Strumenti"), [C(CommandId.FindFiles), C(CommandId.SearchInFiles)]),
+            new(L("Strumenti"), [C(CommandId.FindFiles), C(CommandId.SearchInFiles), separator, C(CommandId.CompareFolders), C(CommandId.SynchronizeFolders)]),
             new(L("Comandi"),
             [
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,

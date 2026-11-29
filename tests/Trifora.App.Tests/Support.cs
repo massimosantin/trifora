@@ -46,6 +46,14 @@ internal sealed class FakeDialogs : IDialogs
         return Task.CompletedTask;
     }
 
+    public List<string> Told { get; } = [];
+
+    public Task Inform(string title, string message)
+    {
+        Told.Add(title);
+        return Task.CompletedTask;
+    }
+
     public Queue<string?> Passwords { get; } = [];
 
     public Task<string?> AskPassword(string title, string message, bool confirming = false)

@@ -517,6 +517,14 @@ public sealed class FilePanel : IDisposable
 
     public bool IsMarked(FileItem item) => Tab.Marked.Contains(item.Name);
 
+    /// <summary>Marks exactly these names (Compare Folders).</summary>
+    public void SetMarks(IEnumerable<string> names)
+    {
+        Tab.Marked.Clear();
+        Tab.Marked.UnionWith(names);
+        Changed?.Invoke();
+    }
+
     public void MarkAll(bool marked)
     {
         if (marked)

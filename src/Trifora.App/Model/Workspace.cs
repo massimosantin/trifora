@@ -12,7 +12,7 @@ public enum UiRequest
 {
     FocusCommandLine, FocusPanel, ShowQuickFilter, LeftVolumes, RightVolumes, RecentFolders, Bookmarks,
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
-    FindFiles, SearchInFiles,
+    FindFiles, SearchInFiles, SynchronizeFolders,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -423,6 +423,12 @@ public sealed partial class Workspace : IDisposable
             case CommandId.SearchInFiles:
                 Requested?.Invoke(UiRequest.SearchInFiles);
                 break;
+            case CommandId.CompareFolders:
+                await CompareFolders();
+                break;
+            case CommandId.SynchronizeFolders:
+                Requested?.Invoke(UiRequest.SynchronizeFolders);
+                break;
             case CommandId.Settings:
                 Requested?.Invoke(UiRequest.Settings);
                 break;
@@ -522,6 +528,22 @@ public sealed partial class Workspace : IDisposable
     }
 
     // Marks
+
+    /// <summary>
+    /// Shift+F2: marks in each panel what the other one lacks and the newer of
+    /// two files with the same name, ready to be copied across.
+    /// </summary>
+    private async Task CompareFolders()
+    {
+        var caseSensitive = NameMatching.IsCaseSensitive(Left.Directory) && NameMatching.IsCaseSensitive(Right.Directory);
+        var marks = PanelComparison.Marks(Left.AllItems, Right.AllItems, caseSensitive);
+        Left.SetMarks(marks.Left);
+        Right.SetMarks(marks.Right);
+        if (marks.IsEmpty)
+        {
+            await _dialogs.Inform(L("Nessuna differenza"), L("I due pannelli hanno gli stessi file, con le stesse date e dimensioni."));
+        }
+    }
 
     private async Task AskPattern(bool select)
     {

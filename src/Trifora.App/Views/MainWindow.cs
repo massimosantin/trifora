@@ -356,6 +356,9 @@ public sealed class MainWindow : Window
             case UiRequest.FindFiles:
                 new FindFilesWindow(_workspace).Show(this);
                 break;
+            case UiRequest.SynchronizeFolders:
+                new SyncWindow(_workspace).Show(this);
+                break;
             case UiRequest.SearchInFiles:
                 new SearchInFilesWindow(_workspace).Show(this);
                 break;
