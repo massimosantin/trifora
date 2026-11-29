@@ -45,6 +45,10 @@ public sealed partial class Workspace
     /// </summary>
     private async Task CompareFiles()
     {
+        if (await CompareWithReference())
+        {
+            return;
+        }
         if (FilesToCompare() is not var (first, second))
         {
             await _dialogs.Inform(L("Quali file confronto?"), L("Segna due file nel pannello attivo, oppure metti il cursore su un file in ciascun pannello."));

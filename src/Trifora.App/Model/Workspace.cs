@@ -15,6 +15,7 @@ public enum UiRequest
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
     FindFiles, SearchInFiles, SynchronizeFolders, BackgroundChanged, Operations,
     MultiRename, Checksums, DiskUsage, CleanUpBuildFolders, ChangeAttributes,
+    GitCommit, GitDiff, GitStatus, GitHistory, GitMerge,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -53,6 +54,7 @@ public sealed partial class Workspace : IDisposable
         Left.DetailColumns = Columns(Side.Left).DetailColumns;
         Right.DetailColumns = Columns(Side.Right).DetailColumns;
         ActiveSide = settings.RightIsActive ? Side.Right : Side.Left;
+        StartGit();
     }
 
     public AppSettings Settings { get; }
@@ -189,6 +191,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
         CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
         CommandId.GoApplications => OperatingSystem.IsMacOS(),
+        CommandId git when IsGitCommand(git) => CanExecuteGit(git),
         _ => CanExecuteTool(id),
     };
 
@@ -204,6 +207,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.ToggleTypeIntoCommandLine => Settings.TypeIntoCommandLine,
         CommandId.ToggleToolbar => Settings.ToolbarVisible,
         CommandId.QuickFilter => Active.Tab.FilterOpen,
+        CommandId git when IsGitCommand(git) => IsGitChecked(git),
         _ => false,
     };
 
@@ -487,6 +491,9 @@ public sealed partial class Workspace : IDisposable
                 break;
             case CommandId.Operations:
                 Requested?.Invoke(UiRequest.Operations);
+                break;
+            case CommandId git when IsGitCommand(git):
+                await ExecuteGit(git);
                 break;
         }
     }
@@ -1257,6 +1264,7 @@ public sealed partial class Workspace : IDisposable
 
     public void Dispose()
     {
+        DisposeGit();
         Left.Dispose();
         Right.Dispose();
     }

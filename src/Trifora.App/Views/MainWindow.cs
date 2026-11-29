@@ -17,7 +17,7 @@ namespace Trifora.App.Views;
 /// the command line and the function keys. Keys are looked up here among the
 /// shortcuts of <see cref="Commands"/> once the focused control has passed on them.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private readonly Workspace _workspace;
     private readonly PaneView _left;
@@ -406,6 +406,9 @@ public sealed class MainWindow : Window
             case UiRequest.Shortcuts:
                 new ShortcutsWindow().Show(this);
                 break;
+            case UiRequest.GitCommit or UiRequest.GitDiff or UiRequest.GitStatus or UiRequest.GitHistory or UiRequest.GitMerge:
+                ShowGitWindow(request);
+                break;
             case UiRequest.ToggleToolbar:
                 _toolbar.IsVisible = _workspace.Settings.ToolbarVisible;
                 break;
@@ -584,6 +587,9 @@ public sealed class MainWindow : Window
                 case SubmenuEntry sub:
                     menu.Items.Add(new NativeMenuItem(sub.Title) { Menu = Native(sub.Items) });
                     break;
+                case GitListEntry gitList:
+                    menu.Items.Add(GitMenus.NativeList(_workspace, gitList));
+                    break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
                     var item = new NativeMenuItem(info.Title) { Gesture = info.Gesture };
@@ -608,6 +614,9 @@ public sealed class MainWindow : Window
                     break;
                 case SubmenuEntry sub:
                     list.Add(new MenuItem { Header = sub.Title, ItemsSource = Managed(sub.Items) });
+                    break;
+                case GitListEntry gitList:
+                    list.Add(GitMenus.ManagedList(_workspace, gitList));
                     break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
@@ -781,6 +790,7 @@ public sealed class MainWindow : Window
             items.Add(Command(CommandId.Rename));
             items.Add(Command(CommandId.Trash));
             items.Add(Command(CommandId.Delete));
+            AddGitItems(items);
             items.Add(new Separator());
             items.Add(Command(CommandId.Reveal));
             items.Add(Command(CommandId.CopyPath));

@@ -40,6 +40,7 @@ public sealed partial class SettingsWindow : Window
             ("bookmarks", L("Segnalibri"), BookmarksPage()),
             ("columns", L("Colonne"), ColumnsPage()),
             ("terminal", L("Terminale"), TerminalPage()),
+            ("git", "Git", GitPage()),
         };
         foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
         {

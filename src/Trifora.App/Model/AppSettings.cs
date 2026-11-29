@@ -84,6 +84,13 @@ public sealed class AppSettings
     // Tools
     public bool CleanupIncludesDerivedData { get; set; }
 
+    // Git and recent changes
+    public bool ShowsGitStatus { get; set; } = true;
+    public bool HighlightsRecentChanges { get; set; }
+    public double RecentChangesPeriodMinutes { get; set; } = 15;
+    public DateTime? RecentChangesMark { get; set; }
+    public string? LastComparedReference { get; set; }
+
     public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
 
     /// <summary>The folder that keeps Trifora's settings on this system.</summary>
