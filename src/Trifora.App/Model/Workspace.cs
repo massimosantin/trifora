@@ -12,6 +12,7 @@ public enum UiRequest
 {
     FocusCommandLine, FocusPanel, ShowQuickFilter, LeftVolumes, RightVolumes, RecentFolders, Bookmarks,
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
+    FindFiles, SearchInFiles,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -416,6 +417,12 @@ public sealed partial class Workspace : IDisposable
                 SaveLists();
                 Changed?.Invoke();
                 break;
+            case CommandId.FindFiles or CommandId.FindFilesAlternate:
+                Requested?.Invoke(UiRequest.FindFiles);
+                break;
+            case CommandId.SearchInFiles:
+                Requested?.Invoke(UiRequest.SearchInFiles);
+                break;
             case CommandId.Settings:
                 Requested?.Invoke(UiRequest.Settings);
                 break;
@@ -594,8 +601,10 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
-        var newName = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", item.Name), item.Name, L("Rinomina"), selectBaseName: !item.IsNavigable))?.Trim();
-        if (string.IsNullOrEmpty(newName) || newName == item.Name)
+        // In a results list the name shown carries the folder: the file's own name is the last part.
+        var oldName = Path.GetFileName(Paths.Standardize(item.Path));
+        var newName = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", oldName), oldName, L("Rinomina"), selectBaseName: !item.IsNavigable))?.Trim();
+        if (string.IsNullOrEmpty(newName) || newName == oldName)
         {
             return;
         }
@@ -608,7 +617,14 @@ public sealed partial class Workspace : IDisposable
         var summary = await Run(FileOperation.Move([new TransferPair(item.Path, destination)]), L("Rinomina in corso"), panel);
         if (summary is { Failures.Count: 0, Cancelled: false })
         {
-            panel.Navigate(panel.Directory, newName, recordHistory: false);
+            if (panel.InResults)
+            {
+                panel.ReplaceResult(Paths.Standardize(item.Path), destination);
+            }
+            else
+            {
+                panel.Navigate(panel.Directory, newName, recordHistory: false);
+            }
         }
     }
 

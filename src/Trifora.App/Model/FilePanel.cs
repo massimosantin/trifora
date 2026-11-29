@@ -27,7 +27,10 @@ public sealed class PanelTab
     public string Filter { get; set; } = "";
     public bool FilterOpen { get; set; }
 
-    public string Title => Paths.LastComponent(Directory);
+    /// <summary>The files a search found, shown instead of the folder; null for a folder.</summary>
+    public List<string>? Results { get; set; }
+
+    public string Title => Results is null ? Paths.LastComponent(Directory) : Texts.L("Risultati");
 
     public PanelTab Duplicate()
     {
@@ -94,6 +97,72 @@ public sealed class FilePanel : IDisposable
     /// <summary>The tabs closed lately, the latest last, for Reopen Closed Tab.</summary>
     public List<PanelTab> ClosedTabs { get; } = [];
 
+    /// <summary>Whether the panel shows the results of a search rather than a folder.</summary>
+    public bool InResults => Tab.Results is not null;
+
+    /// <summary>
+    /// Shows the files a search found as the list of the panel, names with
+    /// their folder under <paramref name="root"/>: they can be copied, moved,
+    /// renamed, packed together; ".." goes back to the folder searched.
+    /// </summary>
+    public void ShowResults(string root, IEnumerable<string> paths)
+    {
+        var tab = Tab;
+        if (!string.Equals(Paths.Standardize(root), tab.Directory, Paths.Comparison))
+        {
+            tab.Back.Add(tab.Directory);
+            tab.Forward.Clear();
+        }
+        tab.Directory = Paths.Standardize(root);
+        tab.Results = paths.ToList();
+        tab.Marked.Clear();
+        tab.FolderSizes.Clear();
+        tab.Filter = "";
+        tab.FilterOpen = false;
+        Archive = null;
+        Error = null;
+        Show(ResultItems(tab), null);
+        Watch();
+    }
+
+    /// <summary>The rows of a results list: what still exists, named by its path under the folder searched.</summary>
+    private static List<FileItem> ResultItems(PanelTab tab)
+    {
+        var items = new List<FileItem>();
+        // What went away is left out, not forgotten: a rename puts the new name in its place afterwards.
+        foreach (var path in tab.Results!.Where(p => FileNode.Of(p) is not null))
+        {
+            FileSystemInfo info = System.IO.Directory.Exists(path) ? new DirectoryInfo(path) : new FileInfo(path);
+            var relative = Path.GetRelativePath(tab.Directory, path);
+            items.Add(new FileItem
+            {
+                Path = info.FullName,
+                Name = relative.StartsWith("..", StringComparison.Ordinal) ? path : relative,
+                IsDirectory = info is DirectoryInfo,
+                IsSymlink = info.LinkTarget is not null,
+                IsHidden = info.Name.StartsWith('.'),
+                Size = info is FileInfo file && file.Exists ? file.Length : 0,
+                Modified = info.LastWriteTime,
+            });
+        }
+        return items;
+    }
+
+    /// <summary>After a rename in a results list: the file keeps its place under its new name.</summary>
+    public void ReplaceResult(string oldPath, string newPath)
+    {
+        if (Tab.Results is not { } results)
+        {
+            return;
+        }
+        var index = results.FindIndex(p => string.Equals(p, oldPath, Paths.Comparison));
+        if (index >= 0)
+        {
+            results[index] = newPath;
+        }
+        Show(ResultItems(Tab), Path.GetRelativePath(Directory, newPath));
+    }
+
     /// <summary>Raised after anything shown changes: rows, cursor, marks, tabs.</summary>
     public event Action? Changed;
 
@@ -124,7 +193,8 @@ public sealed class FilePanel : IDisposable
             return false;
         }
         var tab = Tab;
-        var same = string.Equals(target, tab.Directory, Paths.Comparison);
+        var same = string.Equals(target, tab.Directory, Paths.Comparison) && tab.Results is null;
+        tab.Results = null;
         if (!same)
         {
             if (recordHistory)
@@ -175,6 +245,12 @@ public sealed class FilePanel : IDisposable
     /// <summary>Reads the folder again, keeping cursor and marks; falls back to the nearest existing ancestor.</summary>
     public void Refresh()
     {
+        if (Tab.Results is not null)
+        {
+            // A results list keeps what still exists.
+            Show(ResultItems(Tab), CursorItem?.Name);
+            return;
+        }
         var directory = Directory;
         while (!Exists(directory))
         {
@@ -214,6 +290,13 @@ public sealed class FilePanel : IDisposable
     public void ShowSelectedTab()
     {
         var tab = Tab;
+        if (tab.Results is not null)
+        {
+            Archive = null;
+            Show(ResultItems(tab), tab.CursorName);
+            Watch();
+            return;
+        }
         if (!Exists(tab.Directory))
         {
             // The folder of a tab may have gone since: the nearest existing ancestor.
@@ -255,7 +338,12 @@ public sealed class FilePanel : IDisposable
         var tab = Tab;
         var sorted = DirectoryListing.Sort(listed, tab.Sort, tab.FolderSizes);
         var all = new List<FileItem>(sorted.Count + 1);
-        if (Paths.Parent(tab.Directory) is not null)
+        if (tab.Results is not null)
+        {
+            // ".." of a results list goes back to the folder searched.
+            all.Add(FileItem.ParentEntry(tab.Directory) with { Path = tab.Directory });
+        }
+        else if (Paths.Parent(tab.Directory) is not null)
         {
             all.Add(FileItem.ParentEntry(tab.Directory));
         }
@@ -289,34 +377,78 @@ public sealed class FilePanel : IDisposable
 
     // Watching the folder
 
+    private int _watchGeneration;
+
+    /// <summary>
+    /// Watches the folder shown. Starting a watcher can take seconds (FSEvents
+    /// on macOS), so it is made off the UI thread; one started for a folder
+    /// left meanwhile is thrown away.
+    /// </summary>
     private void Watch()
     {
-        _watcher?.Dispose();
-        _watcher = null;
-        if (InArchive)
+        var generation = Interlocked.Increment(ref _watchGeneration);
+        var old = Interlocked.Exchange(ref _watcher, null);
+        var directory = Directory;
+        // An archive is read once, a results list is a list: F2 reads them again.
+        var skip = InArchive || InResults;
+        var listed = skip ? DateTime.MinValue : LastWrite(directory);
+        _ = Task.Run(() =>
         {
-            // An archive is read once; F2 reads it again.
-            return;
-        }
+            old?.Dispose();
+            if (skip || _disposed)
+            {
+                return;
+            }
+            try
+            {
+                var watcher = new FileSystemWatcher(directory)
+                {
+                    IncludeSubdirectories = false,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size
+                        | NotifyFilters.LastWrite | NotifyFilters.Attributes,
+                };
+                void Changed(object? sender, EventArgs e)
+                {
+                    if (generation == Volatile.Read(ref _watchGeneration))
+                    {
+                        ScheduleRefresh();
+                    }
+                }
+                watcher.Created += Changed;
+                watcher.Deleted += Changed;
+                watcher.Renamed += Changed;
+                watcher.Changed += Changed;
+                watcher.Error += Changed;
+                watcher.EnableRaisingEvents = true;
+                if (generation != Volatile.Read(ref _watchGeneration) || _disposed)
+                {
+                    watcher.Dispose();
+                    return;
+                }
+                Interlocked.Exchange(ref _watcher, watcher)?.Dispose();
+                // What changed while the watcher was starting went unseen: the
+                // folder's date says whether there was anything.
+                if (LastWrite(directory) != listed)
+                {
+                    ScheduleRefresh();
+                }
+            }
+            catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+            {
+                // Some volumes cannot be watched: the list refreshes after each operation only.
+            }
+        });
+    }
+
+    private static DateTime LastWrite(string directory)
+    {
         try
         {
-            var watcher = new FileSystemWatcher(Directory)
-            {
-                IncludeSubdirectories = false,
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size
-                    | NotifyFilters.LastWrite | NotifyFilters.Attributes,
-            };
-            watcher.Created += (_, _) => ScheduleRefresh();
-            watcher.Deleted += (_, _) => ScheduleRefresh();
-            watcher.Renamed += (_, _) => ScheduleRefresh();
-            watcher.Changed += (_, _) => ScheduleRefresh();
-            watcher.Error += (_, _) => ScheduleRefresh();
-            watcher.EnableRaisingEvents = true;
-            _watcher = watcher;
+            return System.IO.Directory.GetLastWriteTimeUtc(directory);
         }
-        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Some volumes cannot be watched: the list refreshes after each operation only.
+            return DateTime.MinValue;
         }
     }
 
@@ -558,6 +690,11 @@ public sealed class FilePanel : IDisposable
     /// <summary>The parent folder, with the cursor on the folder we came from.</summary>
     public void GoUp()
     {
+        if (InResults)
+        {
+            Navigate(Directory, recordHistory: false);
+            return;
+        }
         if (Paths.Parent(Directory) is { } parent)
         {
             Navigate(parent, Paths.LastComponent(Directory));
@@ -692,7 +829,8 @@ public sealed class FilePanel : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _watcher?.Dispose();
+        Interlocked.Increment(ref _watchGeneration);
+        Interlocked.Exchange(ref _watcher, null)?.Dispose();
         _refreshDelay?.Cancel();
     }
 }

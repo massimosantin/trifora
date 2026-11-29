@@ -335,6 +335,7 @@ public sealed class FunctionKeyBar : Grid
         (8, KeyModifiers.Shift) => CommandId.Delete,
         (2, KeyModifiers.Alt) => CommandId.RightVolumes,
         (5, KeyModifiers.Alt) => CommandId.Pack,
+        (7, KeyModifiers.Alt) => CommandId.FindFiles,
         _ => null,
     };
 
@@ -351,6 +352,7 @@ public sealed class FunctionKeyBar : Grid
         CommandId.Delete => L("Elimina"),
         CommandId.RightVolumes => L("Volumi del pannello destro"),
         CommandId.Pack => L("Comprimi"),
+        CommandId.FindFiles => L("Cerca file"),
         _ => key == 3 && command is null ? L("Visualizza") : "",
     };
 

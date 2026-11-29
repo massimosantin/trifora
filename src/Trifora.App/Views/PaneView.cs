@@ -136,7 +136,7 @@ public sealed class PaneView : DockPanel
         List.Formatter = _workspace.Formatter;
         _header.Background = Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
         _path.Foreground = active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
-        _path.Text = _panel.Directory;
+        _path.Text = _panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _panel.Directory;
         ToolTip.SetTip(_header, _panel.Directory);
         if (_shownDirectory != _panel.Directory)
         {

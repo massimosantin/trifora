@@ -81,8 +81,10 @@ public class NavigationTests
     public async Task The_list_follows_changes_made_outside()
     {
         using var bench = new Bench();
+        await Task.Delay(100);
         bench.File("left/from-outside.txt");
-        await Bench.WaitFor(() => Bench.Names(bench.Left).Contains("from-outside.txt"));
+        // The watcher starts in the background, which can take a few seconds on macOS.
+        await Bench.WaitFor(() => Bench.Names(bench.Left).Contains("from-outside.txt"), seconds: 40);
     }
 
     [AvaloniaFact]

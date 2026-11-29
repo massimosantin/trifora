@@ -11,6 +11,8 @@ public enum CommandId
     CopyPath, Reveal, Pack, PackWithPassword, Unpack, EnterArchive,
     // Edit
     CopyFiles, PasteFiles,
+    // Tools
+    FindFiles, FindFilesAlternate, SearchInFiles,
     // Selection
     MarkGroup, UnmarkGroup, InvertMarks, MarkAll, UnmarkAll,
     // View
@@ -88,6 +90,10 @@ public static class Commands
         // Edit
         yield return new(CommandId.CopyFiles, L("Copia"), G(Key.C, Cmd), G(Key.C, Ctrl));
         yield return new(CommandId.PasteFiles, L("Incolla"), G(Key.V, Cmd), G(Key.V, Ctrl));
+        // Tools
+        yield return new(CommandId.FindFiles, L("Cerca file…"), G(Key.F, Cmd), G(Key.F7, Alt));
+        yield return new(CommandId.FindFilesAlternate, L("Cerca file…"), G(Key.F7, Alt), G(Key.F, Ctrl), Hidden: true);
+        yield return new(CommandId.SearchInFiles, L("Cerca nel testo…"), G(Key.F, Cmd | Shift), G(Key.F, Ctrl | Shift));
         // Selection
         yield return new(CommandId.MarkGroup, L("Seleziona gruppo…"), G(Key.OemPlus, Cmd), G(Key.OemPlus, Ctrl));
         yield return new(CommandId.UnmarkGroup, L("Deseleziona gruppo…"), G(Key.OemMinus, Cmd), G(Key.OemMinus, Ctrl));
@@ -198,6 +204,7 @@ public static class Commands
                 C(CommandId.NextTab), C(CommandId.PreviousTab), separator,
                 C(CommandId.SwitchPanel), C(CommandId.SwapPanels), C(CommandId.TargetEqualsSource),
             ]),
+            new(L("Strumenti"), [C(CommandId.FindFiles), C(CommandId.SearchInFiles)]),
             new(L("Comandi"),
             [
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,

@@ -353,6 +353,12 @@ public sealed class MainWindow : Window
             case UiRequest.About:
                 _ = _dialogs.Inform("Trifora " + Version, L("Il file manager ortodosso di Bifora, per macOS, Windows e Linux.") + "\n\n© 2026 Massimo A. Santin — MIT");
                 break;
+            case UiRequest.FindFiles:
+                new FindFilesWindow(_workspace).Show(this);
+                break;
+            case UiRequest.SearchInFiles:
+                new SearchInFilesWindow(_workspace).Show(this);
+                break;
             case UiRequest.Shortcuts:
                 new ShortcutsWindow().Show(this);
                 break;
