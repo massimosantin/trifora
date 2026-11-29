@@ -98,6 +98,34 @@ public sealed class Dialogs(Window owner) : IDialogs
         await dialog.ShowDialog(owner);
     }
 
+    public async Task<string?> AskPassword(string title, string message, bool confirming = false)
+    {
+        var note = message;
+        while (true)
+        {
+            var first = new TextBox { PasswordChar = '•', MinWidth = 320, PlaceholderText = L("Password") };
+            var second = new TextBox { PasswordChar = '•', MinWidth = 320, PlaceholderText = L("Ripeti la password") };
+            var boxes = new StackPanel { Spacing = 6, Children = { first } };
+            if (confirming)
+            {
+                boxes.Children.Add(second);
+            }
+            var dialog = new DialogWindow(title, note, boxes, [("OK", "ok", true, false), (L("Annulla"), "cancel", false, true)]);
+            dialog.Opened += (_, _) => first.Focus();
+            await dialog.ShowDialog(owner);
+            var typed = first.Text ?? "";
+            if (dialog.Result != "ok" || typed.Length == 0)
+            {
+                return null;
+            }
+            if (!confirming || typed == (second.Text ?? ""))
+            {
+                return typed;
+            }
+            note = L("Le due password non sono uguali: scrivila di nuovo.");
+        }
+    }
+
     public Task Inform(string title, string message)
     {
         var dialog = new DialogWindow(title, message, null, [("OK", "ok", true, true)]);

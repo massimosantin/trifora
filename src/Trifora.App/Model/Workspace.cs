@@ -26,7 +26,7 @@ public sealed record OutputPiece(string Text, OutputKind Kind);
 /// tests drive it.
 /// </summary>
 /// <remarks>The work of Bifora's <c>MainWindowController.swift</c> without AppKit.</remarks>
-public sealed class Workspace : IDisposable
+public sealed partial class Workspace : IDisposable
 {
     private readonly IDialogs _dialogs;
     private readonly Action<Action> _post;
@@ -82,7 +82,11 @@ public sealed class Workspace : IDisposable
     private FilePanel MakePanel(Side side, SavedSide? saved)
     {
         var tabs = saved?.Tabs.Select(t => new PanelTab(t.Path, new FileSortOrder(t.SortKey, t.Descending))) ?? [new PanelTab(Paths.Home)];
-        var panel = new FilePanel(side, tabs, saved?.Selected ?? 0, _post) { ShowHidden = Settings.ShowHidden };
+        var panel = new FilePanel(side, tabs, saved?.Selected ?? 0, _post)
+        {
+            ShowHidden = Settings.ShowHidden,
+            PassphraseFor = archive => _passwords.GetValueOrDefault(archive),
+        };
         panel.Visited += directory => Recent.Add(directory);
         return panel;
     }
@@ -138,6 +142,10 @@ public sealed class Workspace : IDisposable
 
     public bool CanExecute(CommandId id) => id switch
     {
+        // Archives can only be read: what would change them is dimmed inside one.
+        CommandId.Move or CommandId.Rename or CommandId.NewFolder or CommandId.NewFile or CommandId.Trash or CommandId.TrashAlternate
+            or CommandId.Delete or CommandId.DeleteAlternate or CommandId.Edit or CommandId.PasteFiles or CommandId.Pack
+            or CommandId.PackWithPassword when Active.InArchive => false,
         CommandId.Back => Active.CanGoBack,
         CommandId.Forward => Active.CanGoForward,
         CommandId.Parent => Active.CanGoUp,
@@ -215,6 +223,18 @@ public sealed class Workspace : IDisposable
                 {
                     Platform.Open(Active.Directory);
                 }
+                break;
+            case CommandId.Pack:
+                await Pack(withPassword: false);
+                break;
+            case CommandId.PackWithPassword:
+                await Pack(withPassword: true);
+                break;
+            case CommandId.Unpack:
+                await Unpack();
+                break;
+            case CommandId.EnterArchive:
+                await EnterArchive();
                 break;
             case CommandId.CopyFiles:
                 CopyFilesToClipboard();
@@ -421,9 +441,23 @@ public sealed class Workspace : IDisposable
             Active.GoUp();
             return;
         }
+        if (item.InArchive && !item.IsNavigable)
+        {
+            await OpenMember(item);
+            return;
+        }
+        if (!item.IsNavigable && Archive.IsArchiveName(item.Name) && Archive.CanBrowse(item.Path))
+        {
+            // An archive opens like a folder.
+            if (!Active.Navigate(item.Path))
+            {
+                await _dialogs.ShowError(Active.Error ?? L("Non è possibile leggere l'archivio."));
+            }
+            return;
+        }
         if (item.IsNavigable)
         {
-            var target = item.IsSymlink ? TransferPlan.RealPath(item.Path) : item.Path;
+            var target = item.IsSymlink && !item.InArchive ? TransferPlan.RealPath(item.Path) : item.Path;
             if (!Active.Navigate(target))
             {
                 await _dialogs.ShowError(Active.Error ?? L("La cartella non si può leggere."));
@@ -521,7 +555,8 @@ public sealed class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
-        var verb = move ? L("Sposta") : L("Copia");
+        // Copying out of an archive is extracting.
+        var verb = move ? L("Sposta") : panel.InArchive ? L("Estrai") : L("Copia");
         var typed = await _dialogs.AskText(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), DefaultDestination, verb);
         if (typed is null)
         {
@@ -530,11 +565,22 @@ public sealed class Workspace : IDisposable
         IReadOnlyList<TransferPair> pairs;
         try
         {
-            pairs = TransferPlan.Resolve(sources.Select(s => s.Path).ToList(), typed, panel.Directory);
+            pairs = panel.InArchive
+                ? ResolveOutOfArchive(sources, typed, panel)
+                : TransferPlan.Resolve(sources.Select(s => s.Path).ToList(), typed, panel.Directory);
+            if (pairs.Any(p => Path.GetDirectoryName(Paths.Standardize(p.Destination)) is { } folder && !Directory.Exists(folder) && Archive.Locate(folder) is not null))
+            {
+                throw new ArchiveException(ArchiveException.Reason.ReadOnly);
+            }
         }
-        catch (FileOperationException e)
+        catch (IOException e) when (e is FileOperationException or ArchiveException)
         {
             await _dialogs.ShowError(e.Message);
+            return;
+        }
+        if (panel.InArchive && panel.Archive is { } location)
+        {
+            await ExtractMembers(location.Archive, pairs, panel);
             return;
         }
         await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel);

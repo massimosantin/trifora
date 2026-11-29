@@ -8,7 +8,7 @@ public enum CommandId
 {
     // File
     Open, Edit, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
-    CopyPath, Reveal,
+    CopyPath, Reveal, Pack, PackWithPassword, Unpack, EnterArchive,
     // Edit
     CopyFiles, PasteFiles,
     // Selection
@@ -80,6 +80,10 @@ public static class Commands
         yield return new(CommandId.Delete, L("Elimina definitivamente…"), G(Key.F8, Shift), G(Key.F8, Shift));
         yield return new(CommandId.DeleteAlternate, L("Elimina definitivamente…"), null, G(Key.Delete, Shift), Hidden: true);
         yield return new(CommandId.CopyPath, L("Copia percorso"), G(Key.C, Cmd | Alt), G(Key.C, Ctrl | Shift));
+        yield return new(CommandId.Pack, L("Comprimi…"), G(Key.F5, Alt), G(Key.F5, Alt));
+        yield return new(CommandId.PackWithPassword, L("Comprimi con password…"), null, null);
+        yield return new(CommandId.Unpack, L("Estrai…"), G(Key.F9, Alt), G(Key.F9, Alt));
+        yield return new(CommandId.EnterArchive, L("Entra nell'archivio"), G(Key.PageDown, Ctrl), G(Key.PageDown, Ctrl), Hidden: true);
         yield return new(CommandId.Reveal, RevealTitle, G(Key.R, Cmd | Shift), G(Key.R, Ctrl | Shift));
         // Edit
         yield return new(CommandId.CopyFiles, L("Copia"), G(Key.C, Cmd), G(Key.C, Ctrl));
@@ -166,6 +170,7 @@ public static class Commands
             C(CommandId.Open), separator, C(CommandId.Edit), separator,
             C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
+            new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),
             new SubmenuEntry(L("Copia negli appunti"), [C(CommandId.CopyPath)]),
             C(CommandId.Reveal),
         ];

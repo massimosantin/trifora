@@ -80,6 +80,14 @@ public sealed class FilePanel : IDisposable
     public FileItem? CursorItem => Cursor >= 0 && Cursor < _items.Count ? _items[Cursor] : null;
     public string? Error { get; private set; }
 
+    /// <summary>Where the panel is inside an archive; null in a real folder.</summary>
+    public ArchiveLocation? Archive { get; private set; }
+
+    public bool InArchive => Archive is not null;
+
+    /// <summary>The password known for an archive, given by the workspace (a 7z whose names are encrypted needs it to list).</summary>
+    public Func<string, string?>? PassphraseFor { get; set; }
+
     /// <summary>Set by the workspace: whether hidden files are listed.</summary>
     public bool ShowHidden { get; set; }
 
@@ -104,9 +112,10 @@ public sealed class FilePanel : IDisposable
     {
         var target = Paths.Standardize(directory);
         IReadOnlyList<FileItem> listed;
+        ArchiveLocation? archive;
         try
         {
-            listed = DirectoryListing.Load(target, ShowHidden);
+            (listed, archive) = Load(target);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
@@ -131,6 +140,7 @@ public sealed class FilePanel : IDisposable
             tab.TopRow = 0;
         }
         Error = null;
+        Archive = archive;
         Show(listed, cursorName ?? (same ? CursorItem?.Name : null));
         Watch();
         if (!same)
@@ -140,11 +150,33 @@ public sealed class FilePanel : IDisposable
         return true;
     }
 
+    /// <summary>
+    /// The rows of a real folder, or of a folder inside an archive: a path
+    /// that goes on past an archive file (<c>/a/b.zip/docs</c>) is one.
+    /// </summary>
+    private (IReadOnlyList<FileItem> Items, ArchiveLocation? Archive) Load(string target)
+    {
+        if (System.IO.Directory.Exists(target))
+        {
+            return (DirectoryListing.Load(target, ShowHidden), null);
+        }
+        if (Trifora.Core.Archive.Locate(target) is { } location && Trifora.Core.Archive.CanBrowse(location.Archive))
+        {
+            return (Trifora.Core.Archive.Items(location, ShowHidden, PassphraseFor?.Invoke(location.Archive)), location);
+        }
+        throw new DirectoryNotFoundException(target);
+    }
+
+    /// <summary>Whether a folder can still be shown: it exists, or its archive does.</summary>
+    private static bool Exists(string directory) =>
+        System.IO.Directory.Exists(directory)
+        || (Trifora.Core.Archive.Locate(directory) is { } location && File.Exists(location.Archive));
+
     /// <summary>Reads the folder again, keeping cursor and marks; falls back to the nearest existing ancestor.</summary>
     public void Refresh()
     {
         var directory = Directory;
-        while (!System.IO.Directory.Exists(directory))
+        while (!Exists(directory))
         {
             var parent = Paths.Parent(directory);
             if (parent is null)
@@ -182,23 +214,36 @@ public sealed class FilePanel : IDisposable
     public void ShowSelectedTab()
     {
         var tab = Tab;
-        if (!System.IO.Directory.Exists(tab.Directory))
+        if (!Exists(tab.Directory))
         {
             // The folder of a tab may have gone since: the nearest existing ancestor.
             var directory = tab.Directory;
-            while (!System.IO.Directory.Exists(directory) && Paths.Parent(directory) is { } parent)
+            while (!Exists(directory) && Paths.Parent(directory) is { } parent)
             {
                 directory = parent;
             }
-            tab.Directory = System.IO.Directory.Exists(directory) ? directory : Paths.Home;
+            tab.Directory = Exists(directory) ? directory : Paths.Home;
         }
         try
         {
-            Show(DirectoryListing.Load(tab.Directory, ShowHidden), tab.CursorName);
+            var (items, archive) = Load(tab.Directory);
+            Archive = archive;
+            Show(items, tab.CursorName);
             Error = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
+            // An archive that cannot be read any more: its folder instead.
+            if (Trifora.Core.Archive.Locate(tab.Directory) is { } location && Paths.Parent(location.Archive) is { } folder)
+            {
+                tab.Directory = folder;
+                tab.CursorName = Path.GetFileName(location.Archive);
+                Archive = null;
+                Show(DirectoryListing.Load(folder, ShowHidden), tab.CursorName);
+                Error = e.Message;
+                Watch();
+                return;
+            }
             Error = e.Message;
             Show([], null);
         }
@@ -248,6 +293,11 @@ public sealed class FilePanel : IDisposable
     {
         _watcher?.Dispose();
         _watcher = null;
+        if (InArchive)
+        {
+            // An archive is read once; F2 reads it again.
+            return;
+        }
         try
         {
             var watcher = new FileSystemWatcher(Directory)
@@ -273,11 +323,17 @@ public sealed class FilePanel : IDisposable
     /// <summary>Changes come in bursts: one refresh a quarter of a second after the last.</summary>
     private void ScheduleRefresh()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        // The sources are only cancelled, never disposed: the watcher reports
+        // on other threads, and one may still arrive after the panel closed.
         var delay = new CancellationTokenSource();
         Interlocked.Exchange(ref _refreshDelay, delay)?.Cancel();
         _ = Task.Delay(250, delay.Token).ContinueWith(t =>
         {
-            if (!t.IsCanceled)
+            if (!t.IsCanceled && !_disposed)
             {
                 _post(() =>
                 {
@@ -399,7 +455,22 @@ public sealed class FilePanel : IDisposable
         var path = folder.Path;
         _ = Task.Run(() =>
         {
-            var size = FileOperation.TreeSize(path);
+            long size;
+            if (folder.InArchive && Trifora.Core.Archive.Locate(path) is { } location)
+            {
+                try
+                {
+                    size = Trifora.Core.Archive.List(location.Archive, PassphraseFor?.Invoke(location.Archive)).TreeSize(location.InnerPath);
+                }
+                catch (ArchiveException)
+                {
+                    size = 0;
+                }
+            }
+            else
+            {
+                size = FileOperation.TreeSize(path);
+            }
             _post(() =>
             {
                 tab.FolderSizes[folder.Name] = size;
@@ -616,10 +687,12 @@ public sealed class FilePanel : IDisposable
         Tabs.Select(t => new SavedTab(t.Directory, t.Sort.Key, t.Sort.Descending)).ToList(),
         SelectedIndex);
 
+    private volatile bool _disposed;
+
     public void Dispose()
     {
+        _disposed = true;
         _watcher?.Dispose();
         _refreshDelay?.Cancel();
-        _refreshDelay?.Dispose();
     }
 }

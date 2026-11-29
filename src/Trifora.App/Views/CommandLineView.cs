@@ -334,6 +334,7 @@ public sealed class FunctionKeyBar : Grid
         (6, KeyModifiers.Shift) => CommandId.Rename,
         (8, KeyModifiers.Shift) => CommandId.Delete,
         (2, KeyModifiers.Alt) => CommandId.RightVolumes,
+        (5, KeyModifiers.Alt) => CommandId.Pack,
         _ => null,
     };
 
@@ -349,6 +350,7 @@ public sealed class FunctionKeyBar : Grid
         CommandId.Rename => L("Rinomina"),
         CommandId.Delete => L("Elimina"),
         CommandId.RightVolumes => L("Volumi del pannello destro"),
+        CommandId.Pack => L("Comprimi"),
         _ => key == 3 && command is null ? L("Visualizza") : "",
     };
 

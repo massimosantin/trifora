@@ -627,10 +627,8 @@ public sealed class FileListControl : Control
                     panel.GoUp();
                     return true;
                 case Key.PageDown:
-                    if (panel.CursorItem is { IsNavigable: true } item)
-                    {
-                        OpenRequested?.Invoke(item);
-                    }
+                    // A folder opens; a file is entered as an archive if it is one.
+                    CommandRequested?.Invoke(CommandId.EnterArchive);
                     return true;
                 default:
                     return false;

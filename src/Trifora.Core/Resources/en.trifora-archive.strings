@@ -1,3 +1,6 @@
 /* English texts of archives used only by Trifora. */
 
 "«%@»: formato non supportato. Usa .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz o .tar.zst." = "“%@”: unsupported format. Use .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz or .tar.zst.";
+"Comprimi %@ nell'archivio (.zip, .tar.gz, .tar.zst…):" = "Pack %@ into the archive (.zip, .tar.gz, .tar.zst…):";
+"Entra nell'archivio" = "Enter the Archive";
+"I file di «%@» sono cifrati con AES-256: senza questa password non si possono aprire, e Trifora non la conserva." = "The files of “%@” are encrypted with AES-256: without this password they cannot be opened, and Trifora does not keep it.";
