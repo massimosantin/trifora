@@ -15,5 +15,5 @@ Exec=Trifora %F
 TryExec=Trifora
 Terminal=false
 StartupNotify=true
-Categories=System;FileTools;FileManager;Utility;
+Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
