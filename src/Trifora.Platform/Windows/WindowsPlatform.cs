@@ -107,4 +107,31 @@ internal sealed partial class WindowsPlatform : IPlatform
             new Place(L("Download"), Path.Combine(home, "Downloads")),
         ];
     }
+
+    public IReadOnlyList<Place> CloudDrives()
+    {
+        var drives = new List<(string, string)>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            try
+            {
+                if (drive.DriveType is DriveType.Fixed or DriveType.Network && drive.IsReady)
+                {
+                    drives.Add((drive.Name, drive.VolumeLabel));
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // A drive that does not answer is no cloud drive.
+            }
+        }
+        return Platform.CloudDrives.ForWindows(new Platform.CloudDrives.WindowsSources(
+            Environment.GetEnvironmentVariable, Paths.Home,
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), drives));
+    }
+
+    /// <summary>The shares Windows reconnects as network drives; the panels add those visited lately.</summary>
+    public Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel) =>
+        Task.Run(WindowsNetwork.RememberedShares, cancel);
 }

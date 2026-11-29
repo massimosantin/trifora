@@ -42,6 +42,18 @@ public interface IPlatform
 
     /// <summary>The name the system's file manager goes by: Finder, Explorer, Files…</summary>
     string FileManagerName { get; }
+
+    /// <summary>The folders kept in sync by cloud services: iCloud Drive, OneDrive, Dropbox, Google Drive…</summary>
+    IReadOnlyList<Place> CloudDrives() => [];
+
+    /// <summary>Shares of servers mounted where the volumes do not show them: gvfs's on Linux.</summary>
+    IReadOnlyList<Place> MountedShares() => [];
+
+    /// <summary>The file servers this computer sees on the network or remembers; takes a few seconds.</summary>
+    Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel) => Task.FromResult<IReadOnlyList<NetworkServer>>([]);
+
+    /// <summary>Connects to a share, the system asking for the password; the folder to show, or null when there is none (cancelled).</summary>
+    Task<string?> ConnectToServer(ServerAddress address, CancellationToken cancel) => new ServerConnector().Connect(Kind, address, cancel);
 }
 
 /// <summary>A place to go: a disk or a favourite folder.</summary>

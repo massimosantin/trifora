@@ -136,6 +136,40 @@ internal sealed class LinuxPlatform : IPlatform
             new Place(L("Download"), dirs.GetValueOrDefault("DOWNLOAD", Path.Combine(home, "Downloads"))),
         ];
     }
+
+    public IReadOnlyList<Place> CloudDrives()
+    {
+        string? mounts = null;
+        try
+        {
+            mounts = File.ReadAllText("/proc/mounts");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // No rclone remotes, then.
+        }
+        return Platform.CloudDrives.ForLinux(Paths.Home, Gvfs.Folder(), mounts);
+    }
+
+    public IReadOnlyList<Place> MountedShares() => Gvfs.Shares(Gvfs.Folder());
+
+    /// <summary>The SMB servers of the file manager's Network (gvfs's <c>network:///</c>), when gio is there.</summary>
+    public async Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel)
+    {
+        if (Launcher.Find("gio") is not { } gio)
+        {
+            return [];
+        }
+        try
+        {
+            var list = await Processes.Run(gio, ["list", "-l", "-a", "standard::display-name,standard::target-uri", "network:///"], TimeSpan.FromSeconds(5), cancel);
+            return NetworkTexts.GioServers(list.Output);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return [];
+        }
+    }
 }
 
 /// <summary>The folders of <c>~/.config/user-dirs.dirs</c> (desktop, documents, downloads, in the user's language).</summary>
