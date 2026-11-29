@@ -30,7 +30,10 @@ public sealed class PanelTab
     /// <summary>The files a search found, shown instead of the folder; null for a folder.</summary>
     public List<string>? Results { get; set; }
 
-    public string Title => Results is null ? Paths.LastComponent(Directory) : Texts.L("Risultati");
+    public string Title => Results is null ? Paths.LastComponent(Directory) : ResultsTitle ?? Texts.L("Risultati");
+
+    /// <summary>The title of a results list made by another command than a search (Git's changed files).</summary>
+    public string? ResultsTitle { get; set; }
 
     public PanelTab Duplicate()
     {
@@ -118,6 +121,7 @@ public sealed class FilePanel : IDisposable
         }
         tab.Directory = Paths.Standardize(root);
         tab.Results = paths.ToList();
+        tab.ResultsTitle = null;
         tab.Marked.Clear();
         tab.FolderSizes.Clear();
         tab.Filter = "";

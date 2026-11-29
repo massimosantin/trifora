@@ -15,7 +15,7 @@ namespace Trifora.App.Views;
 /// tabs; the path; the quick filter; the list; the status line.
 /// </summary>
 /// <remarks>As Bifora's <c>PaneController.swift</c> and the header and footer of its panel.</remarks>
-public sealed class PaneView : DockPanel
+public sealed partial class PaneView : DockPanel
 {
     private readonly Workspace _workspace;
     private readonly FilePanel _panel;
@@ -42,6 +42,7 @@ public sealed class PaneView : DockPanel
         _panel = workspace.Panel(side);
         Side = side;
         List = new FileListControl { Panel = _panel };
+        InitializeGit();
 
         var tabsHolder = new Panel { Children = { _tabs, _insertion } };
         var tabsScroller = new ScrollViewer
@@ -57,7 +58,7 @@ public sealed class PaneView : DockPanel
         bar.Children.Add(_star);
         bar.Children.Add(tabsScroller);
 
-        _header.Child = _path;
+        _header.Child = HeaderContent(_path);
         SetDock(bar, Dock.Top);
         SetDock(_header, Dock.Top);
         SetDock(_filter, Dock.Top);
@@ -188,7 +189,7 @@ public sealed class PaneView : DockPanel
         List.Formatter = _workspace.Formatter;
         _header.Background = Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
         _path.Foreground = active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
-        _path.Text = _panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _panel.Directory;
+        _path.Text = _workspace.GitHeaderPath(_panel) ?? (_panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _panel.Directory);
         ToolTip.SetTip(_header, _panel.Directory);
         if (_shownDirectory != _panel.Directory)
         {
@@ -207,6 +208,7 @@ public sealed class PaneView : DockPanel
             _filter.Text = _panel.Tab.Filter;
         }
         RebuildTabs();
+        RefreshGit();
         _status.Text = StatusText();
         _status.Foreground = Palette.Brush(ThemeRole.Dimmed);
         // The status line belongs to the list: it takes its background.
@@ -263,6 +265,7 @@ public sealed class PaneView : DockPanel
             var hidden = _panel.AllItems.Count(i => !i.IsParentEntry) - entries.Count;
             text = L("Filtro «%@»: %d nascosti", _panel.Tab.Filter, hidden) + "  ·  " + text;
         }
+        text += GitStatusSuffix();
         return text;
     }
 

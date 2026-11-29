@@ -43,6 +43,7 @@ public sealed partial class SettingsWindow : Window
             ("agents", L("Agenti"), AgentsPage()),
             ("commands", L("Comandi"), CommandsPage()),
             ("developers", L("Per sviluppatori"), DevelopersPage()),
+            ("git", "Git", GitPage()),
         };
         foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
         {

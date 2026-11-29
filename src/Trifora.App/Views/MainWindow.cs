@@ -413,6 +413,9 @@ public sealed partial class MainWindow : Window
             case UiRequest.EditUserCommands:
                 ShowSettings("commands");
                 break;
+            case UiRequest.GitCommit or UiRequest.GitDiff or UiRequest.GitStatus or UiRequest.GitHistory or UiRequest.GitMerge:
+                ShowGitWindow(request);
+                break;
             case UiRequest.ToggleToolbar:
                 _toolbar.IsVisible = _workspace.Settings.ToolbarVisible;
                 break;
@@ -594,6 +597,9 @@ public sealed partial class MainWindow : Window
                 case DynamicSubmenuEntry dynamic:
                     menu.Items.Add(NativeDynamic(dynamic));
                     break;
+                case GitListEntry gitList:
+                    menu.Items.Add(GitMenus.NativeList(_workspace, gitList));
+                    break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
                     var item = new NativeMenuItem(info.Title) { Gesture = info.Gesture };
@@ -621,6 +627,9 @@ public sealed partial class MainWindow : Window
                     break;
                 case DynamicSubmenuEntry dynamic:
                     list.Add(ManagedDynamic(dynamic));
+                    break;
+                case GitListEntry gitList:
+                    list.Add(GitMenus.ManagedList(_workspace, gitList));
                     break;
                 case CommandEntry command:
                     var info = Commands.Info(command.Id);
@@ -799,6 +808,7 @@ public sealed partial class MainWindow : Window
                 items.Add(new Separator());
                 items.Add(userCommands);
             }
+            AddGitItems(items);
             items.Add(new Separator());
             items.Add(Command(CommandId.Reveal));
             items.Add(Command(CommandId.CopyPath));

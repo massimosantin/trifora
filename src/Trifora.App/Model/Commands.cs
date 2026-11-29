@@ -34,6 +34,9 @@ public enum CommandId
     Settings, Quit, About, Shortcuts, Operations,
     // Agents
     CopyAsContext, LaunchAgent,
+    // Git, and the recent changes of the View menu
+    GitInit, GitClone, GitStage, GitUnstage, GitStageAll, GitIgnore, GitCommit, GitStatus, GitDiff, GitShowChanges, GitHistory,
+    GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, ToggleRecentMark,
 }
 
 /// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
@@ -184,6 +187,24 @@ public static class Commands
         // Agents
         yield return new(CommandId.CopyAsContext, L("Copia come contesto"), G(Key.C, Cmd | Alt | Shift), G(Key.C, Ctrl | Alt | Shift));
         yield return new(CommandId.LaunchAgent, L("Avvia l'agente qui"), G(Key.A, Cmd | Ctrl), G(Key.A, Alt | Shift));
+        // Git: on Windows and Linux Bifora's Control keys belong to Total Commander's commands (see DECISIONS.md).
+        yield return new(CommandId.GitInit, L("Crea repository…"), null, null);
+        yield return new(CommandId.GitClone, L("Clona repository…"), null, null);
+        yield return new(CommandId.GitStage, L("Aggiungi allo stage"), G(Key.S, Ctrl), G(Key.S, Alt | Shift));
+        yield return new(CommandId.GitUnstage, L("Togli dallo stage"), G(Key.U, Ctrl), G(Key.U, Alt | Shift));
+        yield return new(CommandId.GitStageAll, L("Aggiungi tutto allo stage"), null, null);
+        yield return new(CommandId.GitIgnore, L("Aggiungi a .gitignore"), null, null);
+        yield return new(CommandId.GitCommit, L("Commit…"), G(Key.K, Cmd | Shift), G(Key.K, Ctrl | Shift));
+        yield return new(CommandId.GitStatus, L("Stato"), G(Key.T, Ctrl), G(Key.I, Alt | Shift));
+        yield return new(CommandId.GitDiff, L("Mostra differenze"), G(Key.F3, Alt), G(Key.F3, Alt));
+        yield return new(CommandId.GitShowChanges, L("Mostra file modificati"), G(Key.G, Ctrl), G(Key.G, Alt | Shift));
+        yield return new(CommandId.GitHistory, L("Mostra cronologia"), G(Key.L, Ctrl), G(Key.L, Alt | Shift));
+        yield return new(CommandId.GitCompare, L("Confronta con un branch o un commit…"), null, null);
+        yield return new(CommandId.GitResolveConflict, L("Risolvi conflitto…"), null, null);
+        yield return new(CommandId.GitFetch, L("Fetch"), null, null);
+        yield return new(CommandId.GitPull, L("Pull"), null, null);
+        yield return new(CommandId.GitPush, L("Push"), null, null);
+        yield return new(CommandId.ToggleRecentMark, L("Evidenzia le modifiche da adesso"), null, null);
     }
 
     private static string TrashTitle => OperatingSystem.IsWindows() ? L("Sposta nel Cestino di Windows") : L("Sposta nel Cestino");
@@ -225,7 +246,7 @@ public static class Commands
             [
                 C(CommandId.Refresh), C(CommandId.QuickFilter), C(CommandId.ToggleHidden), separator,
                 C(CommandId.SortByName), C(CommandId.SortByExtension), C(CommandId.SortByDate), C(CommandId.SortBySize),
-                C(CommandId.CalculateFolderSizes), separator, C(CommandId.ToggleToolbar),
+                C(CommandId.CalculateFolderSizes), separator, C(CommandId.ToggleRecentMark), separator, C(CommandId.ToggleToolbar),
             ]),
             new(L("Pannelli"),
             [
@@ -247,6 +268,17 @@ public static class Commands
                 new DynamicSubmenuEntry(L("Comandi personali"), DynamicMenu.UserCommands),
                 new DynamicSubmenuEntry(L("Comandi del progetto"), DynamicMenu.ProjectCommands), C(CommandId.RepeatProjectCommand), separator,
                 C(CommandId.OpenTerminalHere), C(CommandId.LaunchAgent), separator, C(CommandId.ToggleTypeIntoCommandLine),
+            ]),
+            new("Git",
+            [
+                C(CommandId.GitInit), C(CommandId.GitClone), separator,
+                C(CommandId.GitStage), C(CommandId.GitUnstage), C(CommandId.GitStageAll), C(CommandId.GitIgnore), separator,
+                C(CommandId.GitCommit), separator,
+                C(CommandId.GitStatus), C(CommandId.GitDiff), C(CommandId.GitShowChanges), C(CommandId.GitHistory),
+                C(CommandId.GitCompare), C(CommandId.GitResolveConflict), separator,
+                C(CommandId.GitFetch), C(CommandId.GitPull), C(CommandId.GitPush), separator,
+                new GitListEntry(L("Branch"), GitList.Branches), new GitListEntry(L("Stash"), GitList.Stashes),
+                new GitListEntry(L("Remote"), GitList.Remotes), new GitListEntry(L("Worktree"), GitList.Worktrees),
             ]),
             new(L("Vai"),
             [

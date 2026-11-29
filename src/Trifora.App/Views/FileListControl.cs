@@ -18,7 +18,7 @@ namespace Trifora.App.Views;
 /// one. Columns: name, extension, size and date of modification, as Bifora's
 /// default; a click on a header sorts by it.
 /// </summary>
-public sealed class FileListControl : Control
+public sealed partial class FileListControl : Control
 {
     private readonly ScrollBar _scrollBar = new() { Orientation = Avalonia.Layout.Orientation.Vertical, AllowAutoHide = false };
     private FilePanel? _panel;
@@ -41,6 +41,7 @@ public sealed class FileListControl : Control
         AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDropRow(null));
         AddHandler(DragDrop.DropEvent, OnDrop);
         ClipToBounds = true;
+        InitializeGit();
         VisualChildren.Add(_scrollBar);
         LogicalChildren.Add(_scrollBar);
         _scrollBar.Scroll += (_, e) =>
@@ -310,9 +311,9 @@ public sealed class FileListControl : Control
     {
         var right = Bounds.Width - (_scrollBar.IsVisible ? _scrollBar.Bounds.Width : 0);
         var others = _layout.Columns.Select(c => (c.Key, Width: Math.Max(c.Width, MinimumWidth(c.Key)))).ToList();
-        var nameWidth = Math.Max(80, right - others.Sum(c => c.Width));
+        var nameWidth = Math.Max(80, right - others.Sum(c => c.Width) - GitColumnWidth);
         var result = new List<(SortKey, double, double)> { (SortKey.Name, 0, nameWidth) };
-        var x = nameWidth;
+        var x = nameWidth + GitColumnWidth;
         foreach (var (key, width) in others)
         {
             result.Add((key, x, width));
@@ -395,6 +396,7 @@ public sealed class FileListControl : Control
                 var y = HeaderHeight + (row - _topRow) * _rowHeight;
                 var item = items[row];
                 var rowRect = new Rect(1.5, y + 0.5, Math.Max(0, listRight - 3), _rowHeight - 1);
+                DrawRecent(context, palette, item, rowRect);
                 if (row == _panel.Cursor)
                 {
                     if (IsActivePanel)
@@ -431,7 +433,9 @@ public sealed class FileListControl : Control
         context.DrawLine(line, new Point(0, HeaderHeight - 0.5), new Point(Bounds.Width, HeaderHeight - 0.5));
         var sort = _panel?.Tab.Sort ?? default;
         var text = palette.Brush(ThemeRole.Dimmed);
-        foreach (var (key, x, width) in Columns())
+        var headerColumns = Columns();
+        DrawGitHeader(context, palette, headerColumns[0].Width);
+        foreach (var (key, x, width) in headerColumns)
         {
             var label = key.Title() + (sort.Key == key ? (sort.Descending ? " ▼" : " ▲") : "");
             DrawText(context, label, new Point(x + Padding, (HeaderHeight - _fontSize * 1.3) / 2), text, width - Padding * 2,
@@ -452,7 +456,7 @@ public sealed class FileListControl : Control
     {
         var panel = _panel!;
         var marked = panel.IsMarked(item);
-        var dimmed = item.IsHidden;
+        var dimmed = item.IsHidden || IsIgnored(item);
         IBrush brush;
         if (marked)
         {
@@ -494,6 +498,7 @@ public sealed class FileListControl : Control
             DrawText(context, CellText(key, item), new Point(x + Padding, textY), cellBrush, width - Padding * 2,
                 key.IsRightAligned() ? TextAlignment.Right : TextAlignment.Left, middle: key is SortKey.LinkTarget or SortKey.Kind);
         }
+        DrawGitBadge(context, palette, item, y, columns[0].Width);
     }
 
     /// <summary>A folder or a sheet of paper, drawn: the systems' icons are not reachable alike on the three.</summary>

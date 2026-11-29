@@ -566,6 +566,9 @@ public sealed class CleanupRow(BuildFolder folder)
     public long? Size { get; internal set; }
     public DateTime? Modified { get; internal set; }
     public bool Chosen { get; set; } = true;
+
+    /// <summary>Git keeps files in it: it is not only a build folder, and is not offered.</summary>
+    public bool Tracked { get; internal set; }
 }
 
 /// <summary>
@@ -573,8 +576,8 @@ public sealed class CleanupRow(BuildFolder folder)
 /// and package managers make again by themselves, measured, to move to the Trash.
 /// </summary>
 /// <remarks>
-/// As Bifora's <c>CleanupWindowController</c> in <c>SpaceWindows.swift</c>,
-/// without its check for files kept by Git; Xcode's DerivedData only on macOS.
+/// As Bifora's <c>CleanupWindowController</c> in <c>SpaceWindows.swift</c>;
+/// Xcode's DerivedData only on macOS.
 /// </remarks>
 public sealed class CleanupSession
 {
@@ -679,6 +682,7 @@ public sealed class CleanupSession
                 {
                     return;
                 }
+                var tracked = Git.HoldsTrackedFiles(row.Folder.Path);
                 var size = DiskUsage.SizeOf(row.Folder.Path, Stopped);
                 DateTime? modified = Directory.Exists(row.Folder.Path) ? Directory.GetLastWriteTime(row.Folder.Path) : null;
                 _workspace.Post(() =>
@@ -687,6 +691,8 @@ public sealed class CleanupSession
                     {
                         row.Size = size;
                         row.Modified = modified;
+                        row.Tracked = tracked;
+                        row.Chosen &= !tracked;
                         Changed?.Invoke();
                     }
                 });
@@ -721,6 +727,10 @@ public sealed class CleanupSession
                 ? L("Nessuna cartella di build.")
                 : L("Cartelle: %@, %@ in tutto  ·  spuntate: %@, %@", Number(Rows.Count), _workspace.Formatter.Size(Rows.Sum(r => r.Size ?? 0)),
                     Number(chosen.Count), _workspace.Formatter.Size(chosen.Sum(r => r.Size ?? 0)));
+            if (Rows.Count(r => r.Tracked) is > 0 and var tracked)
+            {
+                text += "  ·  " + L("con file tenuti da git, lasciate stare: %@", Number(tracked));
+            }
             return Scanning ? L("Misura in corso…") + "  " + text : text;
         }
     }

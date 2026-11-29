@@ -1,0 +1,602 @@
+using System.Text;
+using Trifora.Core;
+using static Trifora.Core.Texts;
+
+namespace Trifora.App.Model;
+
+/// <summary>One part of what the differences window shows: a title and a patch.</summary>
+public sealed record DiffSection(string Title, string Text)
+{
+    /// <summary>Untracked files shown in full; the others are only counted.</summary>
+    public const int UntrackedLimit = 30;
+}
+
+/// <summary>How a line of the differences window is coloured.</summary>
+public enum DiffLineKind { Plain, Title, FileHeader, Meta, Hunk, Added, Removed, Note }
+
+/// <summary>The differences window: the patch of the chosen files, of a commit or of a stash, coloured by line.</summary>
+/// <remarks>As Bifora's <c>DiffWindowController</c> in <c>GitCommands.swift</c>.</remarks>
+public sealed class GitDiffSession
+{
+    /// <summary>Longer patches are cut: laying out megabytes of coloured text would freeze the window.</summary>
+    internal const int Limit = 400_000;
+
+    public GitDiffSession(string title, IReadOnlyList<DiffSection> sections)
+    {
+        Title = L("Differenze — %@", title);
+        (Text, Kinds) = Render(sections);
+    }
+
+    public string Title { get; }
+
+    /// <summary>What the window shows, as plain text.</summary>
+    public string Text { get; }
+
+    /// <summary>The kind of each line of <see cref="Text"/>.</summary>
+    public IReadOnlyList<DiffLineKind> Kinds { get; }
+
+    internal static (string Text, IReadOnlyList<DiffLineKind> Kinds) Render(IReadOnlyList<DiffSection> sections)
+    {
+        var text = new StringBuilder();
+        var kinds = new List<DiffLineKind>();
+        void Add(string line, DiffLineKind kind)
+        {
+            if (kinds.Count > 0)
+            {
+                text.Append('\n');
+            }
+            text.Append(line);
+            kinds.Add(kind);
+        }
+        if (sections.Count == 0)
+        {
+            Add(L("Nessuna differenza dall'ultimo commit."), DiffLineKind.Note);
+            return (text.ToString(), kinds);
+        }
+        var room = Limit;
+        for (var index = 0; index < sections.Count; index++)
+        {
+            var section = sections[index];
+            if (index > 0)
+            {
+                Add("", DiffLineKind.Plain);
+            }
+            Add("━━ " + section.Title + " ━━", DiffLineKind.Title);
+            var lines = section.Text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+            var count = section.Text.EndsWith('\n') ? lines.Length - 1 : lines.Length;
+            for (var i = 0; i < count; i++)
+            {
+                var line = lines[i];
+                if (room <= 0)
+                {
+                    Add(L("… il resto è stato tagliato: usa git diff dalla riga di comando."), DiffLineKind.Note);
+                    return (text.ToString(), kinds);
+                }
+                room -= line.Length + 1;
+                Add(line, KindOf(line));
+            }
+        }
+        return (text.ToString(), kinds);
+    }
+
+    private static DiffLineKind KindOf(string line)
+    {
+        if (line.StartsWith("diff --git", StringComparison.Ordinal))
+        {
+            return DiffLineKind.FileHeader;
+        }
+        string[] meta = ["+++", "---", "index ", "new file", "deleted file", "similarity", "rename "];
+        if (meta.Any(m => line.StartsWith(m, StringComparison.Ordinal)))
+        {
+            return DiffLineKind.Meta;
+        }
+        return line.StartsWith("@@", StringComparison.Ordinal) ? DiffLineKind.Hunk
+            : line.StartsWith('+') ? DiffLineKind.Added
+            : line.StartsWith('-') ? DiffLineKind.Removed
+            : DiffLineKind.Plain;
+    }
+}
+
+/// <summary>
+/// The question asked before a commit: the message, and whether to commit
+/// every change or only what is staged.
+/// </summary>
+/// <remarks>As Bifora's <c>CommitDialog</c> in <c>GitCommands.swift</c>.</remarks>
+public sealed class GitCommitSession
+{
+    private readonly Workspace _workspace;
+    private readonly string _root;
+    private bool _includeAll;
+
+    internal GitCommitSession(Workspace workspace, string root, GitStatus status)
+    {
+        _workspace = workspace;
+        _root = root;
+        Staged = status.Entries.Count(e => e.State is { Kind: GitStateKind.Changed, Staged: not null });
+        NotStaged = status.Entries.Count(e => e.State.Kind switch
+        {
+            GitStateKind.Changed => e.State.Unstaged is not null,
+            GitStateKind.Untracked or GitStateKind.Conflicted => true,
+            _ => false,
+        });
+        Branch = status.Branch;
+        // With nothing staged there is only "everything" to commit.
+        _includeAll = Staged == 0;
+    }
+
+    public string? Branch { get; }
+    public int Staged { get; }
+    public int NotStaged { get; }
+
+    public string Title => L("Commit su %@", Branch ?? L("nessun branch"));
+    public string Summary => L("File in stage: %d. Con modifiche non in stage: %d.", Staged, NotStaged);
+
+    public string Message { get; set; } = "";
+
+    /// <summary>Stage every change of the working tree first.</summary>
+    public bool IncludeAll
+    {
+        get => _includeAll;
+        set
+        {
+            if (CanChangeIncludeAll)
+            {
+                _includeAll = value;
+            }
+        }
+    }
+
+    /// <summary>With nothing staged, every change is committed: it cannot be unticked.</summary>
+    public bool CanChangeIncludeAll => Staged > 0 && NotStaged > 0;
+
+    public bool CanCommit => Message.Trim().Length > 0;
+
+    /// <summary>Commits; true when it is done, false when git refused (its words were shown).</summary>
+    public async Task<bool> Commit()
+    {
+        if (!CanCommit)
+        {
+            return false;
+        }
+        var message = Message.Trim();
+        var all = IncludeAll;
+        var root = _root;
+        return await _workspace.RunGit(() =>
+        {
+            if (all)
+            {
+                Git.StageAll(root);
+            }
+            Git.Commit(message, root);
+        });
+    }
+}
+
+/// <summary>A row of the status window: a changed path, what happened to it.</summary>
+public sealed record GitStatusRow(GitEntry Entry)
+{
+    /// <summary>Conflicts first, then what is staged, what is not, what is new.</summary>
+    public int Group => Entry.State.Kind switch
+    {
+        GitStateKind.Conflicted => 0,
+        GitStateKind.Changed => Entry.State.Staged is not null ? 1 : 2,
+        GitStateKind.Untracked => 3,
+        _ => 4,
+    };
+
+    /// <summary>The path as shown: a renamed file says where it was.</summary>
+    public string Title => Entry.OriginalPath is { } original ? original + " → " + Entry.Path : Entry.Path + (Entry.IsDirectory ? "/" : "");
+
+    public GitRowState State => GitRowState.Of(Entry.State);
+    public string Description => GitTexts.Description(State);
+}
+
+/// <summary>
+/// The status window: the branch and how it stands with its remote, the
+/// counts, one row per changed path; it follows the repository.
+/// </summary>
+/// <remarks>As Bifora's <c>GitStatusWindowController</c>.</remarks>
+public sealed class GitStatusSession
+{
+    private readonly Workspace _workspace;
+    private readonly GitRepositoryMonitor _monitor;
+    private readonly Side _beside;
+    private bool _closed;
+
+    internal GitStatusSession(Workspace workspace, GitLocation location, Side beside)
+    {
+        _workspace = workspace;
+        _beside = beside;
+        Root = location.Root;
+        _monitor = workspace.Acquire(location);
+        _monitor.Changed += OnChanged;
+        Reload();
+    }
+
+    public string Root { get; }
+    public string Title => L("Stato — %@", Paths.LastComponent(Root));
+    public IReadOnlyList<GitStatusRow> Rows { get; private set; } = [];
+    public string BranchLine { get; private set; } = "";
+    public string Summary { get; private set; } = "";
+    public bool CanFill => _monitor.Status is not null && Rows.Count > 0;
+
+    /// <summary>Raised when the rows change.</summary>
+    public event Action? Changed;
+
+    private void OnChanged()
+    {
+        Reload();
+        Changed?.Invoke();
+    }
+
+    private void Reload()
+    {
+        var status = _monitor.Status;
+        Rows = (status?.Entries ?? []).Where(e => e.State.Kind != GitStateKind.Ignored)
+            .Select(e => new GitStatusRow(e))
+            .OrderBy(r => r.Group).ThenBy(r => r.Entry.Path, StringComparer.Ordinal)
+            .ToList();
+        if (status is null)
+        {
+            BranchLine = "";
+            Summary = L("Lettura dello stato in corso…");
+            return;
+        }
+        BranchLine = string.Join(" — ", GitTexts.BranchLines(status));
+        if (Rows.Count == 0)
+        {
+            Summary = L("Nessuna modifica: la cartella di lavoro è pulita.");
+            return;
+        }
+        int staged = 0, unstaged = 0, untracked = 0, conflicted = 0;
+        foreach (var row in Rows)
+        {
+            switch (row.Entry.State.Kind)
+            {
+                case GitStateKind.Changed:
+                    staged += row.Entry.State.Staged is null ? 0 : 1;
+                    unstaged += row.Entry.State.Unstaged is null ? 0 : 1;
+                    break;
+                case GitStateKind.Untracked:
+                    untracked++;
+                    break;
+                case GitStateKind.Conflicted:
+                    conflicted++;
+                    break;
+            }
+        }
+        Summary = L("In stage: %d · Non in stage: %d · Non tracciati: %d", staged, unstaged, untracked)
+            + (conflicted > 0 ? " · " + L("In conflitto: %d", conflicted) : "");
+    }
+
+    public Task<bool> Stage(IReadOnlyList<GitStatusRow> rows)
+    {
+        var paths = rows.Select(r => r.Entry.Path).ToList();
+        return paths.Count == 0 ? Task.FromResult(false) : _workspace.RunGit(() => Git.Stage(paths, Root));
+    }
+
+    public Task<bool> Unstage(IReadOnlyList<GitStatusRow> rows)
+    {
+        var paths = rows.Where(r => r.Entry.State.Staged is not null).Select(r => r.Entry.Path).ToList();
+        return paths.Count == 0 ? Task.FromResult(false) : _workspace.RunGit(() => Git.Unstage(paths, Root));
+    }
+
+    public string FullPath(GitStatusRow row) => Git.FullPath(Root, row.Entry.Path);
+
+    /// <summary>Go to File: the active panel to the folder of the file, the cursor on it.</summary>
+    public void Reveal(GitStatusRow row) => _workspace.RevealInPanel(FullPath(row));
+
+    /// <summary>Show in the Other Panel: the panel beside the one the command came from lists the changed files and becomes active.</summary>
+    public void Fill()
+    {
+        if (_monitor.Status is not { } status)
+        {
+            return;
+        }
+        _workspace.ShowChangedFiles(_workspace.Panel(_beside), Root, status);
+        _workspace.SetActive(_beside);
+    }
+
+    public void Close()
+    {
+        if (_closed)
+        {
+            return;
+        }
+        _closed = true;
+        _monitor.Changed -= OnChanged;
+        _workspace.Release(_monitor);
+    }
+}
+
+/// <summary>
+/// The history of a repository, or of some of its files: the commits,
+/// newest first. A commit opens as a folder in the panel beside; its
+/// differences open in the differences window.
+/// </summary>
+/// <remarks>
+/// Bifora lists the history in a panel (<c>PanelViewController.showHistory</c>);
+/// Trifora in a window of its own, with the same rows and actions.
+/// </remarks>
+public sealed class GitHistorySession
+{
+    /// <summary>Longest history listed.</summary>
+    public const int Limit = 2000;
+
+    private readonly Workspace _workspace;
+    private readonly GitRepositoryMonitor _monitor;
+    private readonly Side _target;
+    private string? _head;
+    private int _token;
+    private bool _closed;
+    private TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    internal GitHistorySession(Workspace workspace, GitLocation location, IReadOnlyList<string> paths, bool follow, Side target)
+    {
+        _workspace = workspace;
+        Root = location.Root;
+        Scope = paths;
+        Follow = follow;
+        _target = target;
+        _monitor = workspace.Acquire(location);
+        _monitor.Changed += OnChanged;
+    }
+
+    public string Root { get; }
+
+    /// <summary>Paths from the root; empty for the whole repository.</summary>
+    public IReadOnlyList<string> Scope { get; }
+
+    /// <summary>Goes on through the renames of the file (a single file only).</summary>
+    public bool Follow { get; }
+
+    /// <summary>What the history is of.</summary>
+    public string Subject => string.Join(", ", Scope);
+
+    public string Title => Subject.Length == 0
+        ? L("%@ — cronologia", Workspace.Abbreviate(Root))
+        : L("%1$@ — cronologia di %2$@", Workspace.Abbreviate(Root), Subject);
+
+    public IReadOnlyList<GitCommit> Commits { get; private set; } = [];
+    public string? Error { get; private set; }
+
+    /// <summary>Completes when the commits of the last reading are there.</summary>
+    public Task Loaded => _loaded.Task;
+
+    /// <summary>Raised when the commits change.</summary>
+    public event Action? Changed;
+
+    /// <summary>A row as Bifora's: short name, subject, branches and tags in brackets.</summary>
+    public static string RowTitle(GitCommit commit) =>
+        commit.ShortHash + "  " + commit.Subject + (commit.Refs.Count == 0 ? "" : "  [" + string.Join(", ", commit.Refs) + "]");
+
+    /// <summary>What the status line says of a commit: who made it, and how many there are.</summary>
+    public string Describe(GitCommit? commit, FileFormatter formatter)
+    {
+        var text = Commits.Count >= Limit ? L("I %d commit più recenti", Commits.Count) : L("Commit: %d", Commits.Count);
+        return commit is null ? text : $"{commit.ShortHash} · {commit.Author} · {formatter.Date(commit.Date.LocalDateTime)}  ·  " + text;
+    }
+
+    private void OnChanged()
+    {
+        // A new commit, or another branch: the history is no longer this one.
+        if (_monitor.Status?.Commit != _head)
+        {
+            Load();
+        }
+    }
+
+    /// <summary>Reads the commits in the background.</summary>
+    public void Load()
+    {
+        var token = ++_token;
+        if (_loaded.Task.IsCompleted)
+        {
+            _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+        var loaded = _loaded;
+        var head = _monitor.Status?.Commit;
+        _ = Task.Run(() =>
+        {
+            IReadOnlyList<GitCommit> commits = [];
+            string? error = null;
+            try
+            {
+                commits = Git.Log(Root, Limit, Scope, Follow);
+            }
+            catch (GitException e)
+            {
+                error = e.Message;
+            }
+            _workspace.Post(() =>
+            {
+                if (token != _token || _closed)
+                {
+                    return;
+                }
+                _head = head ?? _monitor.Status?.Commit;
+                Commits = commits;
+                Error = error;
+                loaded.TrySetResult();
+                Changed?.Invoke();
+            });
+        });
+    }
+
+    /// <summary>Return on a commit: its files, as they were, as a folder in the panel beside; from the history of a file, on that file.</summary>
+    public async Task<bool> Open(GitCommit commit)
+    {
+        var root = Root;
+        var archive = await _workspace.RunGit(() => GitSnapshots.Make(commit, root));
+        if (archive is null)
+        {
+            return false;
+        }
+        var panel = _workspace.Panel(_target);
+        string? cursor = null;
+        var inside = archive;
+        if (Scope.Count == 1)
+        {
+            var path = Scope[0];
+            var slash = path.LastIndexOf('/');
+            var folder = Follow ? (slash < 0 ? "" : path[..slash]) : path;
+            cursor = Follow ? path[(slash + 1)..] : null;
+            var candidate = folder.Length == 0 ? archive : Path.Combine(archive, folder.Replace('/', Path.DirectorySeparatorChar));
+            inside = candidate;
+        }
+        if (!panel.Navigate(inside, cursor))
+        {
+            panel.Navigate(archive);
+        }
+        _workspace.SetActive(_target);
+        return true;
+    }
+
+    /// <summary>Option+F3 on a commit: author, date, message and its patch; in the history of files, only theirs.</summary>
+    public async Task ShowDiff(GitCommit commit)
+    {
+        var root = Root;
+        var paths = Scope;
+        if (await _workspace.RunGit(() => Git.Show(commit.Hash, root, paths)) is { } patch)
+        {
+            _workspace.ShowDiff([new DiffSection(commit.ShortHash, patch)], commit.ShortHash);
+        }
+    }
+
+    public void Close()
+    {
+        if (_closed)
+        {
+            return;
+        }
+        _closed = true;
+        _monitor.Changed -= OnChanged;
+        _workspace.Release(_monitor);
+    }
+}
+
+/// <summary>
+/// The window that resolves a merge conflict: each conflict with the two
+/// sides, a choice for it, and the file that results.
+/// </summary>
+/// <remarks>As Bifora's <c>MergeWindowController</c>.</remarks>
+public sealed class MergeSession
+{
+    private readonly Workspace _workspace;
+    private readonly Dictionary<int, ConflictChoice> _choices = [];
+
+    internal MergeSession(Workspace workspace, string file, ConflictedFile conflicted, string root, string path)
+    {
+        _workspace = workspace;
+        FilePath = file;
+        Conflicted = conflicted;
+        Root = root;
+        RepositoryPath = path;
+    }
+
+    public string FilePath { get; }
+    public ConflictedFile Conflicted { get; }
+    public string Root { get; }
+    public string RepositoryPath { get; }
+    public string Title => L("Conflitto: %@", Path.GetFileName(FilePath));
+
+    /// <summary>The conflict shown.</summary>
+    public int Current { get; private set; }
+
+    public ConflictedFile.Conflict Conflict => Conflicted.Conflicts[Current];
+    public IReadOnlyDictionary<int, ConflictChoice> Choices => _choices;
+
+    public string Position => L("Conflitto %1$d di %2$d", Current + 1, Conflicted.Conflicts.Count);
+    public string Resolution => L("Risolti: %1$d di %2$d", _choices.Count, Conflicted.Conflicts.Count);
+    public string OursTitle => L("La nostra (%@)", Conflict.OursLabel.Length == 0 ? "HEAD" : Conflict.OursLabel);
+    public string TheirsTitle => L("La loro (%@)", Conflict.TheirsLabel);
+
+    /// <summary>The file with the choices made so far; what is not chosen keeps its markers.</summary>
+    public string Result => Conflicted.Resolved(_choices);
+
+    public bool CanSave => _choices.Count == Conflicted.Conflicts.Count;
+    public bool CanGoBack => Current > 0;
+    public bool CanGoForward => Current < Conflicted.Conflicts.Count - 1;
+
+    /// <summary>Raised when the conflict shown or a choice changes.</summary>
+    public event Action? Changed;
+
+    public void Show(int index)
+    {
+        if (index >= 0 && index < Conflicted.Conflicts.Count)
+        {
+            Current = index;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>A choice for the conflict shown; then on to the next one not resolved yet.</summary>
+    public void Choose(ConflictChoice choice)
+    {
+        _choices[Current] = choice;
+        var count = Conflicted.Conflicts.Count;
+        var next = Enumerable.Range(0, count).Where(i => i > Current && !_choices.ContainsKey(i))
+            .Concat(Enumerable.Range(0, count).Where(i => !_choices.ContainsKey(i)))
+            .Select(i => (int?)i).FirstOrDefault();
+        if (next is { } index)
+        {
+            Current = index;
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>The lines of the result that the conflict shown becomes, as a range of lines (from 0), to keep it in view.</summary>
+    public (int First, int Count) ResultLines(int conflict)
+    {
+        var line = 0;
+        foreach (var part in Conflicted.Parts)
+        {
+            if (part.Common is { } common)
+            {
+                line += common.Count;
+                continue;
+            }
+            var lines = _choices.TryGetValue(part.Conflict, out var choice)
+                ? ConflictedFile.Lines(Conflicted.Conflicts[part.Conflict], choice).Count
+                : Conflicted.Conflicts[part.Conflict].Ours.Count + Conflicted.Conflicts[part.Conflict].Theirs.Count + 3;
+            if (part.Conflict == conflict)
+            {
+                return (line, lines);
+            }
+            line += lines;
+        }
+        return (0, 0);
+    }
+
+    /// <summary>Writes the file as chosen and stages it, which tells git the conflict is resolved.</summary>
+    public async Task<bool> Save()
+    {
+        if (!CanSave)
+        {
+            _workspace.Dialogs.Beep();
+            return false;
+        }
+        var text = Result;
+        var file = FilePath;
+        var root = Root;
+        var path = RepositoryPath;
+        return await _workspace.RunGit(() =>
+        {
+            System.IO.File.WriteAllText(file, text, new UTF8Encoding(false));
+            Git.Stage([path], root);
+        });
+    }
+
+    /// <summary>Open in Editor: the file as it is, with its markers, to resolve by hand.</summary>
+    public void OpenInEditor()
+    {
+        try
+        {
+            _workspace.Platform.Edit(FilePath);
+        }
+        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception)
+        {
+            _ = _workspace.Dialogs.ShowError(e.Message);
+        }
+    }
+}

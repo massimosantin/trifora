@@ -1,0 +1,5 @@
+/* English texts used only by Trifora's Git features. The keys are the Italian texts used in the code. */
+
+"Su questo computer git non è installato." = "git is not installed on this computer.";
+"I file restano come sono: viene aggiunta la cartella nascosta .git e, se manca, un file .gitignore che lascia fuori i file che il sistema lascia nelle cartelle." = "The files stay as they are: the hidden .git folder is added and, if missing, a .gitignore file that leaves out the files the system leaves in folders.";
+"Su questo computer git non è installato: installalo e riapri Trifora." = "git is not installed on this computer: install it and open Trifora again.";
