@@ -14,6 +14,8 @@
     <PackageVersion Include="Avalonia" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <!-- Settings → Appearance: the colour picker of the colour wells (MIT). -->
+    <PackageVersion Include="Avalonia.Controls.ColorPicker" Version="12.2.0" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Archives: tar with any compression, 7z and rar (SharpCompress); zip, also protected, read and written (SharpZipLib). -->
     <PackageVersion Include="SharpCompress" Version="1.0.0" />

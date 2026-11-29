@@ -32,6 +32,7 @@ rule whenever there is a choice.
 | Avalonia.Headless.XUnit (tests) | MIT | UI tests without a screen |
 | SSH.NET | MIT | SFTP panels on the three systems: SSH and SFTP in .NET, without the ssh of the system |
 | Velopack | MIT | Automatic updates on the three systems (Bifora's Sparkle); no dependencies on .NET 10 |
+| Avalonia.Controls.ColorPicker | MIT | The colour wells of Settings → Appearance |
 
 SSH.NET brings BouncyCastle.Cryptography (MIT) and
 Microsoft.Extensions.Logging.Abstractions (MIT).

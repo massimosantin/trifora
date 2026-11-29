@@ -25,11 +25,10 @@ public sealed partial class MainWindow : Window
     private readonly OutputView _output;
     private readonly CommandLineView _commandLine;
     private readonly FunctionKeyBar _keys;
-    private readonly Control _toolbar;
+    private readonly ToolbarView _toolbar;
     private readonly Grid _panes;
     private readonly Grid _center;
     private readonly Dialogs _dialogs;
-    private readonly Dictionary<CommandId, List<Control>> _toolbarButtons = [];
     private NativeMenu? _nativeMenu;
     private Menu? _menu;
 
@@ -48,7 +47,8 @@ public sealed partial class MainWindow : Window
         _output = new OutputView(_workspace) { IsVisible = false };
         _commandLine = new CommandLineView(_workspace);
         _keys = new FunctionKeyBar(_workspace);
-        _toolbar = BuildToolbar();
+        _toolbar = new ToolbarView(_workspace, Run);
+        _toolbar.CustomizeRequested += ShowCustomizeToolbar;
 
         _panes = new Grid { ColumnDefinitions = new ColumnDefinitions($"{settings.DividerRatio.ToString(System.Globalization.CultureInfo.InvariantCulture)}*,4,{(1 - settings.DividerRatio).ToString(System.Globalization.CultureInfo.InvariantCulture)}*") };
         Grid.SetColumn(_left, 0);
@@ -133,6 +133,7 @@ public sealed partial class MainWindow : Window
 
         _workspace.Requested += OnRequest;
         _workspace.Changed += UpdateCommandStates;
+        FollowPanelsForCommandStates();
         _workspace.Changed += () =>
         {
             // The active side changed while the other list had the keyboard.
@@ -195,6 +196,7 @@ public sealed partial class MainWindow : Window
         var accent = Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
         var palette = new Palette(theme, dark, accent) { MarksSecrets = settings.ProtectsSecrets };
         SourceStyle.Palette = palette;
+        SourceStyle.Family = settings.ViewerFont;
         SourceStyle.NotifyChanged();
         _left.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
         _right.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
@@ -340,6 +342,11 @@ public sealed partial class MainWindow : Window
                     box.SelectAll();
                     return;
             }
+        }
+        if (id == CommandId.CustomizeToolbar)
+        {
+            ShowCustomizeToolbar();
+            return;
         }
         await _workspace.Execute(id);
         if (id is CommandId.SwitchPanel or CommandId.NextTab or CommandId.PreviousTab or CommandId.NewTab or CommandId.CloseTab
@@ -708,64 +715,12 @@ public sealed partial class MainWindow : Window
                 }
             }
         }
-        foreach (var (id, buttons) in _toolbarButtons)
-        {
-            foreach (var button in buttons)
-            {
-                button.IsEnabled = _workspace.CanExecute(id);
-                if (button is Avalonia.Controls.Primitives.ToggleButton toggle)
-                {
-                    toggle.IsChecked = _workspace.IsChecked(id);
-                }
-            }
-        }
+        _toolbar.UpdateStates();
     }
 
     private static bool IsToggle(CommandId id) => id is CommandId.ToggleHidden or CommandId.SortByName or CommandId.SortByExtension
         or CommandId.SortByDate or CommandId.SortBySize or CommandId.ToggleOutput or CommandId.ToggleTypeIntoCommandLine
         or CommandId.ToggleToolbar or CommandId.QuickFilter;
-
-    private Control BuildToolbar()
-    {
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Margin = new Thickness(4, 2) };
-        void Add(CommandId id, string symbol, bool toggle = false)
-        {
-            Control button = toggle
-                ? new Avalonia.Controls.Primitives.ToggleButton { Content = symbol, Padding = new Thickness(8, 2), Focusable = false }
-                : new Button { Content = symbol, Padding = new Thickness(8, 2), Focusable = false };
-            var info = Commands.Info(id);
-            ToolTip.SetTip(button, info.Gesture is { } g ? $"{info.Title}  ({Commands.Describe(g)})" : info.Title);
-            if (button is Button plain)
-            {
-                plain.Click += (_, _) => _ = Run(id);
-            }
-            else if (button is Avalonia.Controls.Primitives.ToggleButton t)
-            {
-                t.Click += (_, _) => _ = Run(id);
-            }
-            if (!_toolbarButtons.TryGetValue(id, out var list))
-            {
-                _toolbarButtons[id] = list = [];
-            }
-            list.Add(button);
-            bar.Children.Add(button);
-        }
-        Add(CommandId.Back, "◀");
-        Add(CommandId.Forward, "▶");
-        Add(CommandId.Parent, "▲");
-        Add(CommandId.Refresh, "⟳");
-        Add(CommandId.GoHome, "⌂");
-        bar.Children.Add(new Border { Width = 10 });
-        Add(CommandId.ToggleHidden, "◐", toggle: true);
-        Add(CommandId.QuickFilter, "⧩", toggle: true);
-        Add(CommandId.NewTab, "＋");
-        bar.Children.Add(new Border { Width = 10 });
-        Add(CommandId.NewFolder, "📁");
-        Add(CommandId.OpenTerminalHere, ">_");
-        Add(CommandId.Bookmarks, "★");
-        Add(CommandId.Settings, "⚙");
-        return bar;
-    }
 
     /// <summary>
     /// A tab dragged along its bar is reordered; onto the other panel's bar it

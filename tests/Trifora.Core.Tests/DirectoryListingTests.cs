@@ -82,4 +82,35 @@ public class DirectoryListingTests
 
         Assert.Equal(["a-dir", "b-dir", "big", "small"], descending.Select(i => i.Name));
     }
+
+    [Fact]
+    public void Sorting_by_collation_keys_gives_the_order_of_the_names_compared()
+    {
+        string[] names =
+        [
+            "file10.txt", "File2.txt", "file2.TXT", "èlite.md", "elite.md", "Élite.md", "zeta", "Zeta.b", "a1b2", "a1b10",
+            "x.tar.gz", "x.tar.bz2", ".env", "_under", "-dash", "100", "20", "Ä.txt", "a.txt", "ß", "ss",
+        ];
+        var items = names.Select((name, i) => new FileItem { Path = name, Name = name, IsDirectory = i % 5 == 0, Size = i * 7 % 3 }).ToList();
+        foreach (var key in new[] { SortKey.Name, SortKey.Extension, SortKey.Size })
+        {
+            var sorted = DirectoryListing.Sort(items, new FileSortOrder(key)).ToList();
+            for (var i = 1; i < sorted.Count; i++)
+            {
+                var (a, b) = (sorted[i - 1], sorted[i]);
+                if (a.IsDirectory != b.IsDirectory)
+                {
+                    Assert.True(a.IsDirectory);
+                    continue;
+                }
+                var primary = key switch
+                {
+                    SortKey.Extension when !a.IsDirectory => DirectoryListing.CompareNames(a.Extension, b.Extension),
+                    SortKey.Size when !a.IsDirectory => a.Size.CompareTo(b.Size),
+                    _ => 0,
+                };
+                Assert.True(primary < 0 || (primary == 0 && DirectoryListing.CompareNames(a.Name, b.Name) <= 0), $"{a.Name} before {b.Name} by {key}");
+            }
+        }
+    }
 }

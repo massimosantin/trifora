@@ -344,6 +344,7 @@ public sealed class FunctionKeyBar : Grid
     private readonly Workspace _workspace;
     private readonly List<(int Key, Button Button)> _buttons = [];
     private KeyModifiers _modifiers;
+    private bool _labelled;
 
     public FunctionKeyBar(Workspace workspace)
     {
@@ -458,6 +459,12 @@ public sealed class FunctionKeyBar : Grid
     {
         // Command and Control leave the labels alone, as in Bifora.
         modifiers &= KeyModifiers.Shift | KeyModifiers.Alt;
+        // Every key goes by here, twice: the labels are made again only when they change.
+        if (_labelled && modifiers == _modifiers)
+        {
+            return;
+        }
+        _labelled = true;
         _modifiers = modifiers;
         foreach (var (key, button) in _buttons)
         {

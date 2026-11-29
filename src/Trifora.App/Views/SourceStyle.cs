@@ -22,7 +22,10 @@ public static class SourceStyle
 
     public static void NotifyChanged() => Changed?.Invoke();
 
-    public static FontFamily Font => new(MainWindow.DefaultMonospace());
+    /// <summary>The family chosen in Settings → Appearance → Fonts; null for the system's fixed-width one.</summary>
+    public static string? Family { get; set; }
+
+    public static FontFamily Font => new(string.IsNullOrWhiteSpace(Family) ? MainWindow.DefaultMonospace() : Family);
 
     public static IBrush Brush(SyntaxKind kind) => Palette.Brush(kind switch
     {

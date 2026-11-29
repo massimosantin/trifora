@@ -293,6 +293,21 @@ public static class ThemeLibrary
         };
     }
 
+    /// <summary>
+    /// The colour of a new rule: one that reads well on the background of the
+    /// theme, blue on a light one, orange on a dark one, in each appearance.
+    /// </summary>
+    public static ThemeColor NewRuleColor(Theme theme)
+    {
+        static string Pick(string? hex, bool dark)
+        {
+            var isDark = hex is not null && ThemeColor.Components(hex) is { } c ? 0.299 * c.Red + 0.587 * c.Green + 0.114 * c.Blue < 0.5 : dark;
+            return isDark ? "#FFAA55" : "#0066CC";
+        }
+        var background = theme.Color(ThemeRole.PanelBackground);
+        return new ThemeColor(Pick(background?.Light, dark: false), Pick(background?.Dark, dark: true));
+    }
+
     /// <summary><paramref name="name"/>, or "name 2", "name 3"… when it is taken.</summary>
     public static string UniqueName(string name, IEnumerable<Theme> themes)
     {

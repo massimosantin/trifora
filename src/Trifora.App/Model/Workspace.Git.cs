@@ -126,6 +126,9 @@ public sealed partial class Workspace
         return monitor;
     }
 
+    /// <summary>How many repositories are followed now: one per repository a panel or a window shows.</summary>
+    internal int GitMonitorCount => _monitors.Count;
+
     internal void Release(GitRepositoryMonitor? monitor)
     {
         if (monitor is null)

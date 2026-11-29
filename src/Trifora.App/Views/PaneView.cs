@@ -260,19 +260,16 @@ public sealed partial class PaneView : DockPanel
             return pending;
         }
         var formatter = _workspace.Formatter;
-        var entries = _panel.Items.Where(i => !i.IsParentEntry).ToList();
-        long Size(FileItem item) => _panel.SizeOf(item) ?? 0;
-        var total = entries.Sum(Size);
+        // Counted by the panel once per change, not at every move of the cursor.
+        var summary = _panel.Summary;
         string text;
-        var marked = entries.Where(_panel.IsMarked).ToList();
-        if (marked.Count == 0)
+        if (summary.Marked == 0)
         {
-            var folders = entries.Count(i => i.IsNavigable);
-            text = L("%d file, %d cartelle — %@", entries.Count - folders, folders, formatter.Size(total));
+            text = L("%d file, %d cartelle — %@", summary.Files, summary.Folders, formatter.Size(summary.Size));
         }
         else
         {
-            text = L("Selezionati %d di %d — %@ di %@", marked.Count, entries.Count, formatter.Size(marked.Sum(Size)), formatter.Size(total));
+            text = L("Selezionati %d di %d — %@ di %@", summary.Marked, summary.Files + summary.Folders, formatter.Size(summary.MarkedSize), formatter.Size(summary.Size));
         }
         if (_freeSpace is { } free)
         {
@@ -280,8 +277,7 @@ public sealed partial class PaneView : DockPanel
         }
         if (_panel.Tab.Filter.Trim().Length > 0)
         {
-            var hidden = _panel.AllItems.Count(i => !i.IsParentEntry) - entries.Count;
-            text = L("Filtro «%@»: %d nascosti", _panel.Tab.Filter, hidden) + "  ·  " + text;
+            text = L("Filtro «%@»: %d nascosti", _panel.Tab.Filter, summary.Filtered) + "  ·  " + text;
         }
         text += GitStatusSuffix();
         return text;

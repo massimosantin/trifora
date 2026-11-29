@@ -1,0 +1,228 @@
+using System.Runtime.CompilerServices;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Trifora.App.Model;
+using Trifora.App.Views;
+
+namespace Trifora.App.Tests;
+
+/// <summary>
+/// Bifora's TESTING.md, 16. Robustness, R-07: a long session with tabs on
+/// changing folders keeps its memory. What a closed tab or window held
+/// (watchers, monitors of git, handlers of the panels and of the viewer's
+/// style) goes with it: the tests open and close many, then count what is
+/// left and check that the closed ones can be collected.
+/// </summary>
+[Collection(nameof(LongSession))]
+public class LongSessionTests
+{
+    /// <summary>Lets the dispatcher, the renderer and the timers of the closed windows finish, then collects.</summary>
+    private static async Task Collect()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(100);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        GC.Collect();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenAndCloseTab(FilePanel panel, string directory)
+    {
+        panel.NewTab(directory);
+        var tab = panel.Tab;
+        panel.CloseTab(panel.SelectedIndex);
+        return new WeakReference(tab);
+    }
+
+    [AvaloniaFact]
+    public async Task Closed_tabs_are_kept_twenty_at_most_however_they_were_closed()
+    {
+        using var bench = new Bench(b =>
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                b.Dir($"left/d{i}");
+            }
+        });
+        var panel = bench.Left;
+        var first = OpenAndCloseTab(panel, bench.PathOf("left/d0"));
+        for (var i = 0; i < 200; i++)
+        {
+            panel.NewTab(bench.PathOf($"left/d{i % 10}"));
+            if (i % 3 == 0)
+            {
+                panel.CloseTab(panel.SelectedIndex);
+            }
+            else if (i % 3 == 1)
+            {
+                panel.CloseOtherTabs(panel.SelectedIndex);
+            }
+            else
+            {
+                panel.SelectTab(0);
+                panel.CloseTabsToTheRight(0);
+            }
+            Assert.True(panel.ClosedTabs.Count <= FilePanel.MaximumClosedTabs, $"{panel.ClosedTabs.Count} closed tabs kept");
+        }
+        Assert.True(panel.ReopenClosedTab());
+        await Collect();
+        Assert.False(first.IsAlive, "A tab closed long ago is still held");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference? Watcher(FilePanel panel) =>
+        typeof(FilePanel).GetField("_watcher", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(panel) is { } watcher
+            ? new WeakReference(watcher)
+            : null;
+
+    [AvaloniaFact]
+    public async Task Each_folder_left_lets_its_watcher_go()
+    {
+        using var bench = new Bench(b =>
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                b.Dir($"left/d{i}");
+            }
+        });
+        var panel = bench.Left;
+        var watchers = new List<WeakReference>();
+        for (var i = 0; i < 40; i++)
+        {
+            if (i % 2 == 0)
+            {
+                panel.Navigate(bench.PathOf($"left/d{i % 10}"));
+            }
+            else
+            {
+                panel.NewTab(bench.PathOf($"left/d{(i + 3) % 10}"));
+            }
+            // The watcher starts in the background.
+            await Bench.WaitFor(() => Watcher(panel)?.Target is FileSystemWatcher { Path: var path } && path == panel.Directory);
+            watchers.Add(Watcher(panel)!);
+        }
+        var last = watchers[^1];
+        watchers.RemoveAt(watchers.Count - 1);
+        await Collect();
+        Assert.All(watchers, w => Assert.False(w.IsAlive, "The watcher of a folder left is still there"));
+        Assert.True(last.IsAlive);
+    }
+
+    [AvaloniaFact]
+    public async Task Panels_of_closed_windows_leave_no_handlers_behind()
+    {
+        using var bench = new Bench(b => b.File("left/notes.txt", "one\ntwo\n"));
+        var workspace = bench.Workspace;
+        var baseline = Handlers(workspace);
+        var styleBaseline = StyleHandlers();
+        var windows = new List<WeakReference>();
+        var main = new MainWindow(workspace);
+        main.Show();
+        Dispatcher.UIThread.RunJobs();
+        var withMain = Handlers(workspace);
+        for (var i = 0; i < 10; i++)
+        {
+            windows.Add(OpenAndClose(() => ViewerWindow.Show(workspace, main, new ViewRequest(bench.PathOf("left/notes.txt"), "notes.txt"))));
+            windows.Add(OpenAndClose(() => CompareWindow.Show(workspace, main, new CompareRequest(bench.PathOf("left/notes.txt"), bench.PathOf("left/notes.txt"), "a", "b"))));
+            windows.Add(OpenAndClose(() =>
+            {
+                var settings = new SettingsWindow(workspace, () => { });
+                settings.Show(main);
+                return settings;
+            }));
+            windows.Add(OpenAndClose(() =>
+            {
+                var customize = new CustomizeToolbarWindow(main.Toolbar);
+                customize.Show(main);
+                return customize;
+            }));
+        }
+        // The keyboard back where it was: the last window closed is no longer its focus.
+        main.Activate();
+        main.FocusActivePanel();
+        Assert.Equal(withMain, Handlers(workspace));
+        Assert.Equal(styleBaseline, StyleHandlers());
+        main.Close();
+        await Collect();
+        Assert.All(windows, w => Assert.False(w.IsAlive, (w.Target as Window)?.GetType().Name + " is still held"));
+        Assert.True(baseline <= Handlers(workspace));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference OpenAndClose(Func<Window> open)
+    {
+        var window = open();
+        Dispatcher.UIThread.RunJobs();
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        return new WeakReference(window);
+    }
+
+    /// <summary>How many handlers the workspace's Changed and its panels' have.</summary>
+    private static int Handlers(Workspace workspace) =>
+        Count(workspace, "Changed") + Count(workspace.Left, "Changed") + Count(workspace.Right, "Changed");
+
+    private static int StyleHandlers() =>
+        (typeof(SourceStyle).GetField("Changed", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as Delegate)?.GetInvocationList().Length ?? 0;
+
+    private static int Count(object owner, string name) =>
+        (owner.GetType().GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)?.GetValue(owner) as Delegate)?.GetInvocationList().Length ?? 0;
+
+    [AvaloniaFact]
+    public async Task Git_is_followed_only_for_the_repositories_shown()
+    {
+        using var bench = new Bench(b =>
+        {
+            GitBench.Require();
+            for (var i = 0; i < 8; i++)
+            {
+                b.File($"left/repo{i}/file.txt", "x");
+                b.G($"left/repo{i}", "init", "-q");
+            }
+        });
+        var workspace = bench.Workspace;
+        var panel = bench.Left;
+        for (var round = 0; round < 3; round++)
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                panel.Navigate(bench.PathOf($"left/repo{i}"));
+                await GitBench.Ready(bench, panel);
+                Assert.Equal(1, workspace.GitMonitorCount);
+            }
+        }
+        // The same repository in both panels: one monitor.
+        bench.Right.Navigate(bench.PathOf("left/repo7"));
+        Assert.Equal(1, workspace.GitMonitorCount);
+
+        var main = new MainWindow(workspace);
+        main.Show();
+        for (var i = 0; i < 5; i++)
+        {
+            await workspace.Execute(CommandId.GitStatus);
+            Dispatcher.UIThread.RunJobs();
+            foreach (var owned in main.OwnedWindows.ToList())
+            {
+                owned.Close();
+            }
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.Equal(1, workspace.GitMonitorCount);
+
+        panel.Navigate(bench.PathOf("left"));
+        bench.Right.Navigate(bench.PathOf("right"));
+        // The status window's session ends with the window, so nothing follows git any more.
+        Assert.Equal(0, workspace.GitMonitorCount);
+        main.Close();
+    }
+}
+
+/// <summary>Tests that count handlers and collect garbage run alone.</summary>
+[CollectionDefinition(nameof(LongSession), DisableParallelization = true)]
+public class LongSession;
