@@ -61,6 +61,9 @@ public sealed class AppSettings
     public string WindowsShell { get; set; } = "powershell";
     public string SettingsPage { get; set; } = "";
 
+    // Tools
+    public bool CleanupIncludesDerivedData { get; set; }
+
     public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
 
     /// <summary>The folder that keeps Trifora's settings on this system.</summary>

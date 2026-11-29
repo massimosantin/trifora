@@ -13,6 +13,7 @@ public enum UiRequest
     FocusCommandLine, FocusPanel, ShowQuickFilter, LeftVolumes, RightVolumes, RecentFolders, Bookmarks,
     Settings, ManageBookmarks, Quit, About, Shortcuts, ToggleToolbar, OutputChanged, SettingsChanged,
     FindFiles, SearchInFiles, SynchronizeFolders,
+    MultiRename, Checksums, DiskUsage, CleanUpBuildFolders, ChangeAttributes,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>
@@ -155,7 +156,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
         CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
         CommandId.GoApplications => OperatingSystem.IsMacOS(),
-        _ => true,
+        _ => CanExecuteTool(id),
     };
 
     /// <summary>Is the command checked in its menu: the sort order, hidden files…</summary>
@@ -428,6 +429,10 @@ public sealed partial class Workspace : IDisposable
                 break;
             case CommandId.SynchronizeFolders:
                 Requested?.Invoke(UiRequest.SynchronizeFolders);
+                break;
+            case CommandId.MultiRename or CommandId.Checksums or CommandId.DiskUsage or CommandId.CleanUpBuildFolders
+                or CommandId.ChangeAttributes or CommandId.MakeSymbolicLink or CommandId.ToggleExecutable:
+                await ExecuteTool(id);
                 break;
             case CommandId.Settings:
                 Requested?.Invoke(UiRequest.Settings);
