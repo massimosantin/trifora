@@ -65,6 +65,9 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Applications | ⌥⌘A | — | macOS only |
 | Disk Root | ⌘/ | Ctrl+\ | Total Commander's |
 | Go to Folder | ⇧⌘G | Ctrl+Shift+G | |
+| Connect to SFTP Server | ⌃⌘K | Ctrl+N | Total Commander's New FTP Connection |
+| Open Docker Container | — | — | As in Bifora |
+| Disconnect from Server | — | — | Trifora's own; Total Commander's Ctrl+Shift+F is Search in Files here |
 | Recent Folders | ⌥↓ | Alt+↓ | Total Commander's folder history |
 | Bookmarks | ⌃D | Ctrl+D | Total Commander's hotlist |
 | Add to Bookmarks | ⌘D | Ctrl+Shift+B | Ctrl+D shows the bookmarks; Ctrl+Shift+D goes to the desktop |
@@ -145,3 +148,33 @@ Shift+↓, which marks too.
   changed on Linux; giving files to another user or to a group one is not
   in shows the error in the window, rather than asking for an
   administrator's password as Bifora does on macOS. Finder tags are left out.
+- **SFTP and containers.** (Decided 2026-11-29.) Bifora drives the ssh and
+  sftp of macOS through a master connection (ControlMaster), which the
+  OpenSSH of Windows does not have. Trifora talks SSH and SFTP itself with
+  SSH.NET (MIT), the same on the three systems. It reads `~/.ssh/config` as
+  ssh does for Host (with patterns), HostName, User, Port, IdentityFile,
+  UserKnownHostsFile, StrictHostKeyChecking, HostKeyAlias and Include;
+  Match blocks are not followed, ProxyJump and ProxyCommand are not
+  supported, nor are the ssh agent and host certificates. Keys without a
+  passphrase are tried first (those named, else `id_ed25519`, `id_ecdsa`,
+  `id_rsa`), then each one with a passphrase, then a password, asked only
+  when the server wants it. The server's key is checked against
+  `~/.ssh/known_hosts` (plain, `[host]:port` and hashed names); a new one is
+  shown with its fingerprint and, once accepted, added to the file as ssh
+  does; a changed one is refused. Passwords and passphrases are kept in
+  memory until Trifora quits or Disconnect, never written anywhere: there
+  is no Keychain on the three systems alike, so there is no "Remember in
+  the Keychain". Copies show their progress within each file too. Before
+  files go to a server, those whose names say they hold secrets are named;
+  Bifora also reads small files for keys and tokens. Containers are
+  reached through the `docker` or `podman` found in PATH or where Docker
+  Desktop, OrbStack, Rancher Desktop, Podman and Homebrew put them
+  (`C:\Program Files\Docker` and `C:\Program Files\RedHat\Podman` on
+  Windows); without either the Containers section is not there. Trifora
+  adds Disconnect from Server, which closes the connection and brings the
+  panel back to its last local folder, and takes `sftp://` and `docker://`
+  addresses in Go to Folder and on the command line (alone or after `cd`).
+  As in Bifora, F5 and F6 with a server on a side ask to confirm the copy
+  into the other panel's folder rather than for a destination to type, and
+  commands typed with a server in the panel run in the home folder here.
+  Bonjour's list of servers and Connect to Server for SMB are macOS only.
