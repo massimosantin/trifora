@@ -149,8 +149,37 @@ Shift+↓, which marks too.
 - **Themes and colours** are edited as `#RRGGBB` values, without a colour
   picker, on one Appearance page instead of Bifora's four.
 - **Volumes**: the startup disk and `/Volumes` on macOS; drives on Windows;
-  `/`, `/media`, `/run/media` and `/mnt` on Linux. Cloud drives and network
-  servers come later.
+  `/`, `/media`, `/run/media` and `/mnt` on Linux. Cloud drives and servers:
+  the next point.
+- **Cloud drives and the network** (decided 2026-11-29). The dropdown has
+  Bifora's sections, Volumes, Cloud, Favourites, Network, then SFTP and
+  Containers, and names the cloud drive or the share the panel is in rather
+  than the disk under it. Cloud: on macOS as Bifora, iCloud Drive and the
+  folders of `~/Library/CloudStorage`; on Windows iCloud Drive
+  (`%USERPROFILE%\iCloudDrive`), OneDrive (the variables `OneDrive`,
+  `OneDriveConsumer`, `OneDriveCommercial`), Dropbox (the folders of its
+  `info.json`) and the drive Google Drive for desktop makes (by its label);
+  on Linux Dropbox (`~/.dropbox/info.json`, else `~/Dropbox`), the Google
+  Drive and OneDrive accounts GNOME mounts with gvfs, and rclone's mounts.
+  Network, the servers found when the list opens, shown the next time it
+  opens: on macOS Bonjour's SMB servers (`dns-sd -B`, a few seconds), this
+  Mac left out; on Linux the SMB servers of gvfs's `network:///` (`gio
+  list`), and the shares mounted by gvfs, which the volumes do not list; on
+  Windows the shares it reconnects as network drives (`HKCU\Network`) and
+  those of the folders visited lately; no browsing of the network
+  (NetBIOS is gone from Windows 11). Connect to Server…, only in the
+  dropdown as in Bifora (no key), takes `smb://server/share`,
+  `server/share` and `\\server\share` alike, an `sftp://` address too, and
+  refuses nonsense with a beep. Connecting, the system asks for the
+  password in its own window and Trifora never sees it: on macOS, as
+  Bifora, the address is opened (`open smb://…`) and the volume that mounts
+  is shown; on Windows the share's own path (`\\server\share`), and when
+  it cannot be reached `WNetAddConnection2` asks for a name and a password
+  (no `net use` with passwords); on Linux `gio mount`, and when it wants a
+  password the file manager is given the address, asks for it and mounts;
+  the panel then goes to `/run/user/<uid>/gvfs/smb-share:server=…,share=…`.
+  Windows and Linux only connect to SMB, and need the share: a server of
+  the list without one opens Connect to Server with the server written.
 - **The tools.** Multi-Rename and Change Attributes are modal windows
   where Bifora has sheets. Xcode's DerivedData is offered on macOS only. Make Executable or Not is dimmed on
   Windows, which has no executable bit. Make Symbolic Link on Windows needs
@@ -159,8 +188,12 @@ Shift+↓, which marks too.
   Linux, the read-only, hidden, system and archive attributes on Windows;
   dates are typed as `yyyy-MM-dd HH:mm:ss`; the date of creation cannot be
   changed on Linux; giving files to another user or to a group one is not
-  in shows the error in the window, rather than asking for an
-  administrator's password as Bifora does on macOS. Finder tags are left out.
+  in asks for an administrator's password, as Bifora does, in the system's
+  window: on macOS `chown` through `osascript … with administrator
+  privileges`, on Linux through `pkexec` and the desktop's polkit agent;
+  the rest is applied first, and when the password is cancelled the window
+  says "Owner and group not changed: cancelled". On Windows Change
+  Attributes has no owner and group. Finder tags are left out.
 - **Agents (MCP).** The same seven tools and schemas as Bifora, under the
   name `trifora`, so the two apps can be registered side by side. The way
   between `Trifora --mcp` and the app is a Unix domain socket, never TCP:
@@ -181,7 +214,14 @@ Shift+↓, which marks too.
   whose window was active last (Bifora first asks macOS which app is in
   front), and opens a new one, not tied to the terminal, when none runs:
   through LaunchServices for an app bundle, `setsid` or `nohup` otherwise.
-  Folders dropped on the Dock icon or given to `open -a` are not handled yet.
+  Folders dropped on the Dock icon or given to `open -a Trifora` arrive as
+  Avalonia's file activation and open each in a new tab of the active
+  panel, as with the command; the bundle's `Info.plist` must declare
+  folders among its document types (`CFBundleDocumentTypes` with
+  `LSItemContentTypes` `public.folder`, role Viewer, rank None) for the
+  Dock to take them. On Windows and Linux a folder given to the program
+  (Open With, the `%F` of `packaging/linux/trifora.desktop`) is the
+  command's first argument, and goes to the Trifora running.
 - **Copy as Context** writes paths with `/` on every system, as git does,
   and finds the files of a repository with `git ls-files`. As in Bifora,
   it asks before files with secrets go to a language model, offering to
@@ -229,8 +269,9 @@ Shift+↓, which marks too.
   Windows are those that work there (Visual Studio Code, `fc.exe`).
 - **Secrets**: the question comes, as in Bifora, before packing files,
   copying them as context, sending them to a server and staging them in git
-  (`Workspace.AskAboutSecrets`). The tooltip on a secret's name in the
-  panel is not there yet.
+  (`Workspace.AskAboutSecrets`). The name of a secret has its colour also
+  when the file is hidden (`.env`), and a tooltip that says why, as in
+  Bifora; neither when the protection is off.
 - **Go to File** is a small window of its own over the main one, which
   closes when it loses the keyboard, where Bifora has a panel floating
   over its window. In a repository it lists the files `git ls-files` gives
@@ -280,4 +321,4 @@ Shift+↓, which marks too.
   As in Bifora, F5 and F6 with a server on a side ask to confirm the copy
   into the other panel's folder rather than for a destination to type, and
   commands typed with a server in the panel run in the home folder here.
-  Bonjour's list of servers and Connect to Server for SMB are macOS only.
+  For SMB servers and Connect to Server see "Cloud drives and the network".
