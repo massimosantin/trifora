@@ -71,6 +71,12 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Settings | ⌘, | Ctrl+, | |
 | Quit | ⌘Q | Ctrl+Q, Alt+F4 | |
 | Keyboard Shortcuts | Help menu | F1 | |
+| Git: Stage / Unstage | ⌃S / ⌃U | Alt+Shift+S / Alt+Shift+U | Ctrl+S is the quick filter, Ctrl+U swaps the panels; Ctrl+Shift+U is IBus's Unicode input on Linux |
+| Git: Commit… | ⇧⌘K | Ctrl+Shift+K | |
+| Git: Status | ⌃T | Alt+Shift+I | Ctrl+T opens a tab, Alt+Shift+T a terminal |
+| Git: Show Diff | ⌥F3 | Alt+F3 | |
+| Git: Show Changed Files | ⌃G | Alt+Shift+G | As the other Git commands |
+| Git: Show History | ⌃L | Alt+Shift+L | Ctrl+L is the command line |
 
 In the viewer, on macOS Bifora's keys: F3, Esc or ⌘W close it, ⌘1 – ⌘3
 change the mode, ⌘F finds, ⌘G and ⇧⌘G find again, ⌘L goes to a line, ⌘R
@@ -134,9 +140,7 @@ Shift+↓, which marks too.
   `/`, `/media`, `/run/media` and `/mnt` on Linux. Cloud drives and network
   servers come later.
 - **The tools.** Multi-Rename and Change Attributes are modal windows
-  where Bifora has sheets. Clean Up Build Folders does not look for files Git keeps in a build
-  folder, so such a folder is listed and ticked like the others; Xcode's
-  DerivedData is offered on macOS only. Make Executable or Not is dimmed on
+  where Bifora has sheets. Xcode's DerivedData is offered on macOS only. Make Executable or Not is dimmed on
   Windows, which has no executable bit. Make Symbolic Link on Windows needs
   Developer Mode or an administrator, otherwise it shows the error. Change
   Attributes edits the permission bits and the octal digits on macOS and
@@ -145,3 +149,19 @@ Shift+↓, which marks too.
   changed on Linux; giving files to another user or to a group one is not
   in shows the error in the window, rather than asking for an
   administrator's password as Bifora does on macOS. Finder tags are left out.
+- **Git.** Trifora runs the `git` on the PATH (`git.exe` on Windows; on
+  macOS first Bifora's places: the developer tools in use, Homebrew,
+  `/usr/local`, never the `/usr/bin` stub). Without git the Git column and
+  the menu are simply not there or dimmed. The state follows the files
+  through a FileSystemWatcher where Bifora has FSEvents; on Linux, past the
+  limit of inotify watches, it follows the refreshes of the panels and the
+  commands. The history of a repository (Ctrl+L, Alt+Shift+L) opens in a
+  window of its own rather than in a panel: Return opens a commit as a
+  folder in the panel beside, Option+F3 (Alt+F3) shows its differences;
+  ".." at the top of a commit goes to the folder of the archives, not back
+  to the history (Back does). A new repository's `.gitignore` leaves out
+  `.DS_Store` on macOS, `Thumbs.db` and `desktop.ini` on Windows,
+  `.directory` on Linux. View → Highlight Changes from Now keeps its title
+  and is ticked while a moment is marked. Not yet: the question about
+  secrets before staging (it comes with the secrets of wave 3), and the Git
+  buttons of the toolbar.
