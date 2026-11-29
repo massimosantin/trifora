@@ -68,6 +68,51 @@ public sealed class FilePanel : IDisposable
             Tabs.Add(new PanelTab(Paths.Home));
         }
         SelectedIndex = Math.Clamp(selected, 0, Tabs.Count - 1);
+        // First of the handlers: what the status line counts is counted again
+        // after any change but a move of the cursor.
+        Changed += () =>
+        {
+            if (!_cursorMoveOnly)
+            {
+                _summary = null;
+            }
+        };
+    }
+
+    /// <summary>What the status line says of the rows shown, counted once per change.</summary>
+    public PanelSummary Summary => _summary ??= Summarize();
+
+    private PanelSummary? _summary;
+    private bool _cursorMoveOnly;
+
+    private PanelSummary Summarize()
+    {
+        int files = 0, folders = 0, marked = 0;
+        long size = 0, markedSize = 0;
+        foreach (var item in _items)
+        {
+            if (item.IsParentEntry)
+            {
+                continue;
+            }
+            var itemSize = SizeOf(item) ?? 0;
+            size += itemSize;
+            if (item.IsNavigable)
+            {
+                folders++;
+            }
+            else
+            {
+                files++;
+            }
+            if (Tab.Marked.Contains(item.Name))
+            {
+                marked++;
+                markedSize += itemSize;
+            }
+        }
+        var all = _all.Count(i => !i.IsParentEntry);
+        return new PanelSummary(files, folders, size, marked, markedSize, all - files - folders);
     }
 
     public Side Side { get; }
@@ -380,11 +425,14 @@ public sealed class FilePanel : IDisposable
         }
         all.AddRange(sorted);
         _all = all;
-        var names = all.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
-        tab.Marked.IntersectWith(names);
-        foreach (var gone in tab.FolderSizes.Keys.Where(k => !names.Contains(k)).ToList())
+        if (tab.Marked.Count > 0 || tab.FolderSizes.Count > 0)
         {
-            tab.FolderSizes.Remove(gone);
+            var names = all.Select(i => i.Name).ToHashSet(StringComparer.Ordinal);
+            tab.Marked.IntersectWith(names);
+            foreach (var gone in tab.FolderSizes.Keys.Where(k => !names.Contains(k)).ToList())
+            {
+                tab.FolderSizes.Remove(gone);
+            }
         }
         ApplyFilter(cursorName);
     }
@@ -442,6 +490,11 @@ public sealed class FilePanel : IDisposable
                 {
                     if (generation == Volatile.Read(ref _watchGeneration))
                     {
+                        if (e is ErrorEventArgs)
+                        {
+                            // The watcher may have stopped: the refresh starts a new one.
+                            _rewatch = true;
+                        }
                         ScheduleRefresh();
                     }
                 }
@@ -498,13 +551,71 @@ public sealed class FilePanel : IDisposable
         {
             if (!t.IsCanceled && !_disposed)
             {
-                _post(() =>
-                {
-                    Refresh();
-                    Refreshed?.Invoke();
-                });
+                _post(RefreshInBackground);
             }
         }, TaskScheduler.Default);
+    }
+
+    private volatile bool _rewatch;
+    private int _listingGeneration;
+
+    /// <summary>
+    /// What the watcher saw: the folder is read again off the UI thread, so
+    /// that a folder of tens of thousands of files changing all the time
+    /// (a build, an install) does not hold up the keyboard; the rows are
+    /// replaced on the UI thread, cursor and marks kept. Anything but a
+    /// plain folder of this computer is read again as F2 would.
+    /// </summary>
+    private void RefreshInBackground()
+    {
+        var tab = Tab;
+        var directory = tab.Directory;
+        var rewatch = _rewatch;
+        _rewatch = false;
+        if (_disposed)
+        {
+            return;
+        }
+        if (rewatch || tab.Results is not null || InArchive || IsRemote || RemoteLocation.IsAddress(directory) || !System.IO.Directory.Exists(directory))
+        {
+            Refresh();
+            Refreshed?.Invoke();
+            return;
+        }
+        var generation = ++_listingGeneration;
+        var showHidden = ShowHidden;
+        var details = DetailColumns;
+        _ = Task.Run(() =>
+        {
+            IReadOnlyList<FileItem>? listed = null;
+            try
+            {
+                listed = DirectoryListing.Load(directory, showHidden, details.Count > 0 ? details : null);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                // Read again on the UI thread, which shows what went wrong.
+            }
+            _post(() =>
+            {
+                // Only the last reading counts; one for a folder or a tab left meanwhile is dropped.
+                if (_disposed || generation != _listingGeneration)
+                {
+                    return;
+                }
+                if (listed is not null && ReferenceEquals(tab, Tab) && tab.Results is null && !InArchive && !IsRemote
+                    && string.Equals(directory, tab.Directory, Paths.Comparison) && showHidden == ShowHidden && ReferenceEquals(details, DetailColumns))
+                {
+                    Error = null;
+                    Show(listed, CursorItem?.Name);
+                }
+                else if (ReferenceEquals(tab, Tab) && string.Equals(directory, tab.Directory, Paths.Comparison))
+                {
+                    Refresh();
+                }
+                Refreshed?.Invoke();
+            });
+        });
     }
 
     // Folders of servers and containers: listed by the workspace (Workspace.Remote.cs) in the background
@@ -618,7 +729,15 @@ public sealed class FilePanel : IDisposable
         }
         Cursor = Math.Clamp(row, 0, _items.Count - 1);
         Tab.CursorName = CursorItem?.Name;
-        Changed?.Invoke();
+        _cursorMoveOnly = true;
+        try
+        {
+            Changed?.Invoke();
+        }
+        finally
+        {
+            _cursorMoveOnly = false;
+        }
     }
 
     public void SetCursor(string name)
@@ -974,6 +1093,9 @@ public sealed class FilePanel : IDisposable
         _refreshDelay?.Cancel();
     }
 }
+
+/// <summary>The counts of a panel's status line: rows shown, marked ones, and those the quick filter hides.</summary>
+public sealed record PanelSummary(int Files, int Folders, long Size, int Marked, long MarkedSize, int Filtered);
 
 /// <summary>A folder of a server or a container to list in a panel.</summary>
 /// <param name="Quiet">A refresh: a failure is not shown.</param>

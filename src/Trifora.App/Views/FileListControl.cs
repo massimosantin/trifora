@@ -105,6 +105,11 @@ public sealed partial class FileListControl : Control
         get;
         set
         {
+            // Set again by the panel at every change: measured only when it is another.
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
             field = value;
             MeasureColumns();
             InvalidateVisual();
