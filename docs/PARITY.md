@@ -20,13 +20,13 @@ Decided on 2026-11-29:
   command line, toolbar and function-key bar, menus, settings (formats,
   language, terminal, themes and fonts), English and Italian, bookmarks,
   recent folders, quick filter, volumes and favourites.
-- **Wave 2, done, in review:** archives, find files, viewer and comparison of files,
+- **Wave 2, done:** archives, find files, viewer and comparison of files,
   comparing and synchronizing folders, multi-rename, search in files,
   checksums, disk space, change attributes, extra columns, drag and drop,
   operations in the background.
-- **Wave 3, later:** Git, SFTP, Docker, agents (MCP), project and personal
-  commands, Copy as Context, editor integration, secrets, Go to File,
-  Launch Agent Here, the `bifora` command.
+- **Wave 3, done, in review:** Git, SFTP, Docker, agents (MCP), project and
+  personal commands, Copy as Context, editor integration, secrets, Go to
+  File, Launch Agent Here, the `trifora` command (Bifora's `bifora`).
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora will update with Velopack), Customize Toolbar.
 
@@ -41,19 +41,19 @@ and Linux (see the notes).
 | 1. Launch and layout | L-01 – L-04 | done | Window, divider and toolbar restored; long paths cut at their start |
 | 2. Navigation | N-01 – N-06, N-08 – N-13 | done | Tested: N-02, N-03, N-05, N-09, N-10, N-11, N-12. N-07 (app bundles), N-14 – N-17 (Dock, Finder, new window): n/a |
 | 3. Marking files | M-01 – M-07 | done | Tested: all. Ctrl+click on Windows and Linux |
-| 4. Sorting and hidden files | V-01 – V-09 | done | Tested: V-01 – V-03, V-05 – V-08. V-09: in an archive the extra columns stay empty; histories come with Git (wave 3) |
+| 4. Sorting and hidden files | V-01 – V-09 | done | Tested: V-01 – V-03, V-05 – V-08. V-09: in an archive the extra columns stay empty; the history of Git opens in a window (see DECISIONS.md) |
 | 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 opens Trifora's viewer |
 | 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06, reordering. T-09, T-10 by mouse only |
 | 7. Locations dropdown | D-01 – D-03, D-05 | done | Volumes with free space, favourites. D-04 (cloud), D-06 – D-08 (network): later |
-| 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens Terminal, Windows Terminal or the desktop's terminal |
+| 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens the terminal of the settings |
 | 9. Toolbar | B-01, B-02, B-04 | done | B-03 (Customize Toolbar): n/a |
 | 12l4. Themes and fonts | TH-01 – TH-09 | partial | Themes, light/dark, duplicate, rename, delete, rules, import, export, fonts. Colours as #RRGGBB, one page instead of four |
-| 12s. Menus and help | H-01, H-02, H-04 | done | Menus hold the commands of waves 1 and 2. H-03, H-05, H-06: later |
-| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07, R-09 | partial | Without the items of wave 3 (Git, Copy as Context, My Commands) |
+| 12s. Menus and help | H-01, H-02, H-04 | done | Menus hold the commands of waves 1 – 3; a test checks no two commands share a key. H-03, H-05, H-06: later |
+| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07, R-09 | done | With Git, Copy as Context, Launch Agent Here and My Commands (wave 3); the Git submenu checked by hand |
 | 12u. Quick filter | Q-01 – Q-05 | done | Tested: Q-01, Q-02, Q-04 |
 | 12v. Recent folders | V-01 – V-03 | done | Tested: V-01 |
 | 13. Bookmarks | K-01 – K-07 | done | Tested: K-02 |
-| 14. Settings | P-01 – P-08, P-09 – P-13 | partial | P-01 – P-08 done. The terminal is the system's (Terminal, Windows Terminal, GNOME/KDE): no choice of terminal yet. P-14, P-15 (columns) done |
+| 14. Settings | P-01 – P-15 | done | P-09 – P-13: the choice of terminal on each system (wave 3), tested with a made-up computer of each system. P-14, P-15 (columns) done |
 | 15. Localisation | I-01 – I-03 | done | Texts and keys taken from Bifora's `Localizable.strings`; a test checks every text has its English. I-04, I-05: n/a |
 | 16. Robustness | R-01 – R-07 | partial | R-02, R-03, R-05, R-06 done; R-01 (tens of thousands of files) and R-07 (long sessions) not measured yet |
 
@@ -71,12 +71,37 @@ of the wave in their virtual machines.
 | 11. Drag and drop | G-01 – G-06 | done | Tested: G-01 – G-03, G-06 (what a drop does). Dragging to and from other applications by hand on macOS only so far |
 | 12. Find files | S-01 – S-14 | done | Tested: S-10 – S-13, and the search itself in the core |
 | 12b. Comparing and synchronizing folders | Y-01 – Y-10 | done | Tested: Y-01 – Y-03, and comparison and sync in the core |
-| 12c. Viewer and comparison of files | V-01 – V-09, C-01 – C-05 | done | Tested: V-01, V-02, V-04, V-05, V-07, V-09 (archive), C-01, C-03, C-04 (line endings), C-05. Pictures open in the viewer; F3 and F4 differ: see DECISIONS.md. V-09 for commits: wave 3 |
+| 12c. Viewer and comparison of files | V-01 – V-09, C-01 – C-05 | done | Tested: V-01, V-02, V-04, V-05, V-07, V-09 (archive), C-01, C-03, C-04 (line endings), C-05. Pictures open in the viewer; F3 and F4 differ: see DECISIONS.md. V-09 for commits: through the history of Git |
 | 12g. Multi-rename | M-01 – M-06 | done | Tested: all |
 | 12h. Search in Files | T-01 – T-05 | done | Tested in the core; F3 on a result opens the viewer at its line |
 | 12i. Checksums and utilities | K-01 – K-05 | done | Tested: all. Make Executable is dimmed on Windows |
-| 12n. Disk space | D-01 – D-07 | done | Tested: D-01 – D-06. Clean Up does not look at what Git keeps |
+| 12n. Disk space | D-01 – D-07 | done | Tested: D-01 – D-06. Clean Up leaves out the folders Git keeps files in (wave 3) |
 | 12x. Change attributes | A-01 – A-08 | partial | Tested: A-01 – A-07. A-08 (administrator's password): no; Finder tags: n/a |
+
+## Wave 3, by section of TESTING.md
+
+Status as of 2026-11-29. As for wave 2: "Tested" names the cases the
+automated tests cover. Run on macOS, Windows and Linux; tests that need
+git, sshd or docker skip where these are missing (Linux VM: no git;
+Windows: no sshd for the test server).
+
+| Section | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 12d. Recent changes and worktrees | R-01 – R-04, W-01 – W-05 | done | Tested: W-01, W-02, R-01, R-03 |
+| 12e. Copy as Context | X-01 – X-05 | done | Tested: all (X-04 in the core) |
+| 12f. Editor | E-00 – E-06 | done | Tested: E-02 – E-04; E-05 (Compare Files at the line) not yet. E-00: the agent's settings are on a page of their own. Editors of each system: see DECISIONS.md |
+| 12j. Go to File | J-01 – J-04 | done | Tested: J-01 – J-03. A window of its own rather than a panel over the window |
+| 12k. Launch Agent Here | A-01 – A-03 | done | Tested: A-01, A-02, in the terminal of the settings |
+| 12l. SFTP panels | F-01 – F-11 | done | Tested: F-01 – F-09, against a throwaway sshd on macOS and Linux. SSH.NET; no ssh-agent, ProxyJump or Keychain: see DECISIONS.md |
+| 12l2. Docker containers | DK-01 – DK-08 | done | Tested: DK-01 – DK-07, with Podman on macOS; skipped without docker or podman |
+| 12m. Secrets | Z-01 – Z-05 | partial | Tested: Z-02 – Z-05 (Copy as Context, packing, SFTP, git). Z-01: no tooltip on a secret's name yet |
+| 12o. Agents (MCP) | P-01 – P-09 | done | Tested: all (P-09 with a launcher made up for the test). Windows' socket and `.cmd` checked by the tests only |
+| 12p. Project commands | J-01 – J-05 | done | Tested: all. "In the Terminal" is a submenu, not Option held down |
+| 12q. Your own commands | U-01 – U-07 | done | Tested: U-01 – U-06; U-07 by the commands dimmed in archives |
+| 12r. Command line | L-01 – L-08 | partial | Tested: L-01 – L-05. L-06: the Trifora used last, not the one in front. L-07 (`open -a`, the Dock): no |
+| 12z. Compare with a branch or commit | B-01 – B-05 | done | Tested: B-01 – B-03 |
+| 12za. Resolve a merge conflict | MC-01 – MC-07 | done | Tested: MC-01 – MC-04 |
+| 17. Git | G-01 – G-63 | done | Tested: most of G-01 – G-59 in the app, more in the core. G-31, G-33: the history is a window. No Git buttons on the toolbar yet |
 
 ## Core, by file of BiforaCore
 
@@ -89,7 +114,7 @@ of the wave in their virtual machines.
 | `Bookmarks.swift` (with `FolderHistory`) | `Trifora.Core/Bookmarks.cs` | 1 | done | |
 | `TransferPlan.swift` | `Trifora.Core/TransferPlan.cs` | 1 | done | |
 | `FileOperation.swift` | `Trifora.Core/FileOperation.cs`, `FileNode.cs` | 1 | done | Trash in `Trifora.Platform`; no extended attributes |
-| `ShellCommand.swift` | `Trifora.Core/Shell.cs` | 1 | done | zsh, bash, fish, PowerShell, cmd. `TerminalApp` (choice of terminal): later |
+| `ShellCommand.swift` | `Trifora.Core/Shell.cs`, `TerminalApps.cs` | 1, 3 | done | zsh, bash, fish, PowerShell, cmd. The choice of terminal came with wave 3 |
 | `Places.swift` | `Trifora.Platform` (`Volumes`, `Favourites`) | 1 | partial | Volumes and favourites; cloud and network later |
 | `Themes.swift` | `Trifora.Core/Themes.cs` | 1 | done | Same JSON as Bifora |
 | `FileColumns.swift` | `Trifora.Core/FileColumns.cs` | 2 | done | |
@@ -99,13 +124,13 @@ of the wave in their virtual machines.
 | `TextDecoding.swift`, `LineIndex.swift`, `SyntaxHighlighter.swift`, `Markdown.swift`, `PrettyFormat.swift` | `Trifora.Core/TextDecoding.cs`, `LineIndex.cs`, `FileReader.cs`, `SyntaxHighlighter.cs`, `Markdown*.cs`, `PrettyFormat.cs`, `PropertyLists.cs` | 2 | done | Markdown and property lists read by Trifora's own code, checked against Foundation on thousands of files |
 | `TextDiff.swift`, `DirectoryComparison.swift`, `DirectorySync.swift` | `Trifora.Core/TextDiff.cs`, `DirectoryComparison.cs`, `DirectorySync.cs` | 2 | done | Myers' algorithm: where two alignments are equally short, it may choose another |
 | `MultiRename.swift`, `Checksums.swift`, `DiskUsage.swift`, `Attributes.swift` | `Trifora.Core/MultiRename.cs`, `Checksums.cs`, `DiskUsage.cs`, `Attributes.cs` | 2 | done | |
-| `FuzzyMatch.swift` | | 3 | later | Go to File |
-| `Git.swift`, `MergeConflicts.swift`, `RecentChanges.swift` | | 3 | later | |
-| `SFTP.swift`, `RemoteFileSystem.swift`, `Docker.swift` | | 3 | later | |
-| `MCP.swift`, `Agents.swift`, `ContextExport.swift` | | 3 | later | |
-| `ProjectCommands.swift`, `UserCommands.swift`, `Editors.swift` | | 3 | later | |
-| `Secrets.swift` | `Trifora.Core/SecretNames.cs` | 1, 3 | partial | Names only, for their colour; contents in wave 3 |
-| `LaunchArguments.swift`, `CommandLineTool.swift` | | 3 | later | The `bifora` command |
+| `FuzzyMatch.swift` | `Trifora.Core/FuzzyMatch.cs`, `ProjectFiles.cs` | 3 | done | Go to File |
+| `Git.swift`, `MergeConflicts.swift`, `RecentChanges.swift` | `Trifora.Core/Git.cs`, `MergeConflicts.cs`, `RecentChanges.cs` | 3 | done | The `git` of the PATH; Bifora's places of git on macOS |
+| `SFTP.swift`, `RemoteFileSystem.swift`, `Docker.swift` | `Trifora.Core/RemoteLocation.cs`, `RemoteFileSystem.cs`, `SshConfig.cs`, `Sftp.cs`, `Docker.cs` | 3 | done | SSH.NET instead of macOS's ssh and sftp: see DECISIONS.md |
+| `MCP.swift`, `Agents.swift`, `ContextExport.swift` | `Trifora.Core/MCP.cs`, `McpSocket.cs`, `Agents.cs`, `ContextExport.cs` | 3 | done | A Unix domain socket on the three systems |
+| `ProjectCommands.swift`, `UserCommands.swift`, `Editors.swift` | `Trifora.Core/ProjectCommands.cs`, `UserCommands.cs`, `Editors.cs`, `TerminalApps.cs`, `Programs.cs` | 3 | done | Editors and terminals of each system |
+| `Secrets.swift` | `Trifora.Core/SecretNames.cs`, `Secrets.cs` | 1, 3 | done | |
+| `LaunchArguments.swift`, `CommandLineTool.swift` | `Trifora.Core/LaunchArguments.cs`, `CommandLineTool.cs` | 3 | done | The `trifora` command: a link on macOS and Linux, a `.cmd` on Windows |
 | `Spotlight.swift` | | | n/a | |
 
 ## Decisions that differ from Bifora
