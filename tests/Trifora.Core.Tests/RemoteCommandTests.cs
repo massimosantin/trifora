@@ -97,6 +97,10 @@ public class RemoteCommandServerTests
         connection.Connect();
         Assert.True(connection.CheckCommands());
         Assert.True(connection.AcceptsCommands);
+        using (var sibling = (SftpConnection)connection.Sibling())
+        {
+            Assert.True(sibling.AcceptsCommands);
+        }
         server.File("remote/sub dir/a.txt", "a");
         var folder = server.RemotePath("remote");
 

@@ -281,6 +281,8 @@ public sealed class RemoteShell : IDisposable
 /// <remarks>As the <c>scriptLaunch</c> and <c>terminalLaunch</c> of Bifora's <c>RemoteFileSystem.swift</c>, with SSH.NET's exec channels instead of ssh.</remarks>
 public sealed partial class SftpConnection : IRemoteCommands
 {
+    private int _triedQuietly;
+
     /// <summary>Whether the server runs commands (one that offers only SFTP does not); null until asked. Shared with the siblings.</summary>
     public bool? AcceptsCommands
     {
@@ -330,6 +332,11 @@ public sealed partial class SftpConnection : IRemoteCommands
         if (AcceptsCommands is { } known)
         {
             return known;
+        }
+        // Once: a server that wants something typed is not tried again at every listing.
+        if (Interlocked.Exchange(ref _triedQuietly, 1) == 1)
+        {
+            return null;
         }
         try
         {
