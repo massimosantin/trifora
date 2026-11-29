@@ -224,6 +224,12 @@ public sealed partial class Workspace : IDisposable
             case CommandId.Edit:
                 Edit();
                 break;
+            case CommandId.View:
+                await View();
+                break;
+            case CommandId.CompareFiles:
+                await CompareFiles();
+                break;
             case CommandId.NewFolder:
                 await NewFolder();
                 break;

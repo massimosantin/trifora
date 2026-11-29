@@ -7,7 +7,7 @@ namespace Trifora.App.Model;
 public enum CommandId
 {
     // File
-    Open, Edit, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
+    Open, View, Edit, CompareFiles, NewFolder, NewFile, Copy, Move, Rename, Trash, TrashAlternate, Delete, DeleteAlternate,
     CopyPath, Reveal, Pack, PackWithPassword, Unpack, EnterArchive,
     // Edit
     CopyFiles, PasteFiles,
@@ -71,7 +71,9 @@ public static class Commands
     {
         // File
         yield return new(CommandId.Open, L("Apri"), G(Key.Down, Cmd), null);
+        yield return new(CommandId.View, L("Visualizza"), G(Key.F3), G(Key.F3));
         yield return new(CommandId.Edit, L("Modifica"), G(Key.F4), G(Key.F4));
+        yield return new(CommandId.CompareFiles, L("Confronta file"), G(Key.F3, Shift), G(Key.F3, Shift));
         yield return new(CommandId.NewFolder, L("Nuova cartella…"), G(Key.F7), G(Key.F7));
         yield return new(CommandId.NewFile, L("Nuovo file…"), G(Key.F4, Shift), G(Key.F4, Shift));
         yield return new(CommandId.Copy, L("Copia…"), G(Key.F5), G(Key.F5));
@@ -176,7 +178,7 @@ public static class Commands
         var separator = new SeparatorEntry();
         List<MenuEntry> file =
         [
-            C(CommandId.Open), separator, C(CommandId.Edit), separator,
+            C(CommandId.Open), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.CompareFiles), separator,
             C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
             new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),

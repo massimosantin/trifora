@@ -118,7 +118,7 @@ public class WindowTests
         var plain = Label(4);
         bar.Update(KeyModifiers.Shift);
         Assert.NotEqual(plain, Label(4));
-        Assert.False(((Button)bar.Children[1]).IsEnabled);
+        Assert.False(((Button)bar.Children[7]).IsEnabled);
         bar.Update(KeyModifiers.None);
         Assert.Equal(plain, Label(4));
         window.Close();

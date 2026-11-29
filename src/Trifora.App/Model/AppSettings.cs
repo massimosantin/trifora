@@ -58,6 +58,20 @@ public sealed class AppSettings
     public double CommandFontSize { get; set; } = 13;
     public string AppearancePage { get; set; } = "theme";
 
+    // Viewer and comparison
+    public bool ViewerColours { get; set; } = true;
+    public bool ViewerLineNumbers { get; set; } = true;
+    public bool ViewerWraps { get; set; }
+    public double ViewerFontSize { get; set; } = DefaultViewerFontSize;
+    public double ViewerWidth { get; set; } = 920;
+    public double ViewerHeight { get; set; } = 700;
+    public double CompareWidth { get; set; } = 1100;
+    public double CompareHeight { get; set; } = 720;
+
+    public const double DefaultViewerFontSize = 12;
+    public const double SmallestViewerFontSize = 8;
+    public const double LargestViewerFontSize = 32;
+
     // Lists
     public List<Dictionary<string, string>> Bookmarks { get; set; } = [];
     public List<string> RecentFolders { get; set; } = [];

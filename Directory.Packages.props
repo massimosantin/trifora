@@ -18,6 +18,8 @@
     <!-- Archives: tar with any compression, 7z and rar (SharpCompress); zip, also protected, read and written (SharpZipLib). -->
     <PackageVersion Include="SharpCompress" Version="1.0.0" />
     <PackageVersion Include="SharpZipLib" Version="1.4.2" />
+    <!-- The viewer's and the comparison's text: selection, find, line numbers, wrapping (MIT). -->
+    <PackageVersion Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

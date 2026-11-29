@@ -325,7 +325,9 @@ public sealed class FunctionKeyBar : Grid
     public static CommandId? Action(int key, KeyModifiers modifiers) => (key, modifiers) switch
     {
         (2, KeyModifiers.None) => CommandId.Refresh,
+        (3, KeyModifiers.None) => CommandId.View,
         (4, KeyModifiers.None) => CommandId.Edit,
+        (3, KeyModifiers.Shift) => CommandId.CompareFiles,
         (5, KeyModifiers.None) => CommandId.Copy,
         (6, KeyModifiers.None) => CommandId.Move,
         (7, KeyModifiers.None) => CommandId.NewFolder,
@@ -343,7 +345,9 @@ public sealed class FunctionKeyBar : Grid
     private static string Label(int key, CommandId? command) => command switch
     {
         CommandId.Refresh => L("Aggiorna"),
+        CommandId.View => L("Visualizza"),
         CommandId.Edit => L("Modifica"),
+        CommandId.CompareFiles => L("Confronta"),
         CommandId.Copy => L("Copia"),
         CommandId.Move => L("Sposta"),
         CommandId.NewFolder => L("Nuova cartella"),
@@ -355,7 +359,7 @@ public sealed class FunctionKeyBar : Grid
         CommandId.Pack => L("Comprimi"),
         CommandId.FindFiles => L("Cerca file"),
         CommandId.CompareFolders => L("Confronta"),
-        _ => key == 3 && command is null ? L("Visualizza") : "",
+        _ => "",
     };
 
     /// <summary>Called by the window as Shift, Alt and the others are pressed and released.</summary>

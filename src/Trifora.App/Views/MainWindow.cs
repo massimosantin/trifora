@@ -140,6 +140,9 @@ public sealed class MainWindow : Window
             }
         };
         _workspace.ClipboardRequested += content => _ = PutOnClipboard(content);
+        _workspace.ViewRequested += request => ViewerWindow.Show(_workspace, this, request);
+        _workspace.CompareRequested += request => CompareWindow.Show(_workspace, this, request);
+        SearchInFilesWindow.Viewer = (owner, path, line) => ViewerWindow.Show(_workspace, owner, new ViewRequest(path, path, line));
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
 
         AddHandler(KeyDownEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -185,6 +188,8 @@ public sealed class MainWindow : Window
         var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
         var accent = Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
         var palette = new Palette(theme, dark, accent);
+        SourceStyle.Palette = palette;
+        SourceStyle.NotifyChanged();
         _left.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
         _right.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
         var mono = new FontFamily(settings.CommandFont ?? DefaultMonospace());
