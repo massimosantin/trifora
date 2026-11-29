@@ -13,6 +13,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="SharpCompress" />
+    <PackageReference Include="SharpZipLib" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Trifora.Core.Tests" />
   </ItemGroup>
 </Project>
