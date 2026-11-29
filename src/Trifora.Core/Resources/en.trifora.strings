@@ -1,2 +1,8 @@
 /* English texts used only by Trifora. The keys are the Italian texts used in the code. */
 
+"Il cestino non è disponibile." = "The Trash is not available.";
+"«%@» non esiste." = "“%@” does not exist.";
+"Esplora file" = "File Explorer";
+"Gestore dei file" = "file manager";
+"Nessun terminale trovato." = "No terminal found.";
+"Disco" = "Disk";

@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- File system model and operations: no UI, no platform branches, covered by tests. -->
+  <!-- File system model and operations: no UI, covered by tests. Platform branches only for low-level file system calls. -->
   <PropertyGroup>
     <RootNamespace>Trifora.Core</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Source-generated P/Invoke (LibraryImport) for lstat and mkfifo. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

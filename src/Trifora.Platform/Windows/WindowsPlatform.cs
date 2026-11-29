@@ -1,4 +1,6 @@
 using System.Runtime.Versioning;
+using Trifora.Core;
+using static Trifora.Core.Texts;
 
 namespace Trifora.Platform.Windows;
 
@@ -9,20 +11,94 @@ internal sealed class WindowsPlatform : IPlatform
 
     public ShellInfo Shell { get; } = FindShell();
 
+    public string FileManagerName => L("Esplora file");
+
     /// <summary>
     /// PowerShell 7 (pwsh) when installed, otherwise the Windows PowerShell
     /// that ships with every Windows 10 and 11.
     /// </summary>
-    private static ShellInfo FindShell()
+    internal static ShellInfo FindShell()
     {
         string[] arguments = ["-NoLogo", "-NoProfile", "-Command"];
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var pwsh = Path.Combine(programFiles, "PowerShell", "7", "pwsh.exe");
         if (File.Exists(pwsh))
         {
-            return new ShellInfo(pwsh, arguments);
+            return new ShellInfo(pwsh, arguments, ShellFamily.PowerShell);
         }
         var system = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        return new ShellInfo(Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe"), arguments);
+        return new ShellInfo(Path.Combine(system, "WindowsPowerShell", "v1.0", "powershell.exe"), arguments, ShellFamily.PowerShell);
+    }
+
+    /// <summary>The classic prompt, chosen in the settings instead of PowerShell.</summary>
+    internal static ShellInfo Cmd() =>
+        new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe"), ["/d", "/s", "/c"], ShellFamily.Cmd);
+
+    public void MoveToTrash(string path) => WindowsTrash.MoveToTrash(path);
+
+    public void Open(string path) => Launcher.ShellExecute(path);
+
+    public void Edit(string path)
+    {
+        try
+        {
+            Launcher.ShellExecute(path, "edit");
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // No "edit" verb for this type: Notepad, which every Windows has.
+            Launcher.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "notepad.exe"), path);
+        }
+    }
+
+    public void Reveal(string path) => Launcher.Start("explorer.exe", "/select," + path);
+
+    public void OpenTerminal(string folder, string? command)
+    {
+        var shell = Shell.Executable;
+        string[] run = string.IsNullOrWhiteSpace(command) ? [shell, "-NoLogo"] : [shell, "-NoLogo", "-NoExit", "-Command", command];
+        if (Launcher.Find("wt") is { } terminal)
+        {
+            Launcher.Start(terminal, ["-d", folder, .. run]);
+            return;
+        }
+        var info = new System.Diagnostics.ProcessStartInfo(shell) { UseShellExecute = true, WorkingDirectory = folder };
+        foreach (var argument in run.Skip(1))
+        {
+            info.ArgumentList.Add(argument);
+        }
+        using var process = System.Diagnostics.Process.Start(info);
+    }
+
+    public IReadOnlyList<Place> Volumes()
+    {
+        var places = new List<Place>();
+        foreach (var drive in DriveInfo.GetDrives())
+        {
+            var letter = drive.Name.TrimEnd('\\');
+            string label;
+            try
+            {
+                label = drive.IsReady && !string.IsNullOrEmpty(drive.VolumeLabel) ? drive.VolumeLabel : L("Disco");
+            }
+            catch (IOException)
+            {
+                label = L("Disco");
+            }
+            places.Add(new Place($"{label} ({letter})", drive.Name, Launcher.FreeSpace(drive)));
+        }
+        return places;
+    }
+
+    public IReadOnlyList<Place> Favourites()
+    {
+        var home = Paths.Home;
+        return
+        [
+            new Place(L("Inizio"), home),
+            new Place(L("Scrivania"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
+            new Place(L("Documenti"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+            new Place(L("Download"), Path.Combine(home, "Downloads")),
+        ];
     }
 }

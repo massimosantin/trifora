@@ -8,7 +8,13 @@
   <PropertyGroup>
     <RootNamespace>Trifora.Platform</RootNamespace>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- Source-generated P/Invoke (LibraryImport) for the trash of each system. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trifora.Platform.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\Trifora.Core\Trifora.Core.csproj" />

@@ -1,11 +1,13 @@
+using System.Diagnostics;
+using Trifora.Core;
+
 namespace Trifora.Platform;
 
 public enum PlatformKind { MacOS, Windows, Linux }
 
 /// <summary>
-/// Everything Trifora does differently on each system. It starts small and
-/// grows one capability at a time (trash, volumes, opening files…), each with
-/// an implementation in the Windows, Linux and MacOS folders.
+/// Everything Trifora does differently on each system, with an
+/// implementation in the Windows, Linux and MacOS folders.
 /// </summary>
 public interface IPlatform
 {
@@ -13,10 +15,34 @@ public interface IPlatform
 
     /// <summary>The shell the command line runs commands in.</summary>
     ShellInfo Shell { get; }
+
+    /// <summary>Moves an item to the trash of the system; throws when the volume has none.</summary>
+    void MoveToTrash(string path);
+
+    /// <summary>Opens a file with its default application, or a folder in the system's file manager.</summary>
+    void Open(string path);
+
+    /// <summary>Opens a file in the default text editor (F4).</summary>
+    void Edit(string path);
+
+    /// <summary>Shows the item selected in the system's file manager.</summary>
+    void Reveal(string path);
+
+    /// <summary>Opens a terminal window in a folder, running a command there if one is given.</summary>
+    void OpenTerminal(string folder, string? command);
+
+    /// <summary>The disks: drives on Windows, mounted volumes on macOS and Linux.</summary>
+    IReadOnlyList<Place> Volumes();
+
+    /// <summary>The usual folders: home, desktop, documents, downloads…</summary>
+    IReadOnlyList<Place> Favourites();
+
+    /// <summary>The name the system's file manager goes by: Finder, Explorer, Files…</summary>
+    string FileManagerName { get; }
 }
 
-/// <summary>A shell and the arguments that make it run one command and exit.</summary>
-public sealed record ShellInfo(string Executable, IReadOnlyList<string> CommandArguments);
+/// <summary>A place to go: a disk or a favourite folder.</summary>
+public sealed record Place(string Title, string Path, long? FreeBytes = null);
 
 public static class CurrentPlatform
 {
@@ -38,5 +64,65 @@ public static class CurrentPlatform
             return new Linux.LinuxPlatform();
         }
         throw new PlatformNotSupportedException("Trifora runs on macOS, Windows and Linux.");
+    }
+}
+
+/// <summary>Starting other programs without waiting for them.</summary>
+internal static class Launcher
+{
+    public static void Start(string program, params string[] arguments)
+    {
+        var info = new ProcessStartInfo(program) { UseShellExecute = false };
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+        using var process = Process.Start(info);
+    }
+
+    /// <summary>Through the system's shell: what a double click would do.</summary>
+    public static void ShellExecute(string path, string? verb = null)
+    {
+        var info = new ProcessStartInfo(path) { UseShellExecute = true };
+        if (verb is not null)
+        {
+            info.Verb = verb;
+        }
+        using var process = Process.Start(info);
+    }
+
+    /// <summary>Whether a program is on the PATH; returns its full path.</summary>
+    public static string? Find(string program)
+    {
+        var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var folder in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var candidate = System.IO.Path.Combine(folder, program);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+            if (OperatingSystem.IsWindows() && File.Exists(candidate + ".exe"))
+            {
+                return candidate + ".exe";
+            }
+        }
+        return null;
+    }
+
+    public static long? FreeSpace(DriveInfo drive)
+    {
+        try
+        {
+            return drive.IsReady ? drive.AvailableFreeSpace : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }

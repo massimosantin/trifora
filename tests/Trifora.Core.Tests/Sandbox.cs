@@ -1,12 +1,13 @@
 namespace Trifora.Core.Tests;
 
 /// <summary>A scratch directory removed when the test ends.</summary>
-/// <remarks>Same role as the Sandbox in Bifora's CoreTests.swift.</remarks>
+/// <remarks>Same role as the Sandbox in Bifora's CoreTests.swift; paths use '/' and work on every system.</remarks>
 internal sealed class Sandbox : IDisposable
 {
-    public string Root { get; } = Directory.CreateTempSubdirectory("TriforaTests-").FullName;
+    public string Root { get; } = Paths.Standardize(Directory.CreateTempSubdirectory("TriforaTests-").FullName);
 
-    public string PathOf(string relative) => Path.Combine(Root, relative);
+    public string PathOf(string relative) =>
+        relative.Length == 0 ? Root : Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
 
     public string File(string relative, string content = "x")
     {
@@ -18,13 +19,36 @@ internal sealed class Sandbox : IDisposable
 
     public string Dir(string relative) => Directory.CreateDirectory(PathOf(relative)).FullName;
 
+    public string? Read(string relative) =>
+        System.IO.File.Exists(PathOf(relative)) ? System.IO.File.ReadAllText(PathOf(relative)) : null;
+
+    public bool Exists(string relative) => FileNode.Of(PathOf(relative)) is not null;
+
+    /// <summary>The names in a folder, sorted.</summary>
+    public IReadOnlyList<string> Names(string relative = "") =>
+        Directory.EnumerateFileSystemEntries(PathOf(relative)).Select(p => Path.GetFileName(p)!).Order(StringComparer.Ordinal).ToList();
+
+    /// <summary>Makes a symbolic link, or skips the test where the system does not allow it.</summary>
+    public void Link(string relative, string target)
+    {
+        try
+        {
+            System.IO.File.CreateSymbolicLink(PathOf(relative), target);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Windows without Developer Mode cannot create symlinks.
+            Assert.Skip("Symlinks are not available here: " + e.Message);
+        }
+    }
+
     public void Dispose()
     {
         try
         {
-            Directory.Delete(Root, recursive: true);
+            FileOperation.DeleteItem(Root);
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Leftovers in the temporary folder are harmless.
         }
