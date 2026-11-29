@@ -9,6 +9,9 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // Velopack first: started by its installer or updater, Trifora does what is asked and ends here.
+        // A downloaded update waits for Trifora to quit (Model.Updates), so --mcp and the command are never held up.
+        Velopack.VelopackApp.Build().SetArgs(args).SetAutoApplyOnStartup(false).Run();
         // Started by an agent (--mcp) or as the trifora command: no window.
         if (Model.CommandLineEntry.Run(args) is { } code)
         {

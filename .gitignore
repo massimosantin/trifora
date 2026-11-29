@@ -10,3 +10,4 @@ TestResults/
 .vscode/
 .DS_Store
 Scripts/vm.env
+releases/

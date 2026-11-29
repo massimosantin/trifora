@@ -116,6 +116,13 @@ public sealed class AppSettings
     public DateTime? RecentChangesMark { get; set; }
     public string? LastComparedReference { get; set; }
 
+    // Updates (Settings → Updates)
+    /// <summary>Whether Trifora looks for a new version when it starts.</summary>
+    public bool ChecksForUpdates { get; set; } = true;
+    /// <summary>Whether a new version found by itself is downloaded and installed when Trifora quits; only with <see cref="ChecksForUpdates"/>.</summary>
+    public bool InstallsUpdatesAutomatically { get; set; }
+    public DateTime? LastUpdateCheck { get; set; }
+
     public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
 
     /// <summary>The folder that keeps Trifora's settings on this system.</summary>

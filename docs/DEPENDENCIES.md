@@ -31,9 +31,15 @@ rule whenever there is a choice.
 | xunit.v3 (tests) | Apache-2.0 | Tests. Kept on 3.x until Avalonia.Headless.XUnit supports 4.x |
 | Avalonia.Headless.XUnit (tests) | MIT | UI tests without a screen |
 | SSH.NET | MIT | SFTP panels on the three systems: SSH and SFTP in .NET, without the ssh of the system |
+| Velopack | MIT | Automatic updates on the three systems (Bifora's Sparkle); no dependencies on .NET 10 |
 
 SSH.NET brings BouncyCastle.Cryptography (MIT) and
 Microsoft.Extensions.Logging.Abstractions (MIT).
+
+Velopack's packages are made by its `vpk` tool (MIT), a local tool pinned in
+[`.config/dotnet-tools.json`](../.config/dotnet-tools.json); it is not
+shipped, but it puts Velopack's updater (`Update.exe`, `UpdateMac`,
+`UpdateNix`, MIT, written in Rust) into every package.
 
 Avalonia brings SkiaSharp, HarfBuzzSharp, Tmds.DBus.Protocol, MicroCom
 (all MIT) and ANGLE for Windows (BSD-3-Clause).

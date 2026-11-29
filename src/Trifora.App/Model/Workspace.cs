@@ -198,6 +198,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.CopyAsContext or CommandId.LaunchAgent => CanExecuteAgent(id),
         CommandId.OpenFolderInEditor or CommandId.GoToFile or CommandId.RepeatProjectCommand or (>= CommandId.UserCommand1 and <= CommandId.UserCommand9) => CanExecuteCommands(id),
         CommandId git when IsGitCommand(git) => CanExecuteGit(git),
+        CommandId.CheckForUpdates or CommandId.Manual or CommandId.WhatsNew or CommandId.Repository or CommandId.ReportProblem => CanExecuteHelp(id),
         _ => CanExecuteTool(id),
     };
 
@@ -510,6 +511,9 @@ public sealed partial class Workspace : IDisposable
                 break;
             case CommandId git when IsGitCommand(git):
                 await ExecuteGit(git);
+                break;
+            case CommandId.CheckForUpdates or CommandId.Manual or CommandId.WhatsNew or CommandId.Repository or CommandId.ReportProblem:
+                await ExecuteHelp(id);
                 break;
         }
     }
