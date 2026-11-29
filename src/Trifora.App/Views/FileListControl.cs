@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Trifora.App.Model;
 using Trifora.Core;
 using static Trifora.Core.Texts;
@@ -35,6 +36,10 @@ public sealed class FileListControl : Control
     public FileListControl()
     {
         Focusable = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, OnDragOver);
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => SetDropRow(null));
+        AddHandler(DragDrop.DropEvent, OnDrop);
         ClipToBounds = true;
         VisualChildren.Add(_scrollBar);
         LogicalChildren.Add(_scrollBar);
@@ -123,6 +128,70 @@ public sealed class FileListControl : Control
 
     /// <summary>Text typed while the list has the keyboard: it goes to the command line.</summary>
     public event Action<string>? TextTyped;
+
+    /// <summary>Rows dragged out of the list, with the press that began it.</summary>
+    public event Action<IReadOnlyList<FileItem>, PointerPressedEventArgs>? DragStartRequested;
+
+    /// <summary>Files dropped on the list: their paths, the folder they go to, whether to move them.</summary>
+    public event Action<IReadOnlyList<string>, string, bool>? FilesDropped;
+
+    private (PointerPressedEventArgs Args, int Row)? _dragPress;
+
+    /// <summary>The row lit up by a drag: a folder row, -1 for the whole list, null for none.</summary>
+    private int? _dropRow;
+
+    private void SetDropRow(int? row)
+    {
+        if (_dropRow != row)
+        {
+            _dropRow = row;
+            InvalidateVisual();
+        }
+    }
+
+    /// <summary>Moving instead of copying: Command on macOS as in Bifora, Shift elsewhere as in Explorer.</summary>
+    private static bool MovesOnDrop(KeyModifiers modifiers) =>
+        modifiers.HasFlag(OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Shift);
+
+    private (string Directory, int Row)? DropTargetAt(Point point)
+    {
+        if (_panel is null)
+        {
+            return null;
+        }
+        var row = RowAt(point);
+        var item = row >= 0 ? _panel.Items[row] : null;
+        var directory = Trifora.App.Model.Workspace.DropDirectory(_panel, item);
+        if (directory is null)
+        {
+            return null;
+        }
+        return (directory, item is { IsNavigable: true, IsParentEntry: false } ? row : -1);
+    }
+
+    private void OnDragOver(object? sender, DragEventArgs e)
+    {
+        var files = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
+        if (files.Count == 0 || DropTargetAt(e.GetPosition(this)) is not { } target
+            || Trifora.App.Model.Workspace.DroppableSources(files, target.Directory).Count == 0)
+        {
+            e.DragEffects = DragDropEffects.None;
+            SetDropRow(null);
+            return;
+        }
+        e.DragEffects = MovesOnDrop(e.KeyModifiers) ? DragDropEffects.Move : DragDropEffects.Copy;
+        SetDropRow(target.Row);
+    }
+
+    private void OnDrop(object? sender, DragEventArgs e)
+    {
+        SetDropRow(null);
+        var files = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToList() ?? [];
+        if (files.Count > 0 && DropTargetAt(e.GetPosition(this)) is { } target)
+        {
+            FilesDropped?.Invoke(files, target.Directory, MovesOnDrop(e.KeyModifiers));
+        }
+    }
 
     /// <summary>The user clicked in the list: it should become the active panel.</summary>
     public event Action? Activated;
@@ -340,6 +409,15 @@ public sealed class FileListControl : Control
                 }
                 DrawRow(context, palette, item, y, columns);
             }
+        }
+        if (_dropRow is { } dropRow)
+        {
+            // Where a drop would land: the folder row, or the whole list.
+            var pen = new Pen(palette.Brush(ThemeRole.HeaderActive), 2);
+            var rect = dropRow < 0
+                ? new Rect(1, HeaderHeight + 1, Math.Max(0, listRight - 2), Math.Max(0, Bounds.Height - HeaderHeight - 2))
+                : new Rect(1, HeaderHeight + (dropRow - _topRow) * _rowHeight, Math.Max(0, listRight - 2), _rowHeight);
+            context.DrawRectangle(null, pen, rect, 3, 3);
         }
         if (_panel.Error is { } error && items.Count <= 1)
         {
@@ -582,6 +660,10 @@ public sealed class FileListControl : Control
         else
         {
             _panel.SetCursor(row);
+            if (properties.IsLeftButtonPressed)
+            {
+                _dragPress = (e, row);
+            }
         }
         e.Handled = true;
     }
@@ -595,6 +677,26 @@ public sealed class FileListControl : Control
     {
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
+        if (_dragPress is { } dragPress && _panel is { InArchive: false } panel)
+        {
+            var start = dragPress.Args.GetPosition(this);
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                _dragPress = null;
+            }
+            else if (Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) > 6 && dragPress.Row < panel.Items.Count)
+            {
+                _dragPress = null;
+                var item = panel.Items[dragPress.Row];
+                if (!item.IsParentEntry)
+                {
+                    // Dragging a marked file takes all the marked ones along.
+                    var items = panel.IsMarked(item) ? panel.Targets() : [item];
+                    DragStartRequested?.Invoke(items, dragPress.Args);
+                }
+                return;
+            }
+        }
         if (_resizing is { } resizing)
         {
             var layout = _layout.Clone();
@@ -621,6 +723,7 @@ public sealed class FileListControl : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        _dragPress = null;
         e.Pointer.Capture(null);
         if (_resizing is not null)
         {

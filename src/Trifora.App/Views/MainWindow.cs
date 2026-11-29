@@ -105,6 +105,12 @@ public sealed class MainWindow : Window
             };
             list.CommandLineWantsKey = _commandLine.WantsKey;
             list.CommandRequested += id => _ = Run(id);
+            list.FilesDropped += (paths, directory, move) =>
+            {
+                _workspace.SetActive(side);
+                _ = _workspace.DropFiles(paths, directory, move);
+            };
+            list.DragStartRequested += (items, press) => _ = DragOut(items, press);
             list.UnhandledKey += e => OnPanelKey(e);
             list.RowContextRequested += (item, point) => ShowContextMenu(pane, item, point);
             list.Activated += () => _workspace.SetActive(side);
@@ -407,6 +413,26 @@ public sealed class MainWindow : Window
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         _settingsWindow.ShowPage(page, side);
         _settingsWindow.Show(this);
+    }
+
+    /// <summary>Files dragged out of a panel, to the other one or to another app.</summary>
+    private async Task DragOut(IReadOnlyList<FileItem> items, PointerPressedEventArgs press)
+    {
+        var transfer = new DataTransfer();
+        foreach (var item in items)
+        {
+            IStorageItem? storage = item.IsDirectory
+                ? await StorageProvider.TryGetFolderFromPathAsync(item.Path)
+                : await StorageProvider.TryGetFileFromPathAsync(item.Path);
+            if (storage is not null)
+            {
+                transfer.Add(DataTransferItem.CreateFile(storage));
+            }
+        }
+        if (transfer.Items.Count > 0)
+        {
+            await DragDrop.DoDragDropAsync(press, transfer, DragDropEffects.Copy | DragDropEffects.Move);
+        }
     }
 
     // Clipboard

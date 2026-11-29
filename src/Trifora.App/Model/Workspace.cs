@@ -559,6 +559,51 @@ public sealed partial class Workspace : IDisposable
         Right.Navigate(left);
     }
 
+    // Drag and drop
+
+    /// <summary>
+    /// Where files dropped on <paramref name="row"/> of <paramref name="panel"/> would
+    /// go: into that row if it is a folder, else into the folder shown. Null when a
+    /// drop makes no sense there (an archive, a results list).
+    /// </summary>
+    public static string? DropDirectory(FilePanel panel, FileItem? row)
+    {
+        if (panel.InArchive || panel.InResults)
+        {
+            return null;
+        }
+        return row is { IsNavigable: true, IsParentEntry: false, InArchive: false } ? row.Path : panel.Directory;
+    }
+
+    /// <summary>
+    /// The files that a drop into <paramref name="directory"/> would really move or
+    /// copy: not those already there, not a folder into itself.
+    /// </summary>
+    public static IReadOnlyList<string> DroppableSources(IEnumerable<string> paths, string directory) =>
+        paths.Where(p => FileNode.Of(p) is not null
+                         && !string.Equals(Paths.Parent(p), Paths.Standardize(directory), Paths.Comparison)
+                         && !Paths.IsInside(directory, p))
+            .ToList();
+
+    /// <summary>Files dropped on a panel: copied there, or moved.</summary>
+    public async Task DropFiles(IReadOnlyList<string> paths, string directory, bool move)
+    {
+        var sources = DroppableSources(paths, directory);
+        if (sources.Count == 0)
+        {
+            return;
+        }
+        try
+        {
+            var pairs = TransferPlan.Resolve(sources, Paths.Standardize(directory) + Path.DirectorySeparatorChar, directory);
+            await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), Active);
+        }
+        catch (FileOperationException e)
+        {
+            await _dialogs.ShowError(e.Message);
+        }
+    }
+
     // Marks
 
     /// <summary>
