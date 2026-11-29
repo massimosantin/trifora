@@ -29,6 +29,7 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Move to Trash | F8, ⌘⌫ | F8, Del | Del is the key for it on Windows and Linux |
 | Delete Permanently | ⇧F8 | Shift+F8, Shift+Del | As in Explorer |
 | Copy Path | ⌥⌘C | Ctrl+Shift+C | As "Copy as path" in Windows 11 |
+| Copy as Context | ⌥⇧⌘C | Ctrl+Alt+Shift+C | Copy Path with one more modifier, as in Bifora |
 | Pack / Unpack | ⌥F5 / ⌥F9 | Alt+F5 / Alt+F9 | The same in Total Commander |
 | Enter an archive by its content | ⌃PgDn | Ctrl+PgDn | The same in Total Commander |
 | Find Files | ⌘F, ⌥F7 | Alt+F7, Ctrl+F | Alt+F7 is Total Commander's; Ctrl+F is kept for those used to it |
@@ -57,6 +58,7 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Stop Command | ⌃C | Ctrl+Break, Ctrl+C in the command line | Ctrl+C copies files on Windows and Linux; with a command running and nothing selected in the command line, it stops it, as in a terminal |
 | Show Output / Clear Output | ⌃O / ⌘K | Ctrl+O / Ctrl+K | |
 | Open Terminal Here | ⌥⌘T | Alt+Shift+T | Ctrl+Alt+T opens the system's terminal on many Linux desktops |
+| Launch Agent Here | ⌃⌘A | Alt+Shift+A | Next to Open Terminal Here, Alt+Shift+T |
 | Volumes of the left / right panel | ⌥F1 / ⌥F2 | Alt+F1 / Alt+F2 | Total Commander's |
 | Back / Forward | ⌥← / ⌥→ | Alt+← / Alt+→ | |
 | Parent Folder | ⌘↑, Backspace | Ctrl+PgUp, Backspace | Total Commander's |
@@ -145,3 +147,32 @@ Shift+↓, which marks too.
   changed on Linux; giving files to another user or to a group one is not
   in shows the error in the window, rather than asking for an
   administrator's password as Bifora does on macOS. Finder tags are left out.
+- **Agents (MCP).** The same seven tools and schemas as Bifora, under the
+  name `trifora`, so the two apps can be registered side by side. The way
+  between `Trifora --mcp` and the app is a Unix domain socket, never TCP:
+  `/tmp/trifora-mcp-<uid>/socket` on macOS and Linux, in a folder of mode
+  0700, the user of the other end checked (`getpeereid` on macOS,
+  `SO_PEERCRED` on Linux); `%LOCALAPPDATA%\Trifora\mcp\socket` on Windows
+  10 and later, a folder only the user can open. The settings page is
+  Settings → Agents rather than For Developers → Editor and Agent. Remote
+  addresses (`sftp://`, `docker://`) are refused by show_path until SFTP
+  and Docker are there.
+- **The `trifora` command.** macOS and Linux: a symbolic link to the
+  program, as Bifora makes, in a folder of the login shell's PATH; on
+  Linux `~/.local/bin` is offered also when the PATH does not have it, with
+  the line to add it. Windows: a `trifora.cmd` that starts `Trifora.exe
+  --cli` with the arguments (links need Developer Mode), in a folder of
+  the PATH or in `%LOCALAPPDATA%\Trifora\bin`, with the PowerShell line
+  that adds that folder to the user's PATH. The command picks the Trifora
+  whose window was active last (Bifora first asks macOS which app is in
+  front), and opens a new one, not tied to the terminal, when none runs:
+  through LaunchServices for an app bundle, `setsid` or `nohup` otherwise.
+  Folders dropped on the Dock icon or given to `open -a` are not handled yet.
+- **Copy as Context** writes paths with `/` on every system, as git does,
+  and finds the files of a repository with a plain `git ls-files` until
+  Trifora has its Git core. Bifora asks before files with secrets go to a
+  language model; that comes with the port of `Secrets.swift`. What was
+  left out is listed in the notice, not in a tooltip.
+- **Launch Agent Here** runs the agent in the system's terminal (Terminal,
+  Windows Terminal or PowerShell, the desktop's terminal), since Trifora
+  has no choice of terminal yet.
