@@ -364,18 +364,20 @@ Decided on 2026-11-29, with one question left open (the feed, below).
   EdDSA signature, that list comes from the same place as the packages,
   so the trust is GitHub's HTTPS and, once there are certificates, the
   code signatures of the packages.
-- **The feed: open decision.** The list of versions and the packages are
-  the assets of the GitHub releases of `massimosantin/trifora`
-  (`Updates.Repository` in `src/Trifora.App/Model/Updates.cs`, the one
-  place that names it; the Help menu uses it too). That repository is
-  private, so no copy of Trifora can read its releases without a token:
-  **updates work for no one until Massimo chooses** to make the repository
-  public, to publish the releases in a public repository of their own
-  (only `Updates.Repository` changes), or to host the feed elsewhere (a
-  web folder: Velopack's `SimpleWebSource`). For trying, `TRIFORA_UPDATES_TOKEN`
-  gives a token that can read the private releases, and `TRIFORA_UPDATES_FEED`
-  a local folder of packages made by `Scripts/release.sh` instead of
-  GitHub. Neither is meant for users.
+- **The feed** (decided by Massimo on 2026-11-29): the GitHub releases of
+  the private repository `massimosantin/trifora` (`Updates.Repository` in
+  `src/Trifora.App/Model/Updates.cs`, the one place that names it; the
+  Help menu uses it too). Without a token GitHub answers 404 for a private
+  repository, so a copy of Trifora finds updates only where
+  `TRIFORA_UPDATES_TOKEN` holds a token that can read the repository (a
+  fine-grained token with Contents: read-only on it alone); elsewhere
+  Check for Updates says the list cannot be read. No token is ever put in
+  the program. `TRIFORA_UPDATES_FEED` reads a local folder of packages
+  made by `Scripts/release.sh` instead of GitHub, for trying.
+- **Publishing a version**: `Scripts/release.sh <version>`, a tag
+  `v<version>`, and `gh release create v<version> releases/*` with the
+  notes. 0.1.0 was published so on 2026-11-29, for macOS and Windows; the
+  Linux AppImages need `mksquashfs`, not installed yet.
 - **Channels**: one per system and processor (`osx-arm64`, `osx-x64`,
   `win-arm64`, `win-x64`, `linux-arm64`, `linux-x64`), so each copy finds
   its own packages in the same release.

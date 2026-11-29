@@ -121,7 +121,7 @@ above; this one is new.
 
 | Section | Tests | Status | Notes |
 | --- | --- | --- | --- |
-| 12l3. Automatic updates | U-01 – U-07 | partial | Velopack instead of Sparkle. Tested: U-01, U-02, U-04 – U-06 with a local feed. U-03: Velopack has no signature of its own. U-07: never uploaded. **The feed is the GitHub releases of a private repository: updates reach no one until that is decided** (DECISIONS.md) |
+| 12l3. Automatic updates | U-01 – U-07 | partial | Velopack instead of Sparkle. Tested: U-01, U-02, U-04 – U-06 with a local feed. U-03: Velopack has no signature of its own. U-07: 0.1.0 published on the private repository (macOS, Windows); updates need `TRIFORA_UPDATES_TOKEN` there (DECISIONS.md). No Linux packages yet |
 
 ## Core, by file of BiforaCore
 
