@@ -350,6 +350,7 @@ public sealed class CompareWindow : Window
     internal string NoteText => _note.IsVisible ? _note.Text ?? "" : "";
     internal string LeftText => _leftSide.Editor.Document.Text;
     internal string RightText => _rightSide.Editor.Document.Text;
+    internal TextEditor RightEditor => _rightSide.Editor;
     internal void NextForTests() => Next();
 
     private void OnStyleChanged() => Reload();

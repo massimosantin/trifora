@@ -1,4 +1,5 @@
 using Trifora.Core;
+using Trifora.Platform;
 using static Trifora.Core.Texts;
 
 namespace Trifora.App.Model;
@@ -815,8 +816,8 @@ public sealed class CleanupSession
 /// <remarks>
 /// As Bifora's <c>AttributesSheet.swift</c>, without Finder tags. The
 /// permission bits are for macOS and Linux, the attributes for Windows; the
-/// owner and the group change only on macOS and Linux, and without asking
-/// for an administrator: when that is needed, the window says so.
+/// owner and the group change only on macOS and Linux, as an administrator
+/// when that is needed, the system asking for the password.
 /// </remarks>
 public sealed class AttributesSession
 {
@@ -998,10 +999,18 @@ public sealed class AttributesSession
         }
         catch (Exception e) when (change.ChangesOwnership && ChangeAttributes.NeedsAdministrator(e))
         {
+            // The rest as the user; the owner and the group as an
+            // administrator, after the system asks for the password.
             try
             {
                 ChangeAttributes.Apply(change.WithoutOwnership, Files);
-                Error = L("Proprietario e gruppo non cambiati: %@", e.Message);
+                Error = ChangeOwnerAsAdministrator(change) switch
+                {
+                    AdministratorOutcome.Done => null,
+                    AdministratorOutcome.Cancelled => L("Proprietario e gruppo non cambiati: %@", L("annullato")),
+                    AdministratorOutcome.Failed failed => L("Proprietario e gruppo non cambiati: %@", failed.Message),
+                    _ => L("Proprietario e gruppo non cambiati: %@", e.Message),
+                };
             }
             catch (Exception other) when (other is IOException or UnauthorizedAccessException or ArgumentException)
             {
@@ -1014,5 +1023,21 @@ public sealed class AttributesSession
         }
         _done();
         return Error is null;
+    }
+
+    /// <summary>Runs <c>chown</c> as an administrator: <c>osascript</c> on macOS, <c>pkexec</c> on Linux. The tests give one that only answers.</summary>
+    public ProcessRunner AdministratorRunner { get; set; } = Processes.Run;
+
+    /// <summary>The system this runs on, for the way to ask for an administrator.</summary>
+    public PlatformKind Platform { get; set; } = CurrentPlatform.Instance.Kind;
+
+    private AdministratorOutcome ChangeOwnerAsAdministrator(AttributeChange change)
+    {
+        if (ChangeAttributes.ChownArguments(change, Files) is not { } arguments)
+        {
+            return new AdministratorOutcome.Done();
+        }
+        var what = Files.Count == 1 ? "«" + Path.GetFileName(Files[0]) + "»" : L("%d elementi", Files.Count);
+        return Administrator.ChangeOwner(Platform, arguments, L("Trifora deve cambiare proprietario o gruppo di %@.", what), AdministratorRunner);
     }
 }

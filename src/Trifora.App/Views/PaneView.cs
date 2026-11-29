@@ -243,6 +243,11 @@ public sealed partial class PaneView : DockPanel
             // On a server: that server.
             return remote.Title;
         }
+        if (_workspace.PlaceOf(_panel.Directory) is { } place)
+        {
+            // A cloud drive or a share: it, not the disk it is on.
+            return place.Title;
+        }
         var volumes = _workspace.Platform.Volumes();
         var best = volumes.Where(v => Paths.IsInside(_panel.Directory, v.Path)).MaxBy(v => v.Path.Length);
         return best?.Title ?? "/";
@@ -452,26 +457,35 @@ public sealed partial class PaneView : DockPanel
 
     // Menus of the header
 
-    /// <summary>Alt+F1 / Alt+F2, or the button: volumes with their free space, then favourite folders.</summary>
-    public void ShowLocations()
+    /// <summary>Alt+F1 / Alt+F2, or the button: volumes with their free space, cloud drives, favourite folders, the network.</summary>
+    public void ShowLocations() => Open(new ContextMenu { ItemsSource = LocationItems() }, _locations);
+
+    /// <summary>What the locations dropdown lists: volumes, cloud drives, favourites, network, servers and containers.</summary>
+    internal List<Control> LocationItems()
     {
         var items = new List<Control>();
         items.Add(new MenuItem { Header = L("Volumi"), IsEnabled = false });
         var current = _panel.Directory;
+        var inPlace = _workspace.PlaceOf(current) is not null;
         foreach (var volume in _workspace.Platform.Volumes())
         {
             var free = volume.FreeBytes is { } bytes ? "  —  " + L("%@ liberi", _workspace.Formatter.Abbreviated(bytes)) : "";
-            items.Add(Item(volume.Title + free, () => _ = Go(volume.Path), isChecked: Paths.IsInside(current, volume.Path) && volume.Path.Length > 1));
+            items.Add(Item(volume.Title + free, () => _ = Go(volume.Path), isChecked: !inPlace && Paths.IsInside(current, volume.Path) && volume.Path.Length > 1));
         }
+        items.AddRange(PlacesMenus.Cloud(_workspace, Side, () => List.Focus()));
         items.Add(new Separator());
         items.Add(new MenuItem { Header = L("Preferiti"), IsEnabled = false });
         foreach (var place in _workspace.Platform.Favourites())
         {
             items.Add(Item(place.Title, () => _ = Go(place.Path), isChecked: Paths.Same(place.Path, current)));
         }
+        items.AddRange(PlacesMenus.Network(_workspace, Side, () => List.Focus()));
         items.AddRange(RemoteMenus.Items(_workspace, Side, () => List.Focus()));
-        Open(new ContextMenu { ItemsSource = items }, _locations);
+        return items;
     }
+
+    /// <summary>What the locations button says: the volume, cloud drive or server the panel is on.</summary>
+    internal string LocationsTitle => _locations.Content as string ?? "";
 
     private Task Go(string path)
     {

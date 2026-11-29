@@ -94,4 +94,21 @@ internal sealed partial class MacPlatform : IPlatform
             new Place(L("Applicazioni"), "/Applications"),
         ];
     }
+
+    public IReadOnlyList<Place> CloudDrives() => Platform.CloudDrives.ForMac(Paths.Home);
+
+    /// <summary>The SMB servers Bonjour finds in a few seconds, as the Finder's Network; this Mac left out.</summary>
+    public async Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel)
+    {
+        try
+        {
+            var browse = await Processes.Run("/usr/bin/dns-sd", ["-B", "_smb._tcp", "local."], TimeSpan.FromSeconds(3), cancel);
+            var name = await Processes.Run("/usr/sbin/scutil", ["--get", "ComputerName"], TimeSpan.FromSeconds(2), cancel);
+            return NetworkTexts.DnsSdServers(browse.Output, name.Succeeded ? name.Output.Trim() : null);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return [];
+        }
+    }
 }

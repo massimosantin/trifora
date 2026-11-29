@@ -60,6 +60,25 @@ It runs `dotnet test` on the Mac, copies the working tree to each VM
 
 Clone the repository inside the VM and open it with Rider or VS Code there.
 
+### Trifora in the Linux menu and in Open With
+
+Until the packages install it, the menu entry
+[`packaging/linux/trifora.desktop`](../packaging/linux/trifora.desktop) is
+put in place by hand, in the VM:
+
+```bash
+mkdir -p ~/.local/share/applications
+sed "s|^Exec=Trifora|Exec=$HOME/trifora/Trifora|; s|^TryExec=Trifora|TryExec=$HOME/trifora/Trifora|" \
+  packaging/linux/trifora.desktop > ~/.local/share/applications/trifora.desktop
+update-desktop-database ~/.local/share/applications
+```
+
+with `~/trifora` the folder of the build (`Scripts/publish-vm.sh` writes it).
+Trifora is then in the menu and among the applications of Open With for
+folders; a folder opened with it goes to the Trifora running, in a new tab.
+`xdg-mime default trifora.desktop inode/directory` would make it the file
+manager of the desktop: not to be done unasked.
+
 ## Continuous integration
 
 GitHub Actions ([`ci.yml`](../.github/workflows/ci.yml)) builds and tests on

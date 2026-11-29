@@ -1,0 +1,9 @@
+/* English texts of the cloud drives, the network, Connect to Server and the administrator's password used only by Trifora. */
+
+"%1$@ su %2$@" = "%1$@ on %2$@";
+"%@ è collegato, ma non lo trovo in %@." = "%@ is mounted, but it is not in %@.";
+"Non autorizzato" = "Not authorized";
+"Qui Trifora si collega solo a condivisioni SMB (smb://server/condivisione)." = "Here Trifora connects only to SMB shares (smb://server/share).";
+"Scrivi anche la condivisione: smb://%@/condivisione." = "Write the share too: smb://%@/share.";
+"Su Windows i file non si danno a un altro utente da qui." = "On Windows files are not given to another user from here.";
+"Trifora deve cambiare proprietario o gruppo di %@." = "Trifora needs to change the owner or the group of %@.";

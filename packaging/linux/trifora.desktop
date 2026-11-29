@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Version=1.5
+Name=Trifora
+GenericName=File Manager
+GenericName[it]=Gestore di file
+Comment=An orthodox file manager: two panels and a command line
+Comment[it]=Un file manager ortodosso: due pannelli e una riga di comando
+Keywords=files;folders;file manager;commander;panels;
+Keywords[it]=file;cartelle;gestore di file;commander;pannelli;
+Icon=trifora
+# The folders chosen in Open With, or dropped on the launcher, go to the
+# Trifora running (as with the trifora command), each in a new tab.
+Exec=Trifora %F
+TryExec=Trifora
+Terminal=false
+StartupNotify=true
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;

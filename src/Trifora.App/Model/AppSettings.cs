@@ -80,6 +80,9 @@ public sealed class AppSettings
     /// <summary>The SFTP servers connected to lately, the last one first, as their addresses (no passwords).</summary>
     public List<string> SftpServers { get; set; } = [];
 
+    /// <summary>The address typed last in Connect to Server (SMB and the others the system mounts).</summary>
+    public string? LastServerAddress { get; set; }
+
     // Shell (Windows: "powershell" or "cmd")
     public string WindowsShell { get; set; } = "powershell";
     public string SettingsPage { get; set; } = "";
