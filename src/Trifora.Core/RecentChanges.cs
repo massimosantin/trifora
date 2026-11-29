@@ -70,7 +70,10 @@ public static class RecentChanges
                 {
                     continue;
                 }
-                if (entry.LastWriteTime >= threshold)
+                // On Windows the time of a folder in its parent's listing is
+                // updated lazily: a file removed inside does not show there.
+                var modified = OperatingSystem.IsWindows() && entry is DirectoryInfo ? Directory.GetLastWriteTime(entry.FullName) : entry.LastWriteTime;
+                if (modified >= threshold)
                 {
                     return true;
                 }
