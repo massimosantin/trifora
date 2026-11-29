@@ -146,8 +146,18 @@ Shift+↓, which marks too.
   Bifora uses `/usr/bin/tar`, which differs in the formats it writes.
 - **The system beep** is the system's on macOS and Windows; on Linux it
   plays the desktop's bell sound when `canberra-gtk-play` is there.
-- **Themes and colours** are edited as `#RRGGBB` values, without a colour
-  picker, on one Appearance page instead of Bifora's four.
+- **Themes and colours** are edited on Bifora's four pages of Appearance
+  (Theme, Colours, Name Colours, Fonts), each with its preview. Bifora's
+  colour wells are Avalonia's colour picker (MIT), with the value written
+  beside each one to read and type, `#RRGGBB` or `#RRGGBBAA`; ↺ goes back to
+  the colour of the system Trifora runs on rather than to macOS's.
+- **Customize Toolbar** is a window of Trifora's own, the same on the three
+  systems, where Bifora has the sheet macOS gives every toolbar: the
+  buttons not on the toolbar on one side, the toolbar's in order on the
+  other, moved with buttons, a double click or a drag. The buttons show
+  glyphs rather than SF Symbols, and no labels under them. Trifora adds
+  three buttons of its own to Bifora's list: Quick Filter, Go to File and
+  Settings.
 - **Volumes**: the startup disk and `/Volumes` on macOS; drives on Windows;
   `/`, `/media`, `/run/media` and `/mnt` on Linux. Cloud drives and network
   servers come later.
