@@ -165,6 +165,7 @@ public sealed partial class MainWindow : Window
             Dispatcher.UIThread.Post(FocusActivePanel, DispatcherPriority.Background);
         };
         Closing += OnClosing;
+        ConnectUpdates();
         ActualThemeVariantChanged += (_, _) => ApplyAppearance();
     }
 

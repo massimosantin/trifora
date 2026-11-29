@@ -20,6 +20,7 @@ public partial class App : Application
             Localization.Use(Localization.Resolve(settings.Language, Localization.SystemLanguages()));
             Commands.Reset();
             desktop.MainWindow = new MainWindow(settings: settings);
+            AppMenu.Install(this, (MainWindow)desktop.MainWindow);
             AgentsHost.Start(desktop, (MainWindow)desktop.MainWindow);
         }
         base.OnFrameworkInitializationCompleted();
