@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -75,6 +76,34 @@ public class WindowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
         Assert.True(window.RightPane.List.IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Focus_landing_on_the_other_list_does_not_change_the_active_panel()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        // What Windows does by itself when the window opens.
+        window.RightPane.List.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Side.Left, bench.Workspace.ActiveSide);
+        Assert.True(window.LeftPane.List.IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_click_makes_a_panel_active_and_gives_it_the_keyboard()
+    {
+        using var bench = new Bench(b => b.File("right/r.txt"));
+        var window = Open(bench);
+        var list = window.RightPane.List;
+        var point = list.TranslatePoint(new Avalonia.Point(40, list.Bounds.Height / 2), window)!.Value;
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
+        Assert.True(list.IsFocused);
         window.Close();
     }
 

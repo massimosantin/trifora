@@ -103,7 +103,6 @@ public sealed class PaneView : DockPanel
                 e.Handled = true;
             }
         };
-        List.GotFocus += (_, _) => _workspace.SetActive(Side);
         _panel.Changed += Refresh;
         _workspace.Changed += Refresh;
         Refresh();

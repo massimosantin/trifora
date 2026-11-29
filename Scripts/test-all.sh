@@ -9,7 +9,12 @@
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
+# vm.env gives the defaults; a value already set when the script starts wins.
+preset_share="${TRIFORA_VM_SHARE:-}" preset_windows="${TRIFORA_WINDOWS_SSH:-}" preset_linux="${TRIFORA_LINUX_SSH:-}"
 [ -f Scripts/vm.env ] && source Scripts/vm.env
+TRIFORA_VM_SHARE="${preset_share:-${TRIFORA_VM_SHARE:-}}"
+TRIFORA_WINDOWS_SSH="${preset_windows:-${TRIFORA_WINDOWS_SSH:-}}"
+TRIFORA_LINUX_SSH="${preset_linux:-${TRIFORA_LINUX_SSH:-}}"
 targets=("$@")
 [ ${#targets[@]} -eq 0 ] && targets=(mac windows linux)
 

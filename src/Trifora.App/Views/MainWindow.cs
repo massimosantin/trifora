@@ -107,7 +107,17 @@ public sealed class MainWindow : Window
             list.CommandRequested += id => _ = Run(id);
             list.UnhandledKey += e => OnPanelKey(e);
             list.RowContextRequested += (item, point) => ShowContextMenu(pane, item, point);
-            list.GotFocus += (_, _) => _workspace.SetActive(side);
+            list.Activated += () => _workspace.SetActive(side);
+            // The keyboard belongs to the active panel. Focus may land on the
+            // other list by itself (Windows does so when the window opens):
+            // it goes back, and the active panel stays the one it was.
+            list.GotFocus += (_, _) =>
+            {
+                if (_workspace.ActiveSide != side)
+                {
+                    Dispatcher.UIThread.Post(FocusActivePanel, DispatcherPriority.Input);
+                }
+            };
         }
         _commandLine.ReturnToPanel += FocusActivePanel;
         _left.TabDragged += OnTabDragged;
@@ -115,6 +125,14 @@ public sealed class MainWindow : Window
 
         _workspace.Requested += OnRequest;
         _workspace.Changed += UpdateCommandStates;
+        _workspace.Changed += () =>
+        {
+            // The active side changed while the other list had the keyboard.
+            if (FocusManager?.GetFocusedElement() is FileListControl focused && focused != ActivePane.List)
+            {
+                FocusActivePanel();
+            }
+        };
         _workspace.ClipboardRequested += content => _ = PutOnClipboard(content);
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
 
@@ -129,6 +147,8 @@ public sealed class MainWindow : Window
             _workspace.Start();
             ApplyAppearance();
             FocusActivePanel();
+            // Again once the system has done its own focusing of the new window.
+            Dispatcher.UIThread.Post(FocusActivePanel, DispatcherPriority.Background);
         };
         Closing += (_, _) => SaveWindow();
         ActualThemeVariantChanged += (_, _) => ApplyAppearance();

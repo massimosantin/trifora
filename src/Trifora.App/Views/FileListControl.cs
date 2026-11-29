@@ -124,6 +124,9 @@ public sealed class FileListControl : Control
     /// <summary>Text typed while the list has the keyboard: it goes to the command line.</summary>
     public event Action<string>? TextTyped;
 
+    /// <summary>The user clicked in the list: it should become the active panel.</summary>
+    public event Action? Activated;
+
     /// <summary>A command the list's own keys stand for: the keypad's +, - and *.</summary>
     public event Action<CommandId>? CommandRequested;
 
@@ -438,6 +441,8 @@ public sealed class FileListControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        // A click is what makes a panel the active one; the keyboard follows.
+        Activated?.Invoke();
         Focus();
         if (_panel is null)
         {
