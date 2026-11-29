@@ -15,12 +15,12 @@ n/a (macOS only, excluded for now)
 
 Decided on 2026-11-29:
 
-- **Wave 1, in progress:** a usable orthodox file manager. Panels and tabs,
+- **Wave 1, done:** a usable orthodox file manager. Panels and tabs,
   navigation, marking, sorting and hidden files, file operations F5–F8,
   command line, toolbar and function-key bar, menus, settings (formats,
   language, terminal, themes and fonts), English and Italian, bookmarks,
   recent folders, quick filter, volumes and favourites.
-- **Wave 2, later:** archives, find files, viewer and comparison of files,
+- **Wave 2, done, in review:** archives, find files, viewer and comparison of files,
   comparing and synchronizing folders, multi-rename, search in files,
   checksums, disk space, change attributes, extra columns, drag and drop,
   operations in the background.
@@ -41,28 +41,49 @@ and Linux (see the notes).
 | 1. Launch and layout | L-01 – L-04 | done | Window, divider and toolbar restored; long paths cut at their start |
 | 2. Navigation | N-01 – N-06, N-08 – N-13 | done | Tested: N-02, N-03, N-05, N-09, N-10, N-11, N-12. N-07 (app bundles), N-14 – N-17 (Dock, Finder, new window): n/a |
 | 3. Marking files | M-01 – M-07 | done | Tested: all. Ctrl+click on Windows and Linux |
-| 4. Sorting and hidden files | V-01 – V-04 | done | Tested: V-01 – V-03. V-05 – V-09 (choice of columns): wave 2 |
-| 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 waits for the viewer (wave 2) |
+| 4. Sorting and hidden files | V-01 – V-09 | done | Tested: V-01 – V-03, V-05 – V-08. V-09: in an archive the extra columns stay empty; histories come with Git (wave 3) |
+| 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 opens Trifora's viewer |
 | 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06, reordering. T-09, T-10 by mouse only |
 | 7. Locations dropdown | D-01 – D-03, D-05 | done | Volumes with free space, favourites. D-04 (cloud), D-06 – D-08 (network): later |
 | 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens Terminal, Windows Terminal or the desktop's terminal |
 | 9. Toolbar | B-01, B-02, B-04 | done | B-03 (Customize Toolbar): n/a |
 | 12l4. Themes and fonts | TH-01 – TH-09 | partial | Themes, light/dark, duplicate, rename, delete, rules, import, export, fonts. Colours as #RRGGBB, one page instead of four |
-| 12s. Menus and help | H-01, H-02, H-04 | done | Menus hold only wave-1 commands. H-03, H-05, H-06: later |
-| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07 | partial | Only the wave-1 items of each menu |
+| 12s. Menus and help | H-01, H-02, H-04 | done | Menus hold the commands of waves 1 and 2. H-03, H-05, H-06: later |
+| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07, R-09 | partial | Without the items of wave 3 (Git, Copy as Context, My Commands) |
 | 12u. Quick filter | Q-01 – Q-05 | done | Tested: Q-01, Q-02, Q-04 |
 | 12v. Recent folders | V-01 – V-03 | done | Tested: V-01 |
 | 13. Bookmarks | K-01 – K-07 | done | Tested: K-02 |
-| 14. Settings | P-01 – P-08, P-09 – P-13 | partial | P-01 – P-08 done. The terminal is the system's (Terminal, Windows Terminal, GNOME/KDE): no choice of terminal yet. P-14, P-15 (columns): wave 2 |
+| 14. Settings | P-01 – P-08, P-09 – P-13 | partial | P-01 – P-08 done. The terminal is the system's (Terminal, Windows Terminal, GNOME/KDE): no choice of terminal yet. P-14, P-15 (columns) done |
 | 15. Localisation | I-01 – I-03 | done | Texts and keys taken from Bifora's `Localizable.strings`; a test checks every text has its English. I-04, I-05: n/a |
 | 16. Robustness | R-01 – R-07 | partial | R-02, R-03, R-05, R-06 done; R-01 (tens of thousands of files) and R-07 (long sessions) not measured yet |
+
+## Wave 2, by section of TESTING.md
+
+Status as of 2026-11-29. "Tested" names the cases the automated tests
+cover, in `tests/Trifora.App.Tests` and, for the core, the suites ported
+from Bifora's. Checked on macOS; Windows and Linux are checked at the end
+of the wave in their virtual machines.
+
+| Section | Tests | Status | Notes |
+| --- | --- | --- | --- |
+| 10. Archives | A-01 – A-17 | done | Tested: the core with Bifora's fixtures, entering and leaving, F5 out of an archive, read-only, Alt+F5, passwords asked again and remembered, Ctrl+PgDn, tabs inside an archive, damaged archives. Formats differ: see DECISIONS.md |
+| 10b. Operations in the background | B-01 – B-09 | done | Tested: B-01 – B-04 |
+| 11. Drag and drop | G-01 – G-06 | done | Tested: G-01 – G-03, G-06 (what a drop does). Dragging to and from other applications by hand on macOS only so far |
+| 12. Find files | S-01 – S-14 | done | Tested: S-10 – S-13, and the search itself in the core |
+| 12b. Comparing and synchronizing folders | Y-01 – Y-10 | done | Tested: Y-01 – Y-03, and comparison and sync in the core |
+| 12c. Viewer and comparison of files | V-01 – V-09, C-01 – C-05 | done | Tested: V-01, V-02, V-04, V-05, V-07, V-09 (archive), C-01, C-03, C-04 (line endings), C-05. Pictures open in the viewer; F3 and F4 differ: see DECISIONS.md. V-09 for commits: wave 3 |
+| 12g. Multi-rename | M-01 – M-06 | done | Tested: all |
+| 12h. Search in Files | T-01 – T-05 | done | Tested in the core; F3 on a result opens the viewer at its line |
+| 12i. Checksums and utilities | K-01 – K-05 | done | Tested: all. Make Executable is dimmed on Windows |
+| 12n. Disk space | D-01 – D-07 | done | Tested: D-01 – D-06. Clean Up does not look at what Git keeps |
+| 12x. Change attributes | A-01 – A-08 | partial | Tested: A-01 – A-07. A-08 (administrator's password): no; Finder tags: n/a |
 
 ## Core, by file of BiforaCore
 
 | Bifora file | Trifora | Wave | Status | Notes |
 | --- | --- | --- | --- | --- |
 | `FileItem.swift` | `Trifora.Core/FileItem.cs` | 1 | done | No packages (`.app`): macOS only |
-| `DirectoryLoader.swift` | `Trifora.Core/DirectoryListing.cs`, `Matching.cs` | 1 | done | Extra columns' details: wave 2 |
+| `DirectoryLoader.swift` | `Trifora.Core/DirectoryListing.cs`, `Matching.cs` | 1 | done | |
 | `Formatting.swift` | `Trifora.Core/Formatting.cs` | 1 | done | Bifora's date patterns are translated to .NET's |
 | `Localization.swift` | `Trifora.Core/Localization.cs` | 1 | done | |
 | `Bookmarks.swift` (with `FolderHistory`) | `Trifora.Core/Bookmarks.cs` | 1 | done | |
@@ -71,13 +92,13 @@ and Linux (see the notes).
 | `ShellCommand.swift` | `Trifora.Core/Shell.cs` | 1 | done | zsh, bash, fish, PowerShell, cmd. `TerminalApp` (choice of terminal): later |
 | `Places.swift` | `Trifora.Platform` (`Volumes`, `Favourites`) | 1 | partial | Volumes and favourites; cloud and network later |
 | `Themes.swift` | `Trifora.Core/Themes.cs` | 1 | done | Same JSON as Bifora |
-| `FileColumns.swift` | | 2 | later | Name, extension, size and date are fixed in wave 1 |
-| `FileDetails.swift` | | 2 | later | |
-| `Archive.swift` | | 2 | later | SharpCompress instead of `/usr/bin/tar` |
-| `FileSearch.swift`, `TextSearch.swift` | | 2 | later | |
-| `TextDecoding.swift`, `LineIndex.swift`, `SyntaxHighlighter.swift`, `Markdown.swift`, `PrettyFormat.swift` | | 2 | later | Viewer |
-| `TextDiff.swift`, `DirectoryComparison.swift`, `DirectorySync.swift` | | 2 | later | |
-| `MultiRename.swift`, `Checksums.swift`, `DiskUsage.swift`, `Attributes.swift` | | 2 | later | |
+| `FileColumns.swift` | `Trifora.Core/FileColumns.cs` | 2 | done | |
+| `FileDetails.swift` | `Trifora.Core/FileDetails.cs`, `UnixNative.cs`, `WindowsNative.cs` | 2 | done | Owner and group as Windows gives them |
+| `Archive.swift` | `Trifora.Core/Archive.cs` | 2 | done | SharpZipLib, SharpCompress and .NET's tar instead of `/usr/bin/tar` |
+| `FileSearch.swift`, `TextSearch.swift` | `Trifora.Core/FileSearch.cs`, `TextSearch.cs` | 2 | done | |
+| `TextDecoding.swift`, `LineIndex.swift`, `SyntaxHighlighter.swift`, `Markdown.swift`, `PrettyFormat.swift` | `Trifora.Core/TextDecoding.cs`, `LineIndex.cs`, `FileReader.cs`, `SyntaxHighlighter.cs`, `Markdown*.cs`, `PrettyFormat.cs`, `PropertyLists.cs` | 2 | done | Markdown and property lists read by Trifora's own code, checked against Foundation on thousands of files |
+| `TextDiff.swift`, `DirectoryComparison.swift`, `DirectorySync.swift` | `Trifora.Core/TextDiff.cs`, `DirectoryComparison.cs`, `DirectorySync.cs` | 2 | done | Myers' algorithm: where two alignments are equally short, it may choose another |
+| `MultiRename.swift`, `Checksums.swift`, `DiskUsage.swift`, `Attributes.swift` | `Trifora.Core/MultiRename.cs`, `Checksums.cs`, `DiskUsage.cs`, `Attributes.cs` | 2 | done | |
 | `FuzzyMatch.swift` | | 3 | later | Go to File |
 | `Git.swift`, `MergeConflicts.swift`, `RecentChanges.swift` | | 3 | later | |
 | `SFTP.swift`, `RemoteFileSystem.swift`, `Docker.swift` | | 3 | later | |

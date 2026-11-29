@@ -17,7 +17,9 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Command | macOS (as Bifora) | Windows and Linux | Why the difference |
 | --- | --- | --- | --- |
 | Open | ⌘↓, Return | Enter | |
+| View | F3 | F3 | |
 | Edit | F4 | F4 | |
+| Compare Files | ⇧F3 | Shift+F3 | |
 | New Folder | F7 | F7 | |
 | New File | ⇧F4 | Shift+F4 | |
 | Copy / Move / Rename | F5 / F6 / ⇧F6 | F5 / F6 / Shift+F6 | |
@@ -27,6 +29,13 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Move to Trash | F8, ⌘⌫ | F8, Del | Del is the key for it on Windows and Linux |
 | Delete Permanently | ⇧F8 | Shift+F8, Shift+Del | As in Explorer |
 | Copy Path | ⌥⌘C | Ctrl+Shift+C | As "Copy as path" in Windows 11 |
+| Pack / Unpack | ⌥F5 / ⌥F9 | Alt+F5 / Alt+F9 | The same in Total Commander |
+| Enter an archive by its content | ⌃PgDn | Ctrl+PgDn | The same in Total Commander |
+| Find Files | ⌘F, ⌥F7 | Alt+F7, Ctrl+F | Alt+F7 is Total Commander's; Ctrl+F is kept for those used to it |
+| Search in Files | ⇧⌘F | Ctrl+Shift+F | |
+| Compare Folders | ⇧F2 | Shift+F2 | |
+| Synchronize Folders | ⌥⌘S | Ctrl+Alt+S | |
+| Operations in Progress | ⌥⌘O | Ctrl+Alt+O | |
 | Show in Finder / file manager | ⇧⌘R | Ctrl+Shift+R | |
 | Copy, Paste files | ⌘C, ⌘V | Ctrl+C, Ctrl+V | In a text field they act on the text |
 | Select Group / Deselect Group | ⌘+ / ⌘- | Ctrl++ / Ctrl+- | Keypad +, -, * work everywhere |
@@ -63,6 +72,18 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Quit | ⌘Q | Ctrl+Q, Alt+F4 | |
 | Keyboard Shortcuts | Help menu | F1 | |
 
+In the viewer, on macOS Bifora's keys: F3, Esc or ⌘W close it, ⌘1 – ⌘3
+change the mode, ⌘F finds, ⌘G and ⇧⌘G find again, ⌘L goes to a line, ⌘R
+reads the file again, ⌘+ ⌘- ⌘0 change the size of the text. On Windows and
+Linux, as Total Commander's Lister: F3 and Shift+F3 find the next and the
+previous match, Ctrl+G goes to a line, Esc or Ctrl+W close it; the rest
+with Ctrl. Compare Files goes from one difference to the next with ⌘↓ ⌘↑
+(Ctrl+↓ Ctrl+↑).
+
+A file dropped on a panel is copied; it is moved with ⌘ held on macOS, as
+in the Finder, and with Shift held on Windows and Linux, as in Explorer
+and the Linux file managers.
+
 Keys of the file list, the same everywhere as in Bifora: Return, Backspace,
 Tab, Space, Insert, Shift+↑/↓, Home, End, Page Up/Down, keypad +, -, *;
 Control+click (Command+click on macOS) marks with the mouse.
@@ -90,8 +111,21 @@ Shift+↓, which marks too.
   system flags.
 - **Icons** in the list are drawn by Trifora, the same on every system:
   the icons of each system's files are not reachable alike on the three.
-- **F3** is dimmed until the viewer comes with wave 2; Quick Look is
-  macOS only.
+- **F3** opens Trifora's viewer for every file, pictures included (in
+  its Formatted mode): Quick Look is macOS only, so there is no choice
+  between the two as in Bifora's settings. F4 in the viewer and in Compare
+  Files opens the file in the editor at its start, not at the line.
+- **The viewer's text** is drawn by AvaloniaEdit (MIT), as Bifora's is by
+  AppKit's text view: its find bar is AvaloniaEdit's. Syntax colours, line
+  numbers, wrapping, size of the text, the hexadecimal view, large files a
+  line at a time, Follow and the laid-out formats are as in Bifora.
+  Markdown is read by Trifora's own parser, written to give the blocks
+  Foundation gives Bifora; property lists too.
+- **Archives.** Read: zip (also protected, ZipCrypto and AES), tar with
+  gzip, bzip2, xz, lzip or zstd, 7z and rar. Written: zip (with a password,
+  AES-256), tar, .tar.gz, .tar.bz2, .tar.lz and .tar.zst; .tar.xz and .7z
+  only read, since no permissively licensed .NET library writes them.
+  Bifora uses `/usr/bin/tar`, which differs in the formats it writes.
 - **The system beep** is the system's on macOS and Windows; on Linux it
   plays the desktop's bell sound when `canberra-gtk-play` is there.
 - **Themes and colours** are edited as `#RRGGBB` values, without a colour

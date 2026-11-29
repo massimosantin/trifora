@@ -6,7 +6,7 @@ using Trifora.Core;
 
 namespace Trifora.App.Tests;
 
-/// <summary>Bifora's V-01 – V-09 (viewer) and C-01 – C-05 (Compare Files).</summary>
+/// <summary>Bifora's V-01, V-02, V-04, V-05, V-07, V-09 (viewer) and C-01, C-03 – C-05 (Compare Files).</summary>
 public class ViewerTests
 {
     private static async Task Settle(Func<bool>? until = null)
