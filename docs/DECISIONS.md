@@ -323,9 +323,19 @@ Shift+↓, which marks too.
   `~/.ssh/known_hosts` (plain, `[host]:port` and hashed names); a new one is
   shown with its fingerprint and, once accepted, added to the file as ssh
   does; a changed one is refused. Passwords and passphrases are kept in
-  memory until Trifora quits or Disconnect, never written anywhere: there
-  is no Keychain on the three systems alike, so there is no "Remember in
-  the Keychain". Copies show their progress within each file too. Before
+  memory until Trifora quits or Disconnect. (Changed 2026-11-29, wave 5.)
+  A password can also be kept, as in Bifora, in each system's own store:
+  the Keychain on macOS (internet passwords for SSH, the same items Bifora
+  keeps), the Credential Manager on Windows (generic credentials named
+  "Trifora SFTP: user@host:port"), the Secret Service on Linux over D-Bus
+  (GNOME Keyring, KWallet, KeePassXC); where none answers the password is
+  "not kept" and the box is not offered. The password prompt has
+  "Remember in the Keychain" ("in the Credential Manager", "in the
+  keyring"), kept once the server has accepted it; a kept password is
+  tried after the keys and before asking; the editor of a saved server
+  says whether one is kept without reading it, and can forget or replace
+  it. Passphrases are never kept, nor is anything in Trifora's files.
+  Copies show their progress within each file too. Before
   files go to a server, those that may hold secrets are named, by their
   names or the keys and tokens in small files, as Bifora does. Containers are
   reached through the `docker` or `podman` found in PATH or where Docker
@@ -336,9 +346,32 @@ Shift+↓, which marks too.
   panel back to its last local folder, and takes `sftp://` and `docker://`
   addresses in Go to Folder and on the command line (alone or after `cd`).
   As in Bifora, F5 and F6 with a server on a side ask to confirm the copy
-  into the other panel's folder rather than for a destination to type, and
-  commands typed with a server in the panel run in the home folder here.
+  into the other panel's folder rather than for a destination to type.
+  (Changed 2026-11-29, wave 5.) A line typed with a server or a container in
+  the active panel runs there, as in Bifora's output mode: `sh` in the
+  panel's folder, over an exec channel of the server's SSH connection (or
+  `docker exec -i … sh -s`), output and errors in the output pane, and a
+  `cd` moves the panel. A server that offers only SFTP takes no commands:
+  the command line is dimmed, "This server offers only SFTP: no commands",
+  until the active panel is elsewhere; whether a server takes commands is
+  learnt in the background once it shows its files, on a second SSH
+  connection that asks nothing (one that would ask again stays unknown
+  until a command is run). Shift+Return and Open Terminal Here (Alt+Shift+T)
+  open `ssh -t` (or `docker exec -it`) in the system's terminal, in the
+  panel's folder; the built-in terminal can open an interactive shell with
+  a pty over the same connection (`SftpConnection.OpenShell`).
   For SMB servers and Connect to Server see "Cloud drives and the network".
+- **Servers with no SFTP, saved servers.** (Decided 2026-11-29, wave 5.) A
+  server that lets SSH in but refuses the SFTP subsystem is worked with
+  through its shell, as Bifora does, with the same login: SSH.NET's exec
+  channels run `sh` with `ls`, `cat`, `mkdir`, `mv` and `rm` (there is no
+  master connection to share, so the shell has an SSH connection of its
+  own, opened with what the SFTP one was given). Connect to SFTP Server
+  (⌃⌘K; Ctrl+N on Windows and Linux) opens the SFTP Servers window instead
+  of asking for an address. In it Return connects, Esc closes; the buttons
+  have no keys of their own. Saved servers are kept in `servers.json` in
+  Trifora's settings folder, in Bifora's JSON; a server's own key is tried
+  before the others.
 
 ## Updates and packages
 

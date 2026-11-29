@@ -189,7 +189,7 @@ public static partial class DockerListing
 /// <c>mv</c> and <c>rm</c>, which all but the smallest images have.
 /// </summary>
 /// <remarks>Ported from Bifora's <c>DockerConnection</c>.</remarks>
-public sealed class DockerConnection(RemoteLocation container, string? tool) : IRemoteFileSystem
+public sealed partial class DockerConnection(RemoteLocation container, string? tool) : IRemoteFileSystem
 {
     private readonly Lock _gate = new();
     private Process? _running;

@@ -1,0 +1,67 @@
+/* English texts of the servers with no SFTP, the saved servers and the commands on servers: Bifora's keys not yet in en.strings, and Trifora's own. */
+
+"Il server non offre SFTP." = "The server does not offer SFTP.";
+"Senza SFTP, con la shell" = "No SFTP, through the shell";
+"«%@» ha un a capo nel nome: senza SFTP non si può copiare." = "“%@” has a line break in its name: without SFTP it cannot be copied.";
+"Impossibile leggere «%@»." = "Cannot read “%@”.";
+"«%@» non c'è più." = "“%@” is no longer there.";
+
+/* Saved servers (Bifora's SavedServers.swift and ServersWindow.swift). */
+"Manca il server." = "The server is missing.";
+"Il server è un nome o un indirizzo, senza spazi, «/» né «@»." = "The server is a name or an address, with no spaces, “/” or “@”.";
+"L'utente non può avere spazi, «@» né «:»." = "The user cannot have spaces, “@” or “:”.";
+"La porta va da 1 a 65535." = "The port goes from 1 to 65535.";
+"La cartella iniziale comincia con «/»." = "The start folder begins with “/”.";
+"Cartella iniziale:" = "Start folder:";
+"Chiave SSH:" = "SSH key:";
+"Come lo vuoi chiamare" = "What to call it";
+"Dimentica" = "Forget";
+"Eliminare «%@» dai server salvati?" = "Delete “%@” from the saved servers?";
+"Il server resta raggiungibile con il suo indirizzo. Una password nel Portachiavi resta anch'essa: Modifica → Dimentica la toglie." = "The server can still be reached by its address. A password in the Keychain stays too: Edit → Forget removes it.";
+"Indirizzo" = "Address";
+"Indirizzo:" = "Address:";
+"La chiave privata per questo server" = "The private key for this server";
+"Modifica server" = "Edit Server";
+"Modifica…" = "Edit…";
+"Nell'altro pannello" = "In the Other Panel";
+"Nessuna salvata" = "None saved";
+"Nessuno" = "None";
+"Note" = "Notes";
+"Note:" = "Notes:";
+"Nuova password, da salvare nel Portachiavi" = "New password, to save in the Keychain";
+"Nuovo server" = "New Server";
+"Nuovo…" = "New…";
+"Password:" = "Password:";
+"Porta:" = "Port:";
+"Recenti" = "Recent";
+"Salva" = "Save";
+"Salvata nel Portachiavi" = "Saved in the Keychain";
+"Salvati" = "Saved";
+"Scegli…" = "Choose…";
+"Server SFTP" = "SFTP Servers";
+"Server:" = "Server:";
+"Utente:" = "User:";
+"la cartella Inizio" = "the home folder";
+"nome, indirizzo o host di ~/.ssh/config" = "name, address or host of ~/.ssh/config";
+"quelle che ssh trova da sé" = "those ssh finds by itself";
+"quello del Mac o di ~/.ssh/config" = "the one of the Mac or of ~/.ssh/config";
+"utente@server:/cartella, sftp://utente@server:2222/cartella o un host di ~/.ssh/config" = "user@server:/folder, sftp://user@server:2222/folder or a host of ~/.ssh/config";
+
+/* Trifora's own: the stores of Windows and Linux, and where there is none. */
+"quello del computer o di ~/.ssh/config" = "the one of this computer or of ~/.ssh/config";
+"Salvata in Gestione credenziali" = "Saved in the Credential Manager";
+"Salvata nel portachiavi" = "Saved in the keyring";
+"Nessun portachiavi: la password non si può salvare" = "No keyring: the password cannot be saved";
+"Nuova password, da salvare in Gestione credenziali" = "New password, to save in the Credential Manager";
+"Nuova password, da salvare nel portachiavi" = "New password, to save in the keyring";
+"Ricorda in Gestione credenziali" = "Remember in the Credential Manager";
+"Ricorda nel portachiavi" = "Remember in the keyring";
+"Il server resta raggiungibile con il suo indirizzo." = "The server can still be reached by its address.";
+"Il server resta raggiungibile con il suo indirizzo. Una password in Gestione credenziali resta anch'essa: Modifica → Dimentica la toglie." = "The server can still be reached by its address. A password in the Credential Manager stays too: Edit → Forget removes it.";
+"Il server resta raggiungibile con il suo indirizzo. Una password nel portachiavi resta anch'essa: Modifica → Dimentica la toglie." = "The server can still be reached by its address. A password in the keyring stays too: Edit → Forget removes it.";
+"La password non è stata salvata: il portachiavi del sistema non risponde." = "The password was not saved: the system's keyring does not answer.";
+
+/* Commands on servers and in containers (Bifora's RemoteCommand.swift and CommandLine.swift). */
+"Questo server offre solo SFTP: niente comandi" = "This server offers only SFTP: no commands";
+"Comando sh sul server" = "sh command on the server";
+"Comando sh nel contenitore" = "sh command in the container";

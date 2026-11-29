@@ -66,7 +66,9 @@ internal sealed class TestServer : IDisposable
     };
 
     /// <summary>A server ready to take connections, or the test skipped.</summary>
-    public static TestServer Start()
+    /// <param name="sftp">False: a server that offers only its shell, with no <c>Subsystem sftp</c> line.</param>
+    /// <param name="onlySftp">A server that offers nothing else (<c>ForceCommand internal-sftp</c>): no commands.</param>
+    public static TestServer Start(bool sftp = true, bool onlySftp = false)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The test server is OpenSSH's sshd of macOS and Linux.");
         Assert.SkipUnless(System.IO.File.Exists(Keygen) && System.IO.File.Exists(Daemon), "No sshd or ssh-keygen here.");
@@ -94,7 +96,8 @@ internal sealed class TestServer : IDisposable
                     KbdInteractiveAuthentication no
                     UsePAM no
                     StrictModes no
-                    Subsystem sftp internal-sftp
+                    {(sftp ? "Subsystem sftp internal-sftp" : "")}
+                    {(onlySftp ? "ForceCommand internal-sftp" : "")}
 
                     """);
                 if (Run(Daemon, "-f", Path.Combine(root, "sshd_config")) == 0 && candidate.WaitUntilListening())

@@ -239,6 +239,7 @@ public sealed class CommandLineView : DockPanel
         Box.AddHandler(KeyDownEvent, OnKey, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         workspace.CommandTextReplaced += ShowText;
         workspace.Changed += () => _prompt.Text = Paths.LastComponent(workspace.Active.Directory) + (OperatingSystem.IsWindows() ? ">" : " ›");
+        workspace.Changed += () => RemoteCommandLine.Apply(Box, workspace);
         Box.ContextMenu = new ContextMenu { ItemsSource = MenuItems() };
     }
 

@@ -6,10 +6,44 @@ using static Trifora.Core.Texts;
 
 namespace Trifora.App.Views;
 
-/// <summary>The dialogs of the remote panels: the container to open.</summary>
+/// <summary>The dialogs of the remote panels: the container to open, the SFTP Servers window, a password that can be kept.</summary>
 /// <remarks>As the alert of Bifora's <c>openContainer</c>: a list of the running containers and a folder.</remarks>
-public sealed class RemoteDialogs(Window owner) : IRemoteDialogs
+public sealed class RemoteDialogs(Window owner) : IRemoteDialogs, IServerDialogs
 {
+    private ServersWindow? _servers;
+
+    /// <summary>One window at a time: a second Connect to SFTP Server brings it back with what is new.</summary>
+    public void ShowServers(ServersSession session)
+    {
+        _servers?.Close();
+        var window = new ServersWindow(session);
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_servers, window))
+            {
+                _servers = null;
+            }
+        };
+        _servers = window;
+        window.Show(owner);
+    }
+
+    /// <summary>As Bifora's password alert: the field, and Remember in the system's store when there is one.</summary>
+    public async Task<(string Password, bool Remember)?> AskServerPassword(string title, string message, string? rememberTitle)
+    {
+        var field = new TextBox { PasswordChar = '•', MinWidth = 320, PlaceholderText = L("Password") };
+        var remember = new CheckBox { Content = rememberTitle, IsVisible = rememberTitle is not null };
+        var content = new StackPanel { Spacing = 8, Children = { field, remember } };
+        var dialog = new DialogWindow(title, message, content, [(L("Connetti"), "ok", true, false), (L("Annulla"), "cancel", false, true)]);
+        dialog.Opened += (_, _) => field.Focus();
+        await dialog.ShowDialog(owner);
+        if (dialog.Result != "ok")
+        {
+            return null;
+        }
+        return (field.Text ?? "", remember.IsChecked == true && rememberTitle is not null);
+    }
+
     public async Task<(string Container, string Folder)?> AskContainer(IReadOnlyList<DockerContainer> containers)
     {
         var list = new ComboBox { MinWidth = 320, HorizontalAlignment = HorizontalAlignment.Stretch, SelectedIndex = 0 };
@@ -54,6 +88,17 @@ internal static class RemoteMenus
         }
         yield return new Separator();
         yield return new MenuItem { Header = "SFTP", IsEnabled = false };
+        // The servers kept, by name (with their group), then the others.
+        foreach (var (group, kept) in ServerLibrary.Grouped(workspace.Remote.Saved.List))
+        {
+            foreach (var saved in kept)
+            {
+                var item = PaneView.Item(group.Length == 0 ? saved.Title : saved.Title + "  —  " + group, () => Go(saved.Location.Address),
+                    isChecked: here is not null && saved.Matches(here));
+                ToolTip.SetTip(item, saved.Address + (saved.Notes.Length == 0 ? "" : "\n" + saved.Notes));
+                yield return item;
+            }
+        }
         foreach (var server in workspace.Remote.Servers())
         {
             yield return PaneView.Item(server.Title, () => Go(server.Address), isChecked: here == server.Server);

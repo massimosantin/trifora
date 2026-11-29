@@ -35,7 +35,7 @@ public sealed partial class Workspace : IDisposable
 {
     private readonly IDialogs _dialogs;
     private readonly Action<Action> _post;
-    private ShellCommand? _running;
+    private IConsoleCommand? _running;
     private string _commandText = "";
     private int _outputLength;
     private const int OutputLimit = 400_000;
@@ -1097,13 +1097,18 @@ public sealed partial class Workspace : IDisposable
 
     public void TypeIntoCommandLine(string text)
     {
+        // Dimmed on a server that offers only SFTP: what is typed does not reach it.
+        if (CommandLineUnavailable is not null)
+        {
+            return;
+        }
         CommandText += text;
         CommandTextReplaced?.Invoke();
     }
 
     private void InsertIntoCommandLine(string? text)
     {
-        if (text is null)
+        if (text is null || CommandLineUnavailable is not null)
         {
             _dialogs.Beep();
             return;
@@ -1133,7 +1138,7 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
-        if (NavigateFromCommandLine(command))
+        if (NavigateFromCommandLine(command) || RunOnServer(command))
         {
             return;
         }
@@ -1141,7 +1146,6 @@ public sealed partial class Workspace : IDisposable
         CommandText = "";
         CommandTextReplaced?.Invoke();
         var panel = Active;
-        // On a server commands run on this computer, in the home folder, as in Bifora.
         var runIn = RemoteLocation.IsAddress(panel.Directory) ? Paths.Home : panel.Directory;
         var shell = new ShellCommand(command, runIn, Shell);
         AppendOutput(new OutputPiece(Prompt(panel.Directory) + command + "\n", OutputKind.Command));

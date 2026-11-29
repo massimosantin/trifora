@@ -140,6 +140,27 @@ public class DockerContainerTests
             container.Remove([("/srv/app/upfolder", true)], _ => { });
             Assert.Equal(["a file.txt", "link", "made", "renamed.txt", "sub dir"], container.List("/srv/app").Select(e => e.Name).Order(StringComparer.Ordinal));
 
+            // The command line in the container: sh there, in the folder, and the folder a cd left it in.
+            var output = new System.Text.StringBuilder();
+            ShellCommand.Result? result = null;
+            using (var done = new ManualResetEventSlim())
+            {
+                var command = new RemoteCommand("cd 'sub dir' && ls; echo oops >&2", "/srv/app", () => container)
+                {
+                    OnOutput = text => output.Append(text),
+                };
+                command.OnExit = value =>
+                {
+                    result = value;
+                    done.Set();
+                };
+                command.Start();
+                Assert.True(done.Wait(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+            }
+            Assert.Equal("b.txt\noops\n", output.ToString());
+            Assert.Equal(0, result?.ExitCode);
+            Assert.Equal("/srv/app/sub dir", result?.Directory);
+
             // A container that is not running.
             var missing = Assert.Throws<RemoteException>(() => new DockerConnection(RemoteLocation.Container(name + "-gone"), tool).Connect());
             Assert.Equal(RemoteException.Reason.NotRunning, missing.Kind);

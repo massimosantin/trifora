@@ -275,6 +275,11 @@ public sealed partial class PaneView : DockPanel
         {
             text += "  ·  " + L("%@ liberi", formatter.Abbreviated(free));
         }
+        // A server with no SFTP, worked with through its shell.
+        if (_workspace.RemoteNote(_panel) is { } note)
+        {
+            text += "  ·  " + note;
+        }
         if (_panel.Tab.Filter.Trim().Length > 0)
         {
             text = L("Filtro «%@»: %d nascosti", _panel.Tab.Filter, summary.Filtered) + "  ·  " + text;
