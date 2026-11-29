@@ -466,14 +466,17 @@ public sealed class FilePanel : IDisposable
     private void Watch()
     {
         var generation = Interlocked.Increment(ref _watchGeneration);
-        var old = Interlocked.Exchange(ref _watcher, null);
+        // Disposed apart: the handlers of the new watcher must not hold the old one.
+        if (Interlocked.Exchange(ref _watcher, null) is { } old)
+        {
+            _ = Task.Run(old.Dispose);
+        }
         var directory = Directory;
         // An archive is read once, a results list is a list: F2 reads them again.
         var skip = InArchive || InResults || RemoteLocation.IsAddress(directory);
         var listed = skip ? DateTime.MinValue : LastWrite(directory);
         _ = Task.Run(() =>
         {
-            old?.Dispose();
             if (skip || _disposed)
             {
                 return;
@@ -1002,11 +1005,7 @@ public sealed class FilePanel : IDisposable
         }
         var closed = Tabs[index];
         closed.CursorName = index == SelectedIndex ? CursorItem?.Name : closed.CursorName;
-        ClosedTabs.Add(closed);
-        if (ClosedTabs.Count > 20)
-        {
-            ClosedTabs.RemoveAt(0);
-        }
+        RememberClosed(closed);
         Tabs.RemoveAt(index);
         if (index < SelectedIndex || SelectedIndex >= Tabs.Count)
         {
@@ -1015,6 +1014,18 @@ public sealed class FilePanel : IDisposable
         ShowSelectedTab();
         return true;
     }
+
+    /// <summary>The tabs Reopen Closed Tab can bring back: the last twenty, however they were closed.</summary>
+    private void RememberClosed(PanelTab tab)
+    {
+        ClosedTabs.Add(tab);
+        if (ClosedTabs.Count > MaximumClosedTabs)
+        {
+            ClosedTabs.RemoveRange(0, ClosedTabs.Count - MaximumClosedTabs);
+        }
+    }
+
+    public const int MaximumClosedTabs = 20;
 
     public void CloseOtherTabs(int keep)
     {
@@ -1025,7 +1036,7 @@ public sealed class FilePanel : IDisposable
         var kept = Tabs[keep];
         foreach (var tab in Tabs.Where(t => !ReferenceEquals(t, kept)))
         {
-            ClosedTabs.Add(tab);
+            RememberClosed(tab);
         }
         Tabs.Clear();
         Tabs.Add(kept);
@@ -1037,7 +1048,7 @@ public sealed class FilePanel : IDisposable
     {
         while (Tabs.Count > index + 1)
         {
-            ClosedTabs.Add(Tabs[^1]);
+            RememberClosed(Tabs[^1]);
             Tabs.RemoveAt(Tabs.Count - 1);
         }
         SelectedIndex = Math.Min(SelectedIndex, Tabs.Count - 1);
