@@ -19,6 +19,9 @@ public sealed record FileItem
     public DateTime? Modified { get; init; }
     public bool IsParentEntry { get; init; }
 
+    /// <summary>Owner, permissions, other dates…: only when a column shows them.</summary>
+    public FileDetails? Details { get; init; }
+
     /// <summary>The ".." entry shown at the top of every directory except the root.</summary>
     public static FileItem ParentEntry(string directory) => new()
     {

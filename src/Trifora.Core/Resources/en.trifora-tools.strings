@@ -1,0 +1,7 @@
+/* English texts used only by Trifora's tools and extra columns. The keys are the Italian texts used in the code. */
+
+"Link simbolico" = "Symbolic link";
+"Documento %@" = "%@ document";
+"Documento" = "Document";
+"Tipo di file, secondo l'estensione del nome" = "Kind of file, from the extension of its name";
+"Attributi: r sola lettura, a archivio, h nascosto, s di sistema" = "Attributes: r read-only, a archive, h hidden, s system";
