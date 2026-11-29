@@ -33,9 +33,19 @@ rule whenever there is a choice.
 | SSH.NET | MIT | SFTP panels on the three systems: SSH and SFTP in .NET, without the ssh of the system |
 | Velopack | MIT | Automatic updates on the three systems (Bifora's Sparkle); no dependencies on .NET 10 |
 | Avalonia.Controls.ColorPicker | MIT | The colour wells of Settings → Appearance |
+| Iciclecreek.Avalonia.Terminal | MIT | The terminal under the panels: the screen, keys, selection and scrollback (Bifora's SwiftTerm) |
+| Porta.Pty | MIT | The terminal's pseudo-terminal: forkpty on macOS and Linux, ConPTY on Windows |
 
 SSH.NET brings BouncyCastle.Cryptography (MIT) and
 Microsoft.Extensions.Logging.Abstractions (MIT).
+
+The terminal (chosen on 2026-11-29 after trying the candidates, see
+DECISIONS.md) brings XTerm.NET (MIT, the emulator; it carries the notices
+of xterm.js and wcwidth, MIT, and of the Xcms colour code of libX11, a
+permissive notice to keep, in its THIRD-PARTY-NOTICES.txt), Wcwidth (MIT),
+Unicode.net (MIT, a licence file, reviewed), SkiaSharp.HarfBuzz (MIT) and,
+through Porta.Pty, Microsoft.Windows.Console.ConPTY (MIT, Windows
+Terminal's `conpty.dll` and `OpenConsole.exe`, used on Windows only).
 
 Velopack's packages are made by its `vpk` tool (MIT), a local tool pinned in
 [`.config/dotnet-tools.json`](../.config/dotnet-tools.json); it is not
