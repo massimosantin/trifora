@@ -22,6 +22,9 @@ public sealed record FileItem
     /// <summary>A member of an archive: its <see cref="Path"/> is the archive's followed by the path inside it.</summary>
     public bool InArchive { get; init; }
 
+    /// <summary>Owner, permissions, other dates…: only when a column shows them.</summary>
+    public FileDetails? Details { get; init; }
+
     /// <summary>The ".." entry shown at the top of every directory except the root.</summary>
     public static FileItem ParentEntry(string directory) => new()
     {

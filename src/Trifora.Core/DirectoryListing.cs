@@ -2,7 +2,17 @@ using System.Globalization;
 
 namespace Trifora.Core;
 
-public enum SortKey { Name, Extension, Size, Date }
+/// <summary>
+/// A column of a file list, and what the list is sorted by. <see cref="Date"/>
+/// is the date of modification. New keys go at the end: the settings save them by number.
+/// </summary>
+public enum SortKey
+{
+    Name, Extension, Size, Date,
+    Created, Changed, Accessed, Added,
+    Kind, Permissions, Owner, Group,
+    LinkTarget, Tags, Allocated, Flags, Links,
+}
 
 /// <remarks>
 /// Bifora stores "ascending"; here the flag is <see cref="Descending"/> so that
@@ -18,13 +28,18 @@ public static class DirectoryListing
     // and Bifora's localizedStandardCompare.
     private const CompareOptions NameOptions = CompareOptions.IgnoreCase | CompareOptions.NumericOrdering;
 
-    /// <summary>Reads the content of <paramref name="directory"/> (unsorted, without the ".." entry).</summary>
+    /// <summary>
+    /// Reads the content of <paramref name="directory"/> (unsorted, without the ".." entry).
+    /// With <paramref name="details"/>, each row also carries the
+    /// <see cref="FileDetails"/> those columns need.
+    /// </summary>
     /// <remarks>
     /// .NET reports dotfiles as hidden on Unix and the Hidden attribute on
     /// Windows, so one rule covers the three systems.
     /// </remarks>
-    public static IReadOnlyList<FileItem> Load(string directory, bool showHidden)
+    public static IReadOnlyList<FileItem> Load(string directory, bool showHidden, IReadOnlySet<SortKey>? details = null)
     {
+        var withDetails = details is { Count: > 0 };
         var info = new DirectoryInfo(directory);
         var result = new List<FileItem>();
         foreach (var entry in info.EnumerateFileSystemInfos("*", new EnumerationOptions
@@ -60,6 +75,7 @@ public static class DirectoryListing
                 IsHidden = hidden,
                 Size = entry is FileInfo file && !isDirectory ? SafeLength(file) : 0,
                 Modified = entry.LastWriteTime,
+                Details = withDetails ? FileDetails.Read(entry.FullName, details!) : null,
             });
         }
         return result;
@@ -96,18 +112,51 @@ public static class DirectoryListing
         var primary = order.Key switch
         {
             SortKey.Name => byName,
-            SortKey.Extension when !a.IsNavigable => CompareNames(a.Extension, b.Extension),
+            SortKey.Extension => a.IsNavigable ? 0 : CompareNames(a.Extension, b.Extension),
             SortKey.Size when !a.IsNavigable => a.Size.CompareTo(b.Size),
             SortKey.Size when folderSizes.Count > 0 =>
                 folderSizes.GetValueOrDefault(a.Name, -1).CompareTo(folderSizes.GetValueOrDefault(b.Name, -1)),
+            SortKey.Size => 0,
             SortKey.Date => (a.Modified ?? DateTime.MinValue).CompareTo(b.Modified ?? DateTime.MinValue),
-            _ => 0,
+            SortKey.Allocated => a.IsNavigable ? 0 : (a.Details?.Allocated ?? 0).CompareTo(b.Details?.Allocated ?? 0),
+            _ => CompareDetails(a.Details, b.Details, order.Key),
         };
         if (primary != 0)
         {
             return order.Descending ? -primary : primary;
         }
         return byName;
+    }
+
+    private const FileAttributes ShownAttributes =
+        FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive;
+
+    private static int CompareDetails(FileDetails? a, FileDetails? b, SortKey key)
+    {
+        // Rows without details (an archive, an unreadable file) come first.
+        if (a is null || b is null)
+        {
+            return (a is null ? 0 : 1).CompareTo(b is null ? 0 : 1);
+        }
+        static int Dates(DateTime? x, DateTime? y) => (x ?? DateTime.MinValue).CompareTo(y ?? DateTime.MinValue);
+        return key switch
+        {
+            SortKey.Created => Dates(a.Created, b.Created),
+            SortKey.Changed => Dates(a.Changed, b.Changed),
+            SortKey.Accessed => Dates(a.Accessed, b.Accessed),
+            SortKey.Added => Dates(a.Added, b.Added),
+            SortKey.Kind => CompareNames(a.Kind ?? "", b.Kind ?? ""),
+            SortKey.Permissions => a.WindowsAttributes is { } x && b.WindowsAttributes is { } y
+                ? (x & ShownAttributes).CompareTo(y & ShownAttributes)
+                : (a.Mode & 0xFFF).CompareTo(b.Mode & 0xFFF),
+            SortKey.Owner => CompareNames(a.OwnerText(OwnerStyle.Name), b.OwnerText(OwnerStyle.Name)),
+            SortKey.Group => CompareNames(a.GroupText(OwnerStyle.Name), b.GroupText(OwnerStyle.Name)),
+            SortKey.LinkTarget => CompareNames(a.LinkTarget ?? "", b.LinkTarget ?? ""),
+            SortKey.Tags => CompareNames(string.Join(',', a.Tags), string.Join(',', b.Tags)),
+            SortKey.Flags => a.Flags.CompareTo(b.Flags),
+            SortKey.Links => a.Links.CompareTo(b.Links),
+            _ => 0,
+        };
     }
 
     private static long SafeLength(FileInfo file)
