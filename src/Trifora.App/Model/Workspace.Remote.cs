@@ -153,9 +153,14 @@ public sealed partial class Workspace
         }
     }
 
-    /// <summary>Go → Connect to SFTP Server: a server and a folder, opened in the active panel.</summary>
+    /// <summary>Go → Connect to SFTP Server: the SFTP Servers window, or where there is none (the tests) an address to type, opened in the active panel.</summary>
     private async Task ConnectSftp()
     {
+        if (RemoteDialogs is IServerDialogs servers)
+        {
+            servers.ShowServers(new ServersSession(this));
+            return;
+        }
         var recent = Remote.Recent;
         var last = recent.Count > 0 ? recent[0].Address : "";
         var typed = await _dialogs.AskText(L("Connetti a un server SFTP"),
@@ -748,9 +753,20 @@ public sealed partial class Workspace
         panel.Refresh();
     }
 
-    /// <summary>The questions of ssh, asked in Trifora's dialogs from the thread that connects.</summary>
-    private sealed class DialogPrompts(Workspace workspace) : ISshPrompts
+    /// <summary>The questions of ssh, asked in Trifora's dialogs from the thread that connects; a password can be kept in the system's store.</summary>
+    private sealed class DialogPrompts(Workspace workspace) : ISshPrompts, IRememberingPrompts
     {
+        private readonly Dictionary<string, string> _remember = new(StringComparer.Ordinal);
+        private readonly Lock _gate = new();
+
+        public bool TakeRemember(RemoteLocation server, string password)
+        {
+            lock (_gate)
+            {
+                return _remember.Remove(server.ServerAddress, out var typed) && typed == password;
+            }
+        }
+
         public bool TrustNewHost(RemoteLocation server, string keyType, string fingerprint) =>
             workspace.Ask(() => workspace._dialogs.Confirm(
                 L("Server mai visto: %@", server.Title),
@@ -761,8 +777,25 @@ public sealed partial class Workspace
             workspace.Ask(() => workspace._dialogs.AskPassword(L("Connessione a %@", server.Title),
                 again ? L("La passphrase di %@ non è quella giusta. Riprova.", Abbreviate(keyFile)) : L("La chiave %@ è protetta da una passphrase.", Abbreviate(keyFile))));
 
-        public string? Password(RemoteLocation server, bool again) =>
-            workspace.Ask(() => workspace._dialogs.AskPassword(L("Password per %@", server.Title),
-                again ? L("La password non è stata accettata. Riprova.") : L("La password di %@ su %@:", server.User ?? workspace.Remote.Options.DefaultUser, server.Host)));
+        public string? Password(RemoteLocation server, bool again)
+        {
+            var title = L("Password per %@", server.Title);
+            var message = again ? L("La password non è stata accettata. Riprova.") : L("La password di %@ su %@:", server.User ?? workspace.Remote.Options.DefaultUser, server.Host);
+            if (workspace.RemoteDialogs is not IServerDialogs dialogs)
+            {
+                return workspace.Ask(() => workspace._dialogs.AskPassword(title, message));
+            }
+            var store = workspace.Remote.Secrets;
+            var answer = workspace.Ask(() => dialogs.AskServerPassword(title, message, store.IsAvailable ? SecretTexts.Remember(store.Kind) : null));
+            lock (_gate)
+            {
+                _remember.Remove(server.ServerAddress);
+                if (answer is { Remember: true } kept)
+                {
+                    _remember[server.ServerAddress] = kept.Password;
+                }
+            }
+            return answer?.Password;
+        }
     }
 }

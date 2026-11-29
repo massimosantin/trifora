@@ -1,4 +1,5 @@
 using Trifora.Core;
+using Trifora.Platform;
 
 namespace Trifora.App.Model;
 
@@ -9,17 +10,54 @@ public interface IRemoteDialogs
     Task<(string Container, string Folder)?> AskContainer(IReadOnlyList<DockerContainer> containers);
 }
 
+/// <summary>Prompts that can offer to keep a password: whether the user asked to keep the one just accepted.</summary>
+public interface IRememberingPrompts
+{
+    /// <summary>True once (then forgotten) when the user ticked Remember as they typed <paramref name="password"/> for <paramref name="server"/>.</summary>
+    bool TakeRemember(RemoteLocation server, string password);
+}
+
 /// <summary>
 /// The servers and containers Trifora talks to: one connection each, for
 /// the listings of the panels (jobs take one of their own), the servers
 /// used lately, the hosts of <c>~/.ssh/config</c>, the running containers.
 /// </summary>
-/// <remarks>As Bifora's <c>RemoteSessions.swift</c>, without the Keychain: what is typed is kept in memory until Trifora quits.</remarks>
+/// <remarks>
+/// As Bifora's <c>RemoteSessions.swift</c>: what is typed is kept in memory
+/// until Trifora quits or Disconnect; a password is kept in the system's
+/// store only when the user asks (Remember), and tried before asking.
+/// </remarks>
 public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : IDisposable
 {
     private const int RecentCount = 8;
     private readonly Dictionary<string, IRemoteFileSystem> _connections = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, SshLogin> _logins = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _keys = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
+    private ServerStore? _saved;
+
+    /// <summary>The servers kept by name, in <c>servers.json</c> of the settings folder; the tests may give their own.</summary>
+    public ServerStore Saved
+    {
+        get => _saved ?? Watch(new ServerStore(Path.Combine(AppSettings.Folder, ServerStore.FileName)));
+        set => Watch(value);
+    }
+
+    private ServerStore Watch(ServerStore store)
+    {
+        _saved = store;
+        store.Changed += SavedChanged;
+        return store;
+    }
+
+    /// <summary>Where passwords are kept when the user asks: the system's own store (the tests give one in memory).</summary>
+    public ISecretStore Secrets { get; set; } = SecretStores.ForThisSystem();
+
+    /// <summary>What the system's store shows for a password of Trifora's.</summary>
+    public static string SecretLabel(RemoteLocation server) => "Trifora SFTP: " + server.Title;
+
+    /// <summary>What connections ask the user.</summary>
+    internal ISshPrompts Prompts => prompts;
 
     /// <summary>Where ssh's files are: the user's own; the tests give theirs.</summary>
     public SshOptions Options { get; set; } = new();
@@ -39,11 +77,59 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
             {
                 return known;
             }
-            IRemoteFileSystem made = location.IsContainer
-                ? new DockerConnection(location.Server, DockerTool)
-                : new SftpConnection(location.Server, Options, prompts);
-            _connections[key] = made;
-            return made;
+            if (location.IsContainer)
+            {
+                return _connections[key] = new DockerConnection(location.Server, DockerTool);
+            }
+            // A server kept with a key of its own: that key first.
+            var identity = Saved.Server(location)?.IdentityFile;
+            var options = identity is null ? Options : Options with { IdentityFiles = [identity, .. Options.IdentityFiles] };
+            _keys[key] = identity;
+            return _connections[key] = new SftpConnection(location.Server, options, prompts, Login(location.Server));
+        }
+    }
+
+    /// <summary>What a server has accepted this session, shared by its connections; its kept password read when first needed.</summary>
+    private SshLogin Login(RemoteLocation server)
+    {
+        if (_logins.TryGetValue(server.ServerAddress, out var known))
+        {
+            return known;
+        }
+        var secret = SecretKey.For(server);
+        var login = new SshLogin
+        {
+            SavedPassword = () => Secrets.Read(secret),
+            PasswordAccepted = password =>
+            {
+                if (prompts is IRememberingPrompts remembering && remembering.TakeRemember(server, password))
+                {
+                    Secrets.Save(secret, password, SecretLabel(server));
+                }
+            },
+        };
+        _logins[server.ServerAddress] = login;
+        return login;
+    }
+
+    /// <summary>A server kept with another key: its next connection uses it (what was typed for it stays).</summary>
+    private void SavedChanged()
+    {
+        List<IRemoteFileSystem> stale = [];
+        lock (_gate)
+        {
+            foreach (var (key, connection) in _connections.ToList())
+            {
+                if (connection is SftpConnection sftp && _keys.GetValueOrDefault(key) != Saved.Server(sftp.Server)?.IdentityFile)
+                {
+                    _connections.Remove(key);
+                    stale.Add(connection);
+                }
+            }
+        }
+        foreach (var connection in stale)
+        {
+            connection.Dispose();
         }
     }
 
@@ -63,6 +149,8 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
         lock (_gate)
         {
             _connections.Remove(location.ServerAddress, out connection);
+            _logins.Remove(location.ServerAddress, out var login);
+            login?.Forget();
         }
         if (connection is SftpConnection sftp)
         {
@@ -92,13 +180,31 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
         }
     }
 
-    /// <summary>The servers of the locations dropdown: those used lately, then the hosts of <c>~/.ssh/config</c> not among them.</summary>
+    /// <summary>Takes a server off the list of those used lately.</summary>
+    public void Forget(RemoteLocation location) => settings.SftpServers.RemoveAll(s => s == location.ServerAddress);
+
+    /// <summary>The servers used lately that are not kept by name.</summary>
+    public IReadOnlyList<RemoteLocation> RecentNotSaved()
+    {
+        var saved = Saved.List;
+        return Recent.Where(l => !saved.Any(s => s.Matches(l))).ToList();
+    }
+
+    /// <summary>The hosts named in <c>~/.ssh/config</c>, patterns aside.</summary>
+    public IReadOnlyList<string> ConfiguredHosts => SshConfig.Load(Options.ConfigFile).Hosts;
+
+    /// <summary>
+    /// The servers of the locations dropdown after those kept by name: the
+    /// ones used lately, then the hosts of <c>~/.ssh/config</c> not among them.
+    /// </summary>
     public IReadOnlyList<RemoteLocation> Servers()
     {
-        var servers = Recent.ToList();
-        foreach (var host in SshConfig.Load(Options.ConfigFile).Hosts)
+        var saved = Saved.List;
+        var servers = RecentNotSaved().ToList();
+        foreach (var host in ConfiguredHosts)
         {
-            if (!servers.Any(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && s.User is null && s.Port is null))
+            if (!servers.Any(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && s.User is null && s.Port is null)
+                && !saved.Any(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && s.User.Length == 0))
             {
                 servers.Add(new RemoteLocation { Host = host });
             }

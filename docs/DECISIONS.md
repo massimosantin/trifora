@@ -323,9 +323,19 @@ Shift+↓, which marks too.
   `~/.ssh/known_hosts` (plain, `[host]:port` and hashed names); a new one is
   shown with its fingerprint and, once accepted, added to the file as ssh
   does; a changed one is refused. Passwords and passphrases are kept in
-  memory until Trifora quits or Disconnect, never written anywhere: there
-  is no Keychain on the three systems alike, so there is no "Remember in
-  the Keychain". Copies show their progress within each file too. Before
+  memory until Trifora quits or Disconnect. (Changed 2026-11-29, wave 5.)
+  A password can also be kept, as in Bifora, in each system's own store:
+  the Keychain on macOS (internet passwords for SSH, the same items Bifora
+  keeps), the Credential Manager on Windows (generic credentials named
+  "Trifora SFTP: user@host:port"), the Secret Service on Linux over D-Bus
+  (GNOME Keyring, KWallet, KeePassXC); where none answers the password is
+  "not kept" and the box is not offered. The password prompt has
+  "Remember in the Keychain" ("in the Credential Manager", "in the
+  keyring"), kept once the server has accepted it; a kept password is
+  tried after the keys and before asking; the editor of a saved server
+  says whether one is kept without reading it, and can forget or replace
+  it. Passphrases are never kept, nor is anything in Trifora's files.
+  Copies show their progress within each file too. Before
   files go to a server, those that may hold secrets are named, by their
   names or the keys and tokens in small files, as Bifora does. Containers are
   reached through the `docker` or `podman` found in PATH or where Docker
@@ -339,6 +349,17 @@ Shift+↓, which marks too.
   into the other panel's folder rather than for a destination to type, and
   commands typed with a server in the panel run in the home folder here.
   For SMB servers and Connect to Server see "Cloud drives and the network".
+- **Servers with no SFTP, saved servers.** (Decided 2026-11-29, wave 5.) A
+  server that lets SSH in but refuses the SFTP subsystem is worked with
+  through its shell, as Bifora does, with the same login: SSH.NET's exec
+  channels run `sh` with `ls`, `cat`, `mkdir`, `mv` and `rm` (there is no
+  master connection to share, so the shell has an SSH connection of its
+  own, opened with what the SFTP one was given). Connect to SFTP Server
+  (⌃⌘K; Ctrl+N on Windows and Linux) opens the SFTP Servers window instead
+  of asking for an address. In it Return connects, Esc closes; the buttons
+  have no keys of their own. Saved servers are kept in `servers.json` in
+  Trifora's settings folder, in Bifora's JSON; a server's own key is tried
+  before the others.
 
 ## Updates and packages
 

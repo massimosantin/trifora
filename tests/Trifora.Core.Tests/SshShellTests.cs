@@ -167,3 +167,33 @@ public class SshShellServerTests
         Assert.Contains("two\nlines", error.Message, StringComparison.Ordinal);
     }
 }
+
+/// <summary>A password kept in the system's store: read only once the keys have failed, and before anything is asked.</summary>
+[Collection(nameof(SshServers))]
+public class SavedPasswordTests
+{
+    [Fact]
+    public void Is_read_after_the_keys_and_before_asking()
+    {
+        using var server = TestServer.Start();
+        var reads = 0;
+        var prompts = new ScriptedPrompts();
+        var byKey = new SshLogin { SavedPassword = () => { reads++; return "saved"; } };
+        using (var connection = new SftpConnection(server.Location(), server.Options(), prompts, byKey))
+        {
+            connection.Connect();
+        }
+        Assert.Equal(0, reads);
+
+        // A key the server refuses: the kept password is tried, once, and the server wants none.
+        var refused = new SshLogin { SavedPassword = () => { reads++; return "saved"; } };
+        using (var connection = new SftpConnection(server.Location(), server.Options("stranger"), prompts, refused))
+        {
+            Assert.Equal(RemoteException.Reason.AuthenticationFailed, Assert.Throws<RemoteException>(connection.Connect).Kind);
+            Assert.Throws<RemoteException>(connection.Connect);
+        }
+        Assert.Equal(1, reads);
+        Assert.DoesNotContain(prompts.Asked, a => a.StartsWith("password:", StringComparison.Ordinal));
+    }
+}
+
