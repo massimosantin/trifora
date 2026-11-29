@@ -313,6 +313,26 @@ public class TabTests
     }
 
     [AvaloniaFact]
+    public void Tabs_are_reordered_and_the_shown_one_stays_shown()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.Dir("left/one");
+            b.Dir("left/two");
+        });
+        var panel = bench.Left;
+        panel.NewTab(bench.PathOf("left/one"));
+        panel.NewTab(bench.PathOf("left/two"));
+        Assert.Equal(["left", "one", "two"], panel.Tabs.Select(t => t.Title));
+        panel.MoveTab(2, 0);
+        Assert.Equal(["two", "left", "one"], panel.Tabs.Select(t => t.Title));
+        Assert.Equal("two", panel.Tab.Title);
+        panel.MoveTab(0, 3);
+        Assert.Equal(["left", "one", "two"], panel.Tabs.Select(t => t.Title));
+        Assert.Equal(2, panel.SelectedIndex);
+    }
+
+    [AvaloniaFact]
     public async Task Open_in_new_tab_opens_the_folder_under_the_cursor()
     {
         using var bench = new Bench(b => b.Dir("left/Docs"));

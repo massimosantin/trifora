@@ -32,42 +32,46 @@ Decided on 2026-11-29:
 
 ## Wave 1, by section of TESTING.md
 
+Status as of 2026-11-29. "Tested" names the automated tests that cover a
+case; everything else was checked by hand on macOS or not yet on Windows
+and Linux (see the notes).
+
 | Section | Tests | Status | Notes |
 | --- | --- | --- | --- |
-| 1. Launch and layout | L-01 – L-04 | todo | |
-| 2. Navigation | N-01 – N-06, N-08 – N-13 | todo | N-07 (app bundles), N-14 – N-17 (Dock, Finder, new window): n/a |
-| 3. Marking files | M-01 – M-07 | todo | Cmd+click becomes Ctrl+click |
-| 4. Sorting and hidden files | V-01 – V-04 | todo | V-05 – V-09 (choice of columns): wave 2 |
-| 5. File operations | F-01 – F-12, F-14 – F-21 | todo | F-13 (Quick Look): n/a, F3 waits for the viewer (wave 2). F-16 "Show in Finder" becomes Show in Explorer / the file manager |
-| 6. Tabs and saved state | T-01 – T-10 | todo | |
-| 7. Locations dropdown | D-01 – D-03, D-05 | todo | Volumes are drives on Windows, mounts on Linux. D-04 (cloud), D-06 – D-08 (network): later |
-| 8. Command line | C-01 – C-15 | todo | PowerShell on Windows (cmd.exe in the settings); C-11 opens Windows Terminal or the desktop's terminal |
-| 9. Toolbar | B-01, B-02, B-04 | todo | B-03 (Customize Toolbar): n/a |
-| 12l4. Themes and fonts | TH-01 – TH-09 | todo | On top of Avalonia's Fluent theme |
-| 12s. Menus and help | H-01, H-02, H-04 | todo | Menus hold only wave-1 commands. H-03, H-05, H-06: later |
-| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07 | todo | Only the wave-1 items of each menu |
-| 12u. Quick filter | Q-01 – Q-05 | todo | |
-| 12v. Recent folders | V-01 – V-03 | todo | |
-| 13. Bookmarks | K-01 – K-07 | todo | |
-| 14. Settings | P-01 – P-08, P-09 – P-13 | todo | Terminals of each system; P-14, P-15 (columns): wave 2 |
-| 15. Localisation | I-01 – I-03 | todo | Texts and keys taken from Bifora's `Localizable.strings`. I-04, I-05: n/a |
-| 16. Robustness | R-01 – R-07 | todo | |
+| 1. Launch and layout | L-01 – L-04 | done | Window, divider and toolbar restored; long paths cut at their start |
+| 2. Navigation | N-01 – N-06, N-08 – N-13 | done | Tested: N-02, N-03, N-05, N-09, N-10, N-11, N-12. N-07 (app bundles), N-14 – N-17 (Dock, Finder, new window): n/a |
+| 3. Marking files | M-01 – M-07 | done | Tested: all. Ctrl+click on Windows and Linux |
+| 4. Sorting and hidden files | V-01 – V-04 | done | Tested: V-01 – V-03. V-05 – V-09 (choice of columns): wave 2 |
+| 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 waits for the viewer (wave 2) |
+| 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06, reordering. T-09, T-10 by mouse only |
+| 7. Locations dropdown | D-01 – D-03, D-05 | done | Volumes with free space, favourites. D-04 (cloud), D-06 – D-08 (network): later |
+| 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens Terminal, Windows Terminal or the desktop's terminal |
+| 9. Toolbar | B-01, B-02, B-04 | done | B-03 (Customize Toolbar): n/a |
+| 12l4. Themes and fonts | TH-01 – TH-09 | partial | Themes, light/dark, duplicate, rename, delete, rules, import, export, fonts. Colours as #RRGGBB, one page instead of four |
+| 12s. Menus and help | H-01, H-02, H-04 | done | Menus hold only wave-1 commands. H-03, H-05, H-06: later |
+| 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07 | partial | Only the wave-1 items of each menu |
+| 12u. Quick filter | Q-01 – Q-05 | done | Tested: Q-01, Q-02, Q-04 |
+| 12v. Recent folders | V-01 – V-03 | done | Tested: V-01 |
+| 13. Bookmarks | K-01 – K-07 | done | Tested: K-02 |
+| 14. Settings | P-01 – P-08, P-09 – P-13 | partial | P-01 – P-08 done. The terminal is the system's (Terminal, Windows Terminal, GNOME/KDE): no choice of terminal yet. P-14, P-15 (columns): wave 2 |
+| 15. Localisation | I-01 – I-03 | done | Texts and keys taken from Bifora's `Localizable.strings`; a test checks every text has its English. I-04, I-05: n/a |
+| 16. Robustness | R-01 – R-07 | partial | R-02, R-03, R-05, R-06 done; R-01 (tens of thousands of files) and R-07 (long sessions) not measured yet |
 
 ## Core, by file of BiforaCore
 
 | Bifora file | Trifora | Wave | Status | Notes |
 | --- | --- | --- | --- | --- |
-| `FileItem.swift` | `Trifora.Core/FileItem.cs` | 1 | partial | No packages (`.app`): macOS only |
-| `DirectoryLoader.swift` | `Trifora.Core/DirectoryListing.cs` | 1 | partial | `Wildcard`, `QuickFilter`, folder sizes still to port |
-| `Formatting.swift` | | 1 | todo | |
-| `Localization.swift` | | 1 | todo | |
-| `Bookmarks.swift` (with `FolderHistory`) | | 1 | todo | |
-| `TransferPlan.swift` | | 1 | todo | |
-| `FileOperation.swift` | | 1 | todo | Trash and copy differ per system |
-| `ShellCommand.swift` | `Trifora.Platform` (`ShellInfo`) | 1 | partial | |
-| `Places.swift` | | 1 | todo | Volumes and favourites only |
-| `Themes.swift` | | 1 | todo | |
-| `FileColumns.swift` | | 1 | todo | Name, extension, size and date in wave 1 |
+| `FileItem.swift` | `Trifora.Core/FileItem.cs` | 1 | done | No packages (`.app`): macOS only |
+| `DirectoryLoader.swift` | `Trifora.Core/DirectoryListing.cs`, `Matching.cs` | 1 | done | Extra columns' details: wave 2 |
+| `Formatting.swift` | `Trifora.Core/Formatting.cs` | 1 | done | Bifora's date patterns are translated to .NET's |
+| `Localization.swift` | `Trifora.Core/Localization.cs` | 1 | done | |
+| `Bookmarks.swift` (with `FolderHistory`) | `Trifora.Core/Bookmarks.cs` | 1 | done | |
+| `TransferPlan.swift` | `Trifora.Core/TransferPlan.cs` | 1 | done | |
+| `FileOperation.swift` | `Trifora.Core/FileOperation.cs`, `FileNode.cs` | 1 | done | Trash in `Trifora.Platform`; no extended attributes |
+| `ShellCommand.swift` | `Trifora.Core/Shell.cs` | 1 | done | zsh, bash, fish, PowerShell, cmd. `TerminalApp` (choice of terminal): later |
+| `Places.swift` | `Trifora.Platform` (`Volumes`, `Favourites`) | 1 | partial | Volumes and favourites; cloud and network later |
+| `Themes.swift` | `Trifora.Core/Themes.cs` | 1 | done | Same JSON as Bifora |
+| `FileColumns.swift` | | 2 | later | Name, extension, size and date are fixed in wave 1 |
 | `FileDetails.swift` | | 2 | later | |
 | `Archive.swift` | | 2 | later | SharpCompress instead of `/usr/bin/tar` |
 | `FileSearch.swift`, `TextSearch.swift` | | 2 | later | |
@@ -78,7 +82,8 @@ Decided on 2026-11-29:
 | `Git.swift`, `MergeConflicts.swift`, `RecentChanges.swift` | | 3 | later | |
 | `SFTP.swift`, `RemoteFileSystem.swift`, `Docker.swift` | | 3 | later | |
 | `MCP.swift`, `Agents.swift`, `ContextExport.swift` | | 3 | later | |
-| `ProjectCommands.swift`, `UserCommands.swift`, `Editors.swift`, `Secrets.swift` | | 3 | later | |
+| `ProjectCommands.swift`, `UserCommands.swift`, `Editors.swift` | | 3 | later | |
+| `Secrets.swift` | `Trifora.Core/SecretNames.cs` | 1, 3 | partial | Names only, for their colour; contents in wave 3 |
 | `LaunchArguments.swift`, `CommandLineTool.swift` | | 3 | later | The `bifora` command |
 | `Spotlight.swift` | | | n/a | |
 

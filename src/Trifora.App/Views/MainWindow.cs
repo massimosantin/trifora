@@ -110,6 +110,8 @@ public sealed class MainWindow : Window
             list.GotFocus += (_, _) => _workspace.SetActive(side);
         }
         _commandLine.ReturnToPanel += FocusActivePanel;
+        _left.TabDragged += OnTabDragged;
+        _right.TabDragged += OnTabDragged;
 
         _workspace.Requested += OnRequest;
         _workspace.Changed += UpdateCommandStates;
@@ -587,6 +589,43 @@ public sealed class MainWindow : Window
         Add(CommandId.Bookmarks, "★");
         Add(CommandId.Settings, "⚙");
         return bar;
+    }
+
+    /// <summary>
+    /// A tab dragged along its bar is reordered; onto the other panel's bar it
+    /// moves there (with Alt, Option on macOS, it is copied; the only tab of a
+    /// panel is always copied), and that panel becomes active.
+    /// </summary>
+    private void OnTabDragged(PaneView from, int index, Point point, bool dropped, bool copy)
+    {
+        var to = _left.InsertionAt(point) is not null ? _left : _right.InsertionAt(point) is not null ? _right : null;
+        var target = to?.InsertionAt(point);
+        foreach (var pane in new[] { _left, _right })
+        {
+            pane.ShowInsertion(dropped || pane != to ? null : target);
+        }
+        if (!dropped || to is null || target is not { } at)
+        {
+            return;
+        }
+        var source = _workspace.Panel(from.Side);
+        if (to == from)
+        {
+            if (at != index && at != index + 1)
+            {
+                source.MoveTab(index, at);
+            }
+            return;
+        }
+        var destination = _workspace.Panel(to.Side);
+        var tab = source.Tabs[index];
+        destination.InsertTab(tab.Duplicate(), at);
+        if (!copy && source.Tabs.Count > 1)
+        {
+            source.CloseTab(index);
+        }
+        _workspace.SetActive(to.Side);
+        FocusActivePanel();
     }
 
     // Right-click menus

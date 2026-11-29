@@ -276,12 +276,50 @@ public sealed class FunctionKeyBar : Grid
                     _ = _workspace.Execute(id);
                 }
             };
+            button.ContextMenu = KeyMenu(number);
             SetColumn(button, key - 2);
             Children.Add(button);
             _buttons.Add((number, button));
         }
         Update(KeyModifiers.None);
     }
+
+    /// <summary>
+    /// Right click on a key: what it does alone, then with Shift, Alt and
+    /// Control; what cannot be done now is dimmed.
+    /// </summary>
+    private ContextMenu KeyMenu(int key)
+    {
+        var menu = new ContextMenu();
+        menu.Opening += (_, _) =>
+        {
+            var items = new List<Control>();
+            foreach (var (modifiers, prefix) in new[]
+            {
+                (KeyModifiers.None, ""), (KeyModifiers.Shift, OperatingSystem.IsMacOS() ? "⇧" : L("Maiusc") + "+"),
+                (KeyModifiers.Alt, OperatingSystem.IsMacOS() ? "⌥" : "Alt+"), (KeyModifiers.Control, OperatingSystem.IsMacOS() ? "⌃" : "Ctrl+"),
+            })
+            {
+                var id = Action(key, modifiers) ?? (modifiers == KeyModifiers.Control ? SortCommand(key) : null);
+                if (id is { } command)
+                {
+                    var item = PaneView.Item($"{Commands.Info(command).Title}  ({prefix}F{key})", () => _ = _workspace.Execute(command), _workspace.CanExecute(command));
+                    items.Add(item);
+                }
+            }
+            menu.ItemsSource = items;
+        };
+        return menu;
+    }
+
+    private static CommandId? SortCommand(int key) => key switch
+    {
+        3 => CommandId.SortByName,
+        4 => CommandId.SortByExtension,
+        5 => CommandId.SortByDate,
+        6 => CommandId.SortBySize,
+        _ => null,
+    };
 
     /// <summary>What a function key does with the modifiers held; null where it does nothing.</summary>
     public static CommandId? Action(int key, KeyModifiers modifiers) => (key, modifiers) switch

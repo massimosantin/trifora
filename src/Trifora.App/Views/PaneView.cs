@@ -22,6 +22,14 @@ public sealed class PaneView : DockPanel
     private readonly Button _locations = new() { Padding = new Thickness(6, 2), VerticalAlignment = VerticalAlignment.Stretch };
     private readonly Button _star = new() { Padding = new Thickness(6, 2), Content = "☆", VerticalAlignment = VerticalAlignment.Stretch };
     private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 2 };
+    private readonly Border _insertion = new()
+    {
+        Width = 2, Background = Brushes.DodgerBlue, IsVisible = false, HorizontalAlignment = HorizontalAlignment.Left,
+        IsHitTestVisible = false,
+    };
+    private Point? _dragStart;
+    private int _dragIndex = -1;
+    private bool _dragging;
     private readonly Border _header = new() { Padding = new Thickness(8, 3), Cursor = new Cursor(StandardCursorType.Hand) };
     private readonly TextBlock _path = new() { TextTrimming = TextTrimming.PrefixCharacterEllipsis, FontWeight = FontWeight.SemiBold };
     private readonly TextBox _filter = new() { PlaceholderText = L("Filtro rapido"), IsVisible = false, Margin = new Thickness(4, 2) };
@@ -35,9 +43,10 @@ public sealed class PaneView : DockPanel
         Side = side;
         List = new FileListControl { Panel = _panel };
 
+        var tabsHolder = new Panel { Children = { _tabs, _insertion } };
         var tabsScroller = new ScrollViewer
         {
-            Content = _tabs,
+            Content = tabsHolder,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
@@ -233,8 +242,49 @@ public sealed class PaneView : DockPanel
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { title, close } };
             var button = new ToggleButton { Content = content, IsChecked = selected, Padding = new Thickness(8, 2, 4, 2), VerticalAlignment = VerticalAlignment.Stretch };
             ToolTip.SetTip(button, tab.Directory);
+            button.AddHandler(PointerPressedEvent, (_, e) =>
+            {
+                if (e.GetCurrentPoint(button).Properties.IsLeftButtonPressed)
+                {
+                    _dragStart = e.GetPosition(TopLevel.GetTopLevel(this));
+                    _dragIndex = index;
+                    _dragging = false;
+                }
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            button.AddHandler(PointerMovedEvent, (_, e) =>
+            {
+                if (_dragStart is not { } start || _dragIndex != index)
+                {
+                    return;
+                }
+                var point = e.GetPosition(TopLevel.GetTopLevel(this));
+                if (!_dragging && Math.Abs(point.X - start.X) + Math.Abs(point.Y - start.Y) > 8)
+                {
+                    _dragging = true;
+                }
+                if (_dragging)
+                {
+                    TabDragged?.Invoke(this, index, point, false, e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+                }
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+            button.AddHandler(PointerReleasedEvent, (_, e) =>
+            {
+                if (_dragging && _dragIndex == index)
+                {
+                    TabDragged?.Invoke(this, index, e.GetPosition(TopLevel.GetTopLevel(this)), true, e.KeyModifiers.HasFlag(KeyModifiers.Alt));
+                    e.Handled = true;
+                }
+                _dragStart = null;
+            }, Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
             button.Click += (_, _) =>
             {
+                if (_dragging)
+                {
+                    // The end of a drag is not a click.
+                    _dragging = false;
+                    button.IsChecked = index == _panel.SelectedIndex;
+                    return;
+                }
                 _workspace.SetActive(Side);
                 _panel.SelectTab(index);
                 button.IsChecked = true;
@@ -252,6 +302,51 @@ public sealed class PaneView : DockPanel
             button.ContextMenu = TabMenu(index);
             _tabs.Children.Add(button);
         }
+    }
+
+    /// <summary>
+    /// A tab is being dragged (<c>dropped</c> false) or was let go: the pane it
+    /// comes from, its index, where the pointer is in the window, whether Alt
+    /// (Option) is held to copy it.
+    /// </summary>
+    public event Action<PaneView, int, Point, bool, bool>? TabDragged;
+
+    /// <summary>Where a tab dropped at <paramref name="windowPoint"/> would go in this pane's bar, or null when not over it.</summary>
+    public int? InsertionAt(Point windowPoint)
+    {
+        var top = TopLevel.GetTopLevel(this);
+        if (top is null || _tabs.TranslatePoint(new Point(0, 0), top) is not { } origin)
+        {
+            return null;
+        }
+        var bar = new Rect(origin.X - 60, origin.Y - 6, Math.Max(_tabs.Bounds.Width, Bounds.Width) + 60, _tabs.Bounds.Height + 12);
+        if (!bar.Contains(windowPoint))
+        {
+            return null;
+        }
+        var x = windowPoint.X - origin.X;
+        var index = 0;
+        foreach (var child in _tabs.Children)
+        {
+            if (x > child.Bounds.X + child.Bounds.Width / 2)
+            {
+                index++;
+            }
+        }
+        return index;
+    }
+
+    /// <summary>Shows the line where a dragged tab would go, or hides it.</summary>
+    public void ShowInsertion(int? index)
+    {
+        if (index is not { } i || _tabs.Children.Count == 0)
+        {
+            _insertion.IsVisible = false;
+            return;
+        }
+        var x = i < _tabs.Children.Count ? _tabs.Children[i].Bounds.X - 2 : _tabs.Children[^1].Bounds.Right;
+        _insertion.Margin = new Thickness(Math.Max(0, x), 0, 0, 0);
+        _insertion.IsVisible = true;
     }
 
     private ContextMenu TabMenu(int index)

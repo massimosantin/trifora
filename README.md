@@ -6,8 +6,12 @@ two file panels side by side, a command line under
 them, and every operation within reach of the keyboard. It runs on macOS,
 Windows and Linux.
 
-**Status: skeleton.** The solution, tests, scripts and CI are in place;
-the two panels are a placeholder.
+**Status: wave 1 in progress.** A usable orthodox file manager: two
+panels with tabs, the keys of Bifora (and of Total Commander on Windows and
+Linux), copy, move, rename, trash and delete, the command line, bookmarks,
+recent folders, the quick filter, themes and settings, in English and
+Italian. See [docs/PARITY.md](docs/PARITY.md) for what is there and what is
+still to come.
 
 ## The name
 
