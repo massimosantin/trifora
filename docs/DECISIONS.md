@@ -21,6 +21,9 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | New Folder | F7 | F7 | |
 | New File | ⇧F4 | Shift+F4 | |
 | Copy / Move / Rename | F5 / F6 / ⇧F6 | F5 / F6 / Shift+F6 | |
+| Multi-Rename | ⌃M | Ctrl+M | Total Commander's |
+| Make Symbolic Link | ⌃⇧F5 | Ctrl+Shift+F5 | Total Commander's |
+| Change Attributes | ⌘I | Alt+Enter | Properties in Explorer, Total Commander and the Linux file managers; Ctrl+I has no meaning there |
 | Move to Trash | F8, ⌘⌫ | F8, Del | Del is the key for it on Windows and Linux |
 | Delete Permanently | ⇧F8 | Shift+F8, Shift+Del | As in Explorer |
 | Copy Path | ⌥⌘C | Ctrl+Shift+C | As "Copy as path" in Windows 11 |
@@ -96,3 +99,15 @@ Shift+↓, which marks too.
 - **Volumes**: the startup disk and `/Volumes` on macOS; drives on Windows;
   `/`, `/media`, `/run/media` and `/mnt` on Linux. Cloud drives and network
   servers come later.
+- **The tools.** Multi-Rename and Change Attributes are modal windows
+  where Bifora has sheets. Clean Up Build Folders does not look for files Git keeps in a build
+  folder, so such a folder is listed and ticked like the others; Xcode's
+  DerivedData is offered on macOS only. Make Executable or Not is dimmed on
+  Windows, which has no executable bit. Make Symbolic Link on Windows needs
+  Developer Mode or an administrator, otherwise it shows the error. Change
+  Attributes edits the permission bits and the octal digits on macOS and
+  Linux, the read-only, hidden, system and archive attributes on Windows;
+  dates are typed as `yyyy-MM-dd HH:mm:ss`; the date of creation cannot be
+  changed on Linux; giving files to another user or to a group one is not
+  in shows the error in the window, rather than asking for an
+  administrator's password as Bifora does on macOS. Finder tags are left out.
