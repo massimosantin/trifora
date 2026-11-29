@@ -421,6 +421,31 @@ public class CopyAsContextTests
     }
 
     [AvaloniaFact]
+    public async Task Z_secrets_are_asked_about_before_they_go_to_a_language_model()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("left/notes.txt", "hello\n");
+            b.File("left/id_rsa", "-----BEGIN OPENSSH PRIVATE KEY-----\n");
+        });
+        bench.Left.Navigate(bench.PathOf("left"));
+        bench.Left.SetMarks(["id_rsa", "notes.txt"]);
+
+        // Leave them out: only the notes go.
+        bench.Dialogs.Choices.Enqueue(0);
+        await bench.Workspace.Execute(CommandId.CopyAsContext);
+        Assert.Equal(["notes.txt"], bench.Workspace.LastContext!.Files);
+
+        // Cancel: nothing is copied.
+        bench.Workspace.ClipboardText = null;
+        bench.Left.SetMarks(["id_rsa", "notes.txt"]);
+        bench.Dialogs.Choices.Enqueue(2);
+        await bench.Workspace.Execute(CommandId.CopyAsContext);
+        Assert.Null(bench.Workspace.ClipboardText);
+        Assert.Equal(L("Copia come contesto annullata."), bench.Workspace.LastNotice);
+    }
+
+    [AvaloniaFact]
     public async Task X05_it_is_in_the_menus_and_dimmed_inside_an_archive()
     {
         using var bench = new Bench(b => b.File("left/doc.txt", "text"));
@@ -447,18 +472,35 @@ public class CopyAsContextTests
             b.Dir("left/repo/.git");
             b.Dir("left/repo/src");
         });
-        var platform = new TerminalRecorder();
         var settings = new AppSettings { Left = new SavedSide([new SavedTab(bench.PathOf("left/repo/src"))]), Right = new SavedSide([new SavedTab(bench.PathOf("right"))]) };
-        using var workspace = new Workspace(settings, bench.Dialogs, platform, action => Dispatcher.UIThread.Post(action));
+        using var workspace = new Workspace(settings, bench.Dialogs, new TerminalRecorder(), action => Dispatcher.UIThread.Post(action));
+        // The terminal of the settings, as Open Terminal Here: kitty on a made-up Linux.
+        var launcher = new FakeLauncher();
+        workspace.Launcher = launcher;
+        workspace.Locator = Wave3.Linux("kitty");
         workspace.Start();
 
+        string Script(int index)
+        {
+            var path = launcher.Started[index].Arguments[^1];
+            var text = File.ReadAllText(path);
+            File.Delete(path);
+            return text;
+        }
+
         workspace.LaunchAgent();
-        Assert.Equal((bench.PathOf("left/repo/src"), "claude"), Assert.Single(platform.Opened));
+        Assert.Equal("/fake/bin/kitty", Assert.Single(launcher.Started).Program);
+        var first = Script(0);
+        Assert.Contains("cd -- " + ShellQuote.Posix(bench.PathOf("left/repo/src")), first, StringComparison.Ordinal);
+        Assert.Contains("claude", first, StringComparison.Ordinal);
 
         settings.AgentFolder = AgentFolder.Repository;
         settings.AgentCommand = " codex --full-auto ";
         workspace.LaunchAgent();
-        Assert.Equal((bench.PathOf("left/repo"), "codex --full-auto"), platform.Opened[^1]);
+        var second = Script(1);
+        Assert.Contains("cd -- " + ShellQuote.Posix(bench.PathOf("left/repo")), second, StringComparison.Ordinal);
+        Assert.DoesNotContain("repo/src", second, StringComparison.Ordinal);
+        Assert.Contains("codex --full-auto", second, StringComparison.Ordinal);
 
         var commands = Commands.Menus().Single(m => m.Title == L("Comandi")).Items.OfType<CommandEntry>().Select(c => c.Id).ToList();
         Assert.Equal(commands.IndexOf(CommandId.OpenTerminalHere) + 1, commands.IndexOf(CommandId.LaunchAgent));

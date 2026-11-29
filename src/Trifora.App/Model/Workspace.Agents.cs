@@ -73,7 +73,8 @@ public sealed partial class Workspace
         var directory = Settings.AgentFolder.Resolve(folder, Settings.AgentFolder == AgentFolder.Repository ? ContextGit.Root(folder) : null);
         try
         {
-            Platform.OpenTerminal(directory, Settings.AgentCommandOrDefault);
+            // In the terminal of the settings, as Open Terminal Here.
+            OpenInTerminal(Settings.AgentCommandOrDefault, directory);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -101,8 +102,20 @@ public sealed partial class Workspace
         var basePath = gitRoot ?? panel.Directory;
         var format = Settings.ContextFormat;
         ShowNotice(L("Preparazione del contesto…"));
-        // Bifora asks before secrets go to a language model; that comes with the port of Secrets.swift.
-        var result = await Task.Run(() => ContextExport.Make(ContextExport.Collect(targets, basePath, gitRoot), format));
+        var files = await Task.Run(() => ContextExport.Collect(targets, basePath, gitRoot).ToList());
+        // Secrets are not handed to a language model without a word.
+        var (choice, found) = await AskAboutSecrets(files.Select(f => f.FullPath), L("copiarli come contesto"), offersExclude: true);
+        switch (choice)
+        {
+            case SecretsChoice.Cancel:
+                ShowNotice(L("Copia come contesto annullata."));
+                return;
+            case SecretsChoice.Exclude:
+                var left = found.Select(f => f.Path).ToHashSet(StringComparer.Ordinal);
+                files.RemoveAll(f => left.Contains(f.FullPath));
+                break;
+        }
+        var result = await Task.Run(() => ContextExport.Make(files, format));
         LastContext = result;
         string Number(int value) => Formatter.Number(value);
         var skipped = result.Skipped.Select(file => file.Path + " — " + file.Reason switch
