@@ -60,3 +60,8 @@
 "Il server resta raggiungibile con il suo indirizzo. Una password in Gestione credenziali resta anch'essa: Modifica → Dimentica la toglie." = "The server can still be reached by its address. A password in the Credential Manager stays too: Edit → Forget removes it.";
 "Il server resta raggiungibile con il suo indirizzo. Una password nel portachiavi resta anch'essa: Modifica → Dimentica la toglie." = "The server can still be reached by its address. A password in the keyring stays too: Edit → Forget removes it.";
 "La password non è stata salvata: il portachiavi del sistema non risponde." = "The password was not saved: the system's keyring does not answer.";
+
+/* Commands on servers and in containers (Bifora's RemoteCommand.swift and CommandLine.swift). */
+"Questo server offre solo SFTP: niente comandi" = "This server offers only SFTP: no commands";
+"Comando sh sul server" = "sh command on the server";
+"Comando sh nel contenitore" = "sh command in the container";

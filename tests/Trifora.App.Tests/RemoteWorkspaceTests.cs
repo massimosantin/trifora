@@ -401,11 +401,12 @@ public class SftpWorkspaceTests
         await RemoteBench.Show(bench.Left, bench.Address("remote"));
         foreach (var id in new[] { CommandId.Pack, CommandId.Unpack, CommandId.Checksums, CommandId.MultiRename, CommandId.CompareFiles, CommandId.FindFiles,
                      CommandId.SearchInFiles, CommandId.CompareFolders, CommandId.AddBookmark, CommandId.CalculateFolderSizes, CommandId.ChangeAttributes,
-                     CommandId.NewFile, CommandId.OpenTerminalHere, CommandId.Reveal, CommandId.PasteFiles })
+                     CommandId.NewFile, CommandId.Reveal, CommandId.PasteFiles })
         {
             Assert.False(bench.Workspace.CanExecute(id), id.ToString());
         }
-        foreach (var id in new[] { CommandId.Copy, CommandId.Move, CommandId.Rename, CommandId.NewFolder, CommandId.Trash, CommandId.View, CommandId.Edit, CommandId.Disconnect })
+        // Open Terminal Here opens ssh there (F-12).
+        foreach (var id in new[] { CommandId.Copy, CommandId.Move, CommandId.Rename, CommandId.NewFolder, CommandId.Trash, CommandId.View, CommandId.Edit, CommandId.Disconnect, CommandId.OpenTerminalHere })
         {
             Assert.True(bench.Workspace.CanExecute(id), id.ToString());
         }

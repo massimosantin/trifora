@@ -58,6 +58,7 @@ public sealed partial class Workspace
                 }).ToList();
                 _post(() =>
                 {
+                    LearnCommands(connection);
                     Remote.Remember(target);
                     panel.ShowRemote(generation, target, items, request.CursorName, request.RecordHistory);
                     Changed?.Invoke();
@@ -89,10 +90,10 @@ public sealed partial class Workspace
     private static readonly HashSet<CommandId> LocalOnly =
     [
         CommandId.Pack, CommandId.PackWithPassword, CommandId.Unpack, CommandId.EnterArchive, CommandId.Checksums, CommandId.MultiRename,
-        CommandId.CompareFiles, CommandId.MakeSymbolicLink, CommandId.ToggleExecutable, CommandId.Reveal, CommandId.OpenTerminalHere,
+        CommandId.CompareFiles, CommandId.MakeSymbolicLink, CommandId.ToggleExecutable, CommandId.Reveal,
         CommandId.FindFiles, CommandId.FindFilesAlternate, CommandId.SearchInFiles, CommandId.CompareFolders, CommandId.SynchronizeFolders,
         CommandId.AddBookmark, CommandId.PasteFiles, CommandId.CopyFiles, CommandId.CalculateFolderSizes, CommandId.DiskUsage,
-        CommandId.CleanUpBuildFolders, CommandId.NewFile, CommandId.ChangeAttributes, CommandId.RunInTerminal,
+        CommandId.CleanUpBuildFolders, CommandId.NewFile, CommandId.ChangeAttributes,
     ];
 
     private static readonly HashSet<CommandId> NeedsLocalOther =
@@ -108,6 +109,11 @@ public sealed partial class Workspace
         if (id == CommandId.Disconnect)
         {
             return activeRemote;
+        }
+        if (id is CommandId.OpenTerminalHere or CommandId.RunInTerminal && activeRemote)
+        {
+            // ssh or docker exec there, unless the server takes no commands.
+            return CommandLineUnavailable is null;
         }
         return !(activeRemote && LocalOnly.Contains(id)) && !(otherRemote && NeedsLocalOther.Contains(id));
     }
@@ -129,6 +135,18 @@ public sealed partial class Workspace
             case CommandId.Copy or CommandId.Move when Active.IsRemote || Other.IsRemote || RemoteLocation.IsAddress(Other.Directory):
                 await RemoteTransfer(id == CommandId.Move);
                 return true;
+        }
+        if (id is CommandId.OpenTerminalHere or CommandId.RunInTerminal && RemotePlace(Active) is not null)
+        {
+            var command = id == CommandId.RunInTerminal ? CommandText.Trim() : null;
+            if (command is not null)
+            {
+                History.Add(command);
+                CommandText = "";
+                CommandTextReplaced?.Invoke();
+            }
+            OpenRemoteTerminal(command);
+            return true;
         }
         if (!Active.IsRemote)
         {

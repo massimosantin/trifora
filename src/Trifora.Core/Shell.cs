@@ -233,7 +233,7 @@ public sealed class CommandHistory
 /// it: standard input is empty, and output and errors arrive through
 /// <see cref="OnOutput"/>.
 /// </remarks>
-public sealed class ShellCommand
+public sealed class ShellCommand : IConsoleCommand
 {
     /// <param name="ExitCode">Exit status; 128 + signal number when a signal ended the shell.</param>
     /// <param name="WasTerminated">True when <see cref="Terminate"/> was called before the shell ended.</param>

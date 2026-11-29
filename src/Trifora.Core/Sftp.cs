@@ -266,10 +266,31 @@ public sealed partial class SftpConnection : IRemoteFileSystem
         return Transport == SshTransport.Shell;
     }
 
+    /// <summary>Who answers the questions of a connection being opened: nobody while it must not ask (<see cref="ShellClient"/> with quiet).</summary>
+    private ISshPrompts? Asker => _quiet ? null : _prompts;
+
+    private bool _quiet;
+
     /// <summary>The SSH connection that runs commands (and the files of a server with no SFTP), opened the first time.</summary>
-    private SshClient ShellClient()
+    /// <param name="quiet">Opened only if nothing must be asked: else it is cancelled.</param>
+    private SshClient ShellClient(bool quiet = false)
     {
         lock (_sshGate)
+        {
+            _quiet = quiet;
+            try
+            {
+                return OpenShellClient();
+            }
+            finally
+            {
+                _quiet = false;
+            }
+        }
+    }
+
+    private SshClient OpenShellClient()
+    {
         {
             if (_cancelled)
             {
@@ -373,7 +394,7 @@ public sealed partial class SftpConnection : IRemoteFileSystem
             for (var round = 0; round < 3; round++)
             {
                 var again = round > 0;
-                var typed = Ask(() => _prompts?.Passphrase(Server, file, again));
+                var typed = Ask(() => Asker?.Passphrase(Server, file, again));
                 if (Unlock(file, typed) is not { } key)
                 {
                     continue;
@@ -401,7 +422,7 @@ public sealed partial class SftpConnection : IRemoteFileSystem
             {
                 foreach (var prompt in e.Prompts)
                 {
-                    var answer = cancelled ? null : _prompts?.Password(Server, asked++ > 0);
+                    var answer = cancelled ? null : Asker?.Password(Server, asked++ > 0);
                     cancelled |= answer is null;
                     given = answer ?? given;
                     prompt.Response = answer ?? "";
@@ -427,11 +448,11 @@ public sealed partial class SftpConnection : IRemoteFileSystem
                 return byInteractive;
             }
         }
-        if (_prompts is not null && refusal is not null && Offers(refusal, "password"))
+        if (Asker is { } asker && refusal is not null && Offers(refusal, "password"))
         {
             for (var round = 0; round < 3; round++)
             {
-                var typed = Ask(() => _prompts.Password(Server, round > 0));
+                var typed = Ask(() => asker.Password(Server, round > 0));
                 if (Try(new PasswordAuthenticationMethod(user, typed)) is { } byPassword)
                 {
                     lock (_login.Gate)
@@ -574,7 +595,7 @@ public sealed partial class SftpConnection : IRemoteFileSystem
             _unknownHost = true;
             return false;
         }
-        if (strict is not ("no" or "off" or "accept-new") && _prompts?.TrustNewHost(Server, type, KnownHosts.Fingerprint(key)) != true)
+        if (strict is not ("no" or "off" or "accept-new") && Asker?.TrustNewHost(Server, type, KnownHosts.Fingerprint(key)) != true)
         {
             _refusedHost = true;
             return false;

@@ -225,6 +225,118 @@ public class ServersWorkspaceTests
     }
 }
 
+/// <summary>F-12: the command line on the panel's server, in the output mode.</summary>
+[Collection(nameof(RemoteServers))]
+public class RemoteCommandLineTests
+{
+    private static async Task Run(RemoteBench bench, string line)
+    {
+        var finished = false;
+        void Done() => finished = true;
+        bench.Workspace.CommandFinished += Done;
+        bench.Workspace.CommandText = line;
+        bench.Workspace.RunCommandLine();
+        await Bench.WaitFor(() => finished, 30);
+        bench.Workspace.CommandFinished -= Done;
+        await RemoteBench.Settled(bench.Left);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task F12_runs_the_line_on_the_server_and_a_cd_moves_the_panel(bool sftp)
+    {
+        using var server = TestServer.Start(sftp: sftp);
+        server.File("remote/sub dir/b.txt", "b");
+        using var bench = new RemoteBench(server);
+        var launcher = new FakeLauncher();
+        bench.Workspace.Launcher = launcher;
+        bench.Workspace.Locator = Wave3.Linux("gnome-terminal");
+        await RemoteBench.Show(bench.Left, bench.Address("remote"));
+        Assert.Equal(L("Comando sh sul server"), bench.Workspace.CommandLinePlaceholder);
+        Assert.Null(bench.Workspace.CommandLineUnavailable);
+
+        await Run(bench, "seq 1 200 2>/dev/null || awk 'BEGIN { for (i = 1; i <= 200; i++) print i }'");
+        Assert.EndsWith("199\n200\n", bench.Workspace.OutputText(), StringComparison.Ordinal);
+        Assert.Equal(bench.Address("remote"), bench.Left.Directory);
+
+        await Run(bench, "cd 'sub dir' && ls");
+        Assert.Contains("b.txt\n", bench.Workspace.OutputText(), StringComparison.Ordinal);
+        Assert.Equal(bench.Address("remote/sub dir"), bench.Left.Directory);
+        Assert.Contains("b.txt", Bench.Names(bench.Left));
+
+        await Run(bench, "exit 4");
+        Assert.Contains(L("Codice di uscita %d", 4), bench.Workspace.OutputText(), StringComparison.Ordinal);
+
+        // Shift+Return and Open Terminal Here: ssh with a terminal, in the folder.
+        bench.Workspace.CommandText = "ls";
+        await bench.Workspace.Execute(CommandId.RunInTerminal);
+        await bench.Workspace.Execute(CommandId.OpenTerminalHere);
+        Assert.Equal(2, launcher.Started.Count);
+        var scripts = launcher.Started.Select(s => s.Arguments[^1]).ToList();
+        var texts = scripts.Select(File.ReadAllText).ToList();
+        scripts.ForEach(File.Delete);
+        foreach (var text in texts)
+        {
+            Assert.Contains("ssh -t ", text, StringComparison.Ordinal);
+            Assert.Contains("sub dir", text, StringComparison.Ordinal);
+        }
+        // The line typed runs there first; then the login shell.
+        Assert.Contains("&& ls; exec", texts[0], StringComparison.Ordinal);
+        Assert.DoesNotContain("&& ls; exec", texts[1], StringComparison.Ordinal);
+        Assert.Equal("", bench.Workspace.CommandText);
+    }
+
+    [AvaloniaFact]
+    public async Task F12_a_server_that_offers_only_SFTP_dims_the_command_line_until_the_panel_is_elsewhere()
+    {
+        using var server = TestServer.Start(onlySftp: true);
+        server.File("remote/a.txt");
+        using var bench = new RemoteBench(server);
+        await RemoteBench.Show(bench.Left, bench.Address("remote"));
+        await Bench.WaitFor(() => bench.Workspace.CommandLineUnavailable is not null, 30);
+        Assert.Equal(L("Questo server offre solo SFTP: niente comandi"), bench.Workspace.CommandLineUnavailable);
+        Assert.Equal(L("Questo server offre solo SFTP: niente comandi"), bench.Workspace.CommandLinePlaceholder);
+        Assert.False(bench.Workspace.CanExecute(CommandId.OpenTerminalHere));
+
+        // Typing does not reach it, nor does Return run anything.
+        bench.Workspace.TypeIntoCommandLine("ls");
+        Assert.Equal("", bench.Workspace.CommandText);
+        bench.Workspace.CommandText = "ls";
+        bench.Workspace.RunCommandLine();
+        Assert.False(bench.Workspace.CommandRunning);
+        Assert.DoesNotContain("ls", bench.Workspace.OutputText(), StringComparison.Ordinal);
+
+        // On the local panel it works again.
+        bench.Workspace.SetActive(Side.Right);
+        Assert.Null(bench.Workspace.CommandLineUnavailable);
+        Assert.Null(bench.Workspace.CommandLinePlaceholder);
+        bench.Workspace.TypeIntoCommandLine("x");
+        Assert.Equal("lsx", bench.Workspace.CommandText);
+    }
+
+    [AvaloniaFact]
+    public async Task F12_the_command_line_is_dimmed_in_the_window()
+    {
+        using var server = TestServer.Start(onlySftp: true);
+        using var bench = new RemoteBench(server);
+        var main = new MainWindow(bench.Workspace);
+        main.Show();
+        Dispatcher.UIThread.RunJobs();
+        await RemoteBench.Show(bench.Left, bench.Address(""));
+        await Bench.WaitFor(() => bench.Workspace.CommandLineUnavailable is not null, 30);
+        bench.Workspace.NotifyChanged();
+        Dispatcher.UIThread.RunJobs();
+        var box = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(main).OfType<CommandLineView>().Single().Box;
+        Assert.False(box.IsEnabled);
+        Assert.Equal(L("Questo server offre solo SFTP: niente comandi"), box.PlaceholderText);
+        bench.Workspace.SetActive(Side.Right);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(box.IsEnabled);
+        main.Close();
+    }
+}
+
 /// <summary>Answers the password prompt with Remember, as a test says; no window.</summary>
 internal sealed class RememberingDialogs : IRemoteDialogs, IServerDialogs
 {

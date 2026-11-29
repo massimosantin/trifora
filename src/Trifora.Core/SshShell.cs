@@ -155,15 +155,12 @@ public sealed partial class SftpConnection
     /// <summary>How a command on the server ended: its status (null when the server gave none), what it wrote (unless it went to a callback), its errors.</summary>
     internal sealed record ExecResult(int? Status, byte[] Output, string Errors);
 
-    /// <summary>A piece of what a command writes, as it comes.</summary>
-    internal delegate void BytesReceived(ReadOnlySpan<byte> chunk);
-
     /// <summary>
     /// Runs <paramref name="command"/> on the server through an exec channel:
     /// <paramref name="feed"/> writes its input (closed after it), what it writes
     /// goes to <paramref name="onData"/> as it comes, or into the result.
     /// </summary>
-    internal ExecResult Exec(string command, Action<Stream>? feed, BytesReceived? onData, TimeSpan? timeout = null, CancellationToken cancel = default)
+    internal ExecResult Exec(string command, Action<Stream>? feed, RemoteBytes? onData, TimeSpan? timeout = null, CancellationToken cancel = default)
     {
         var ssh = ShellClient();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(_cancel.Token, cancel);

@@ -346,8 +346,20 @@ Shift+↓, which marks too.
   panel back to its last local folder, and takes `sftp://` and `docker://`
   addresses in Go to Folder and on the command line (alone or after `cd`).
   As in Bifora, F5 and F6 with a server on a side ask to confirm the copy
-  into the other panel's folder rather than for a destination to type, and
-  commands typed with a server in the panel run in the home folder here.
+  into the other panel's folder rather than for a destination to type.
+  (Changed 2026-11-29, wave 5.) A line typed with a server or a container in
+  the active panel runs there, as in Bifora's output mode: `sh` in the
+  panel's folder, over an exec channel of the server's SSH connection (or
+  `docker exec -i … sh -s`), output and errors in the output pane, and a
+  `cd` moves the panel. A server that offers only SFTP takes no commands:
+  the command line is dimmed, "This server offers only SFTP: no commands",
+  until the active panel is elsewhere; whether a server takes commands is
+  learnt in the background once it shows its files, on a second SSH
+  connection that asks nothing (one that would ask again stays unknown
+  until a command is run). Shift+Return and Open Terminal Here (Alt+Shift+T)
+  open `ssh -t` (or `docker exec -it`) in the system's terminal, in the
+  panel's folder; the built-in terminal can open an interactive shell with
+  a pty over the same connection (`SftpConnection.OpenShell`).
   For SMB servers and Connect to Server see "Cloud drives and the network".
 - **Servers with no SFTP, saved servers.** (Decided 2026-11-29, wave 5.) A
   server that lets SSH in but refuses the SFTP subsystem is worked with
