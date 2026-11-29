@@ -36,6 +36,23 @@ public readonly partial record struct FileNode(NodeKind Kind, long Device, long 
         return SystemNative.LStat(path, out var status) != 0 ? null : FromStatus(status);
     }
 
+    /// <summary>
+    /// The status as the .NET runtime reads it, where the C library's own is
+    /// not at hand: no hard links, and the blocks taken from the size.
+    /// </summary>
+    [UnsupportedOSPlatform("windows")]
+    internal static UnixStat? RuntimeStatus(string path)
+    {
+        if (SystemNative.LStat(path, out var s) != 0)
+        {
+            return null;
+        }
+        return new UnixStat(
+            s.Mode, s.Dev, s.Ino, s.Uid, s.Gid, Links: 0, s.Size, Blocks: (s.Size + 511) / 512,
+            UnixNative.Date(s.ATime, s.ATimeNsec), UnixNative.Date(s.MTime, s.MTimeNsec),
+            UnixNative.Date(s.CTime, s.CTimeNsec), UnixNative.Date(s.BirthTime, s.BirthTimeNsec), s.UserFlags);
+    }
+
     private static FileNode FromStatus(SystemNative.FileStatus status)
     {
         var kind = (status.Mode & 0xF000) switch
