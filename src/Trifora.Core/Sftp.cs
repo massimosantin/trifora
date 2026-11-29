@@ -34,6 +34,29 @@ public sealed class SshLogin
     internal readonly Dictionary<string, string> Passphrases = new(StringComparer.Ordinal);
     internal string? Password;
     internal byte[]? TrustedKey;
+    private bool _savedRead;
+    internal SshTransport? Transport;
+    internal bool? AcceptsCommands;
+
+    /// <summary>The password kept for the server in the system's store, read the first time it is needed (null: none).</summary>
+    public Func<string?>? SavedPassword { get; set; }
+
+    /// <summary>Called with a password the user typed once the server has accepted it: lets the window keep it if asked to.</summary>
+    public Action<string>? PasswordAccepted { get; set; }
+
+    /// <summary>The password typed this session, else the one kept, read once.</summary>
+    internal string? KnownPassword()
+    {
+        lock (Gate)
+        {
+            if (Password is null && !_savedRead)
+            {
+                _savedRead = true;
+                Password = SavedPassword?.Invoke();
+            }
+            return Password;
+        }
+    }
 
     /// <summary>Forgets what was typed (Disconnect).</summary>
     public void Forget()
@@ -43,8 +66,18 @@ public sealed class SshLogin
             Passphrases.Clear();
             Password = null;
             TrustedKey = null;
+            _savedRead = false;
         }
     }
+}
+
+/// <summary>How the files of a server are reached once connected.</summary>
+public enum SshTransport
+{
+    Sftp,
+
+    /// <summary>The server has no SFTP: its shell, with <c>ls</c>, <c>cat</c> and the rest.</summary>
+    Shell,
 }
 
 /// <summary>
@@ -57,15 +90,21 @@ public sealed class SshLogin
 /// <remarks>
 /// Ported from Bifora's <c>SFTPConnection</c>, which drives the ssh and sftp
 /// of macOS through a master connection. One connection runs one call at a
-/// time; jobs take a <see cref="Sibling"/> of their own.
+/// time; jobs take a <see cref="Sibling"/> of their own. A server that offers
+/// no SFTP, only a shell, is worked with through the commands of its shell
+/// instead (<c>SshShell.cs</c>); commands run on an SSH connection of their
+/// own to the same server, opened the first time one is asked for.
 /// </remarks>
-public sealed class SftpConnection : IRemoteFileSystem
+public sealed partial class SftpConnection : IRemoteFileSystem
 {
     private readonly SshOptions _options;
     private readonly ISshPrompts? _prompts;
     private readonly SshLogin _login;
     private readonly Lock _gate = new();
+    private readonly Lock _sshGate = new();
+    private readonly CancellationTokenSource _cancel = new();
     private SftpClient? _client;
+    private SshClient? _ssh;
     private volatile bool _cancelled;
     private bool _refusedHost;
     private bool _changedHost;
@@ -87,13 +126,35 @@ public sealed class SftpConnection : IRemoteFileSystem
     /// <summary>The user the server was entered as, once connected.</summary>
     public string? User { get; private set; }
 
-    public bool IsConnected => _client?.IsConnected == true;
+    public bool IsConnected => _client?.IsConnected == true || (Transport == SshTransport.Shell && _ssh?.IsConnected == true);
+
+    /// <summary>SFTP or the shell; null until the server has been reached. Shared with the siblings.</summary>
+    public SshTransport? Transport
+    {
+        get
+        {
+            lock (_login.Gate)
+            {
+                return _login.Transport;
+            }
+        }
+        private set
+        {
+            lock (_login.Gate)
+            {
+                _login.Transport = value;
+            }
+        }
+    }
+
+    /// <summary>What the panel says about how the files are reached: that the server has no SFTP.</summary>
+    public string? Note => Transport == SshTransport.Shell ? L("Senza SFTP, con la shell") : null;
 
     public void Connect()
     {
         lock (_gate)
         {
-            Client();
+            Ready();
         }
     }
 
@@ -104,19 +165,28 @@ public sealed class SftpConnection : IRemoteFileSystem
         {
             _client?.Dispose();
             _client = null;
+            lock (_sshGate)
+            {
+                _ssh?.Dispose();
+                _ssh = null;
+            }
         }
     }
 
     public void Cancel()
     {
         _cancelled = true;
-        try
+        _cancel.Cancel();
+        foreach (BaseClient? client in new BaseClient?[] { _client, _ssh })
         {
-            _client?.Disconnect();
-        }
-        catch (Exception e) when (e is SshException or ObjectDisposedException or InvalidOperationException or SocketException)
-        {
-            // Stopping, whatever state it was in.
+            try
+            {
+                client?.Disconnect();
+            }
+            catch (Exception e) when (e is SshException or ObjectDisposedException or InvalidOperationException or SocketException)
+            {
+                // Stopping, whatever state it was in.
+            }
         }
     }
 
@@ -126,31 +196,101 @@ public sealed class SftpConnection : IRemoteFileSystem
     {
         _client?.Dispose();
         _client = null;
+        _ssh?.Dispose();
+        _ssh = null;
+        _cancel.Dispose();
     }
 
     // Connecting
 
-    private SftpClient Client()
+    /// <summary>Connected the way the server allows: SFTP, else its shell. Called with the gate held.</summary>
+    private void Ready()
     {
         if (_cancelled)
         {
             throw new RemoteException(RemoteException.Reason.Cancelled);
         }
-        if (_client is { IsConnected: true } client)
+        if (Transport == SshTransport.Shell)
         {
-            return client;
+            ShellClient();
+            return;
+        }
+        if (_client is { IsConnected: true })
+        {
+            return;
         }
         _client?.Dispose();
         _client = null;
+        BaseClient opened;
         try
         {
-            _client = Open();
+            opened = Open(shell: false);
         }
         catch (Exception e) when (e is not RemoteException)
         {
             throw Translate(e, null);
         }
-        return _client;
+        if (opened is SftpClient sftp)
+        {
+            _client = sftp;
+            Transport = SshTransport.Sftp;
+            return;
+        }
+        lock (_sshGate)
+        {
+            _ssh?.Dispose();
+            _ssh = (SshClient)opened;
+        }
+        lock (_login.Gate)
+        {
+            // Through the shell: sh answers, so commands run there too.
+            _login.Transport = SshTransport.Shell;
+            _login.AcceptsCommands = true;
+        }
+    }
+
+    /// <summary>The SFTP session; on a server with no SFTP every SFTP call is refused.</summary>
+    private SftpClient Client()
+    {
+        Ready();
+        return _client ?? throw new RemoteException(RemoteException.Reason.Failed, L("Il server non offre SFTP."));
+    }
+
+    /// <summary>Connected, and through the shell.</summary>
+    private bool UsesShell()
+    {
+        lock (_gate)
+        {
+            Ready();
+        }
+        return Transport == SshTransport.Shell;
+    }
+
+    /// <summary>The SSH connection that runs commands (and the files of a server with no SFTP), opened the first time.</summary>
+    private SshClient ShellClient()
+    {
+        lock (_sshGate)
+        {
+            if (_cancelled)
+            {
+                throw new RemoteException(RemoteException.Reason.Cancelled);
+            }
+            if (_ssh is { IsConnected: true } ssh)
+            {
+                return ssh;
+            }
+            _ssh?.Dispose();
+            _ssh = null;
+            try
+            {
+                _ssh = (SshClient)Open(shell: true);
+            }
+            catch (Exception e) when (e is not RemoteException)
+            {
+                throw Translate(e, null);
+            }
+            return _ssh;
+        }
     }
 
     /// <summary>
@@ -158,7 +298,8 @@ public sealed class SftpConnection : IRemoteFileSystem
     /// without a passphrase, what was typed already this session), then each
     /// key with a passphrase, asking for it, then a password.
     /// </summary>
-    private SftpClient Open()
+    /// <param name="shell">An SSH connection for commands, rather than an SFTP one (which, refused by the server, becomes one).</param>
+    private BaseClient Open(bool shell)
     {
         var settings = SshConfig.Load(_options.ConfigFile).Resolve(Server, _options);
         if (settings.ProxyJump is { Length: > 0 } jump && !jump.Equals("none", StringComparison.OrdinalIgnoreCase))
@@ -184,11 +325,12 @@ public sealed class SftpConnection : IRemoteFileSystem
             }
         }
         string? refusal = null;
-        SftpClient? Try(params AuthenticationMethod[] methods)
+        BaseClient? Try(params AuthenticationMethod[] methods) => TryAgain(null, methods);
+        BaseClient? TryAgain(Func<AuthenticationMethod[]>? again, params AuthenticationMethod[] methods)
         {
             try
             {
-                return Attempt(settings, methods);
+                return Attempt(settings, methods, again, shell);
             }
             catch (SshAuthenticationException e)
             {
@@ -209,8 +351,8 @@ public sealed class SftpConnection : IRemoteFileSystem
         lock (_login.Gate)
         {
             passphrases = new Dictionary<string, string>(_login.Passphrases, StringComparer.Ordinal);
-            password = _login.Password;
         }
+        password = _login.KnownPassword();
         foreach (var file in locked.Where(passphrases.ContainsKey))
         {
             if (Unlock(file, passphrases[file]) is { } key && Try(new PrivateKeyAuthenticationMethod(user, key)) is { } byRemembered)
@@ -265,7 +407,8 @@ public sealed class SftpConnection : IRemoteFileSystem
                     prompt.Response = answer ?? "";
                 }
             };
-            var byInteractive = Try(interactive);
+            // A second connection (a server with no SFTP) gives again what was typed, without asking.
+            var byInteractive = TryAgain(() => given is null ? [interactive] : PasswordMethods(user, given), interactive);
             if (cancelled)
             {
                 byInteractive?.Dispose();
@@ -279,6 +422,7 @@ public sealed class SftpConnection : IRemoteFileSystem
                     {
                         _login.Password = given;
                     }
+                    _login.PasswordAccepted?.Invoke(given);
                 }
                 return byInteractive;
             }
@@ -294,6 +438,7 @@ public sealed class SftpConnection : IRemoteFileSystem
                     {
                         _login.Password = typed;
                     }
+                    _login.PasswordAccepted?.Invoke(typed);
                     return byPassword;
                 }
             }
@@ -335,18 +480,28 @@ public sealed class SftpConnection : IRemoteFileSystem
         return [new PasswordAuthenticationMethod(user, password), interactive];
     }
 
-    private SftpClient Attempt(SshHostSettings settings, AuthenticationMethod[] methods)
+    /// <param name="again">The methods for a second connection when the server refuses SFTP: what was typed, not asked again.</param>
+    private BaseClient Attempt(SshHostSettings settings, AuthenticationMethod[] methods, Func<AuthenticationMethod[]>? again, bool shell)
     {
         var info = new ConnectionInfo(settings.HostName, settings.Port, settings.User, methods) { Timeout = _options.ConnectTimeout };
         var knownHosts = settings.KnownHostsFile ?? _options.KnownHostsFile;
         var entry = KnownHosts.EntryName(settings.HostKeyAlias ?? settings.HostName, settings.Port);
         PreferKnownKeyTypes(info, KnownHosts.KeyTypes(knownHosts, entry));
-        var client = new SftpClient(info) { KeepAliveInterval = TimeSpan.FromSeconds(30), OperationTimeout = TimeSpan.FromMinutes(10) };
+        BaseClient client = shell
+            ? new SshClient(info)
+            : new SftpClient(info) { OperationTimeout = TimeSpan.FromMinutes(10) };
+        client.KeepAliveInterval = TimeSpan.FromSeconds(30);
         client.HostKeyReceived += (_, e) => e.CanTrust = Trust(e.HostKey, knownHosts, entry, settings.StrictHostKeyChecking);
         _refusedHost = _changedHost = _unknownHost = false;
         try
         {
             client.Connect();
+        }
+        catch (SshException e) when (!shell && !_refusedHost && !_changedHost && !_unknownHost && IsSubsystemRefusal(e))
+        {
+            // In, but no SFTP: the same server through its shell, with the same keys or password.
+            client.Dispose();
+            return Attempt(settings, again?.Invoke() ?? methods, null, shell: true);
         }
         catch (Exception) when (_refusedHost)
         {
@@ -372,6 +527,10 @@ public sealed class SftpConnection : IRemoteFileSystem
         User = settings.User;
         return client;
     }
+
+    /// <summary>What SSH.NET says when the server lets in but refuses the SFTP subsystem.</summary>
+    private static bool IsSubsystemRefusal(SshException e) =>
+        e is not SshAuthenticationException && e.Message.StartsWith("Subsystem ", StringComparison.Ordinal);
 
     /// <summary>The types of key known for the server are asked for first, as ssh does: another one would look new.</summary>
     private static void PreferKnownKeyTypes(ConnectionInfo info, IReadOnlyList<string> known)
@@ -488,9 +647,9 @@ public sealed class SftpConnection : IRemoteFileSystem
 
     // Reading
 
-    public string Home() => Run(null, client => client.WorkingDirectory is { Length: > 0 } home ? home : "/");
+    public string Home() => UsesShell() ? ShellHome() : Run(null, client => client.WorkingDirectory is { Length: > 0 } home ? home : "/");
 
-    public IReadOnlyList<RemoteEntry> List(string path) => Run(path, client => ListWith(client, path));
+    public IReadOnlyList<RemoteEntry> List(string path) => UsesShell() ? ShellList(path) : Run(path, client => ListWith(client, path));
 
     private static List<RemoteEntry> ListWith(SftpClient client, string path)
     {
@@ -527,7 +686,7 @@ public sealed class SftpConnection : IRemoteFileSystem
         a.OthersCanRead ? "r" : "-", a.OthersCanWrite ? "w" : "-", a.OthersCanExecute ? "x" : "-");
 
     /// <summary>Everything under the folder <paramref name="root"/>, a level at a time. Folders that cannot be read are left out, and links to folders.</summary>
-    public IReadOnlyList<RemoteTreeEntry> Tree(string root) => Run(root, client =>
+    public IReadOnlyList<RemoteTreeEntry> Tree(string root) => UsesShell() ? ShellTree(root) : Run(root, client =>
     {
         var entries = new List<RemoteTreeEntry>();
         var level = new List<(string Path, string Relative)> { (root, "") };
@@ -569,6 +728,11 @@ public sealed class SftpConnection : IRemoteFileSystem
 
     public void Perform(IReadOnlyList<TransferStep> steps, Action<TransferStep, double> onProgress)
     {
+        if (UsesShell())
+        {
+            ShellPerform(steps, onProgress);
+            return;
+        }
         foreach (var step in steps.Where(s => s.Kind == TransferStep.StepKind.MakeLocalFolder))
         {
             Directory.CreateDirectory(step.Target);
@@ -699,6 +863,11 @@ public sealed class SftpConnection : IRemoteFileSystem
 
     public void RemoveSources(IReadOnlyList<TransferStep> steps)
     {
+        if (UsesShell())
+        {
+            ShellRemoveSources(steps);
+            return;
+        }
         var (files, folders) = RemoteTransfer.Removals(steps);
         foreach (var file in files)
         {
@@ -729,10 +898,23 @@ public sealed class SftpConnection : IRemoteFileSystem
         }
     }
 
-    public void MakeDirectory(string path) => Run(path, client => client.CreateDirectory(path));
+    public void MakeDirectory(string path)
+    {
+        if (UsesShell())
+        {
+            RunShell(ShellScript.MakeDirectory(path));
+            return;
+        }
+        Run(path, client => client.CreateDirectory(path));
+    }
 
     public void Rename(IReadOnlyList<(string From, string To)> moves)
     {
+        if (UsesShell())
+        {
+            ShellRename(moves);
+            return;
+        }
         foreach (var (from, to) in moves)
         {
             Run(from, client =>
@@ -748,6 +930,11 @@ public sealed class SftpConnection : IRemoteFileSystem
 
     public void Remove(IReadOnlyList<(string Path, bool IsDirectory)> items, Action<string> onItem)
     {
+        if (UsesShell())
+        {
+            ShellRemove(items, onItem);
+            return;
+        }
         foreach (var (path, isDirectory) in items)
         {
             onItem(RemoteTransfer.LastName(path));
@@ -775,6 +962,11 @@ public sealed class SftpConnection : IRemoteFileSystem
 
     public void Download(IReadOnlyList<string> paths, string directory, Action<string> onItem)
     {
+        if (UsesShell())
+        {
+            ShellDownload(paths, directory, onItem);
+            return;
+        }
         foreach (var path in paths)
         {
             var name = RemoteTransfer.LastName(path);

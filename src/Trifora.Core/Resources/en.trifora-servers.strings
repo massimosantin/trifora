@@ -1,0 +1,7 @@
+/* English texts of the servers with no SFTP, the saved servers and the commands on servers: Bifora's keys not yet in en.strings, and Trifora's own. */
+
+"Il server non offre SFTP." = "The server does not offer SFTP.";
+"Senza SFTP, con la shell" = "No SFTP, through the shell";
+"«%@» ha un a capo nel nome: senza SFTP non si può copiare." = "“%@” has a line break in its name: without SFTP it cannot be copied.";
+"Impossibile leggere «%@»." = "Cannot read “%@”.";
+"«%@» non c'è più." = "“%@” is no longer there.";
