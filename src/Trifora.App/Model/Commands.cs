@@ -29,6 +29,8 @@ public enum CommandId
     GoToFolder, RecentFolders, Bookmarks, AddBookmark,
     // App
     Settings, Quit, About, Shortcuts, Operations,
+    // Agents
+    CopyAsContext, LaunchAgent,
 }
 
 /// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
@@ -169,6 +171,9 @@ public static class Commands
         yield return new(CommandId.About, L("Informazioni su Trifora"), null, null);
         yield return new(CommandId.Shortcuts, L("Scorciatoie da tastiera"), null, G(Key.F1));
         yield return new(CommandId.Operations, L("Operazioni in corso"), G(Key.O, Cmd | Alt), G(Key.O, Ctrl | Alt));
+        // Agents
+        yield return new(CommandId.CopyAsContext, L("Copia come contesto"), G(Key.C, Cmd | Alt | Shift), G(Key.C, Ctrl | Alt | Shift));
+        yield return new(CommandId.LaunchAgent, L("Avvia l'agente qui"), G(Key.A, Cmd | Ctrl), G(Key.A, Alt | Shift));
     }
 
     private static string TrashTitle => OperatingSystem.IsWindows() ? L("Sposta nel Cestino di Windows") : L("Sposta nel Cestino");
@@ -191,7 +196,7 @@ public static class Commands
             C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), C(CommandId.MultiRename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
             new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),
-            new SubmenuEntry(L("Copia negli appunti"), [C(CommandId.CopyPath)]),
+            new SubmenuEntry(L("Copia negli appunti"), [C(CommandId.CopyPath), C(CommandId.CopyAsContext)]),
             C(CommandId.Reveal),
         ];
         if (!OperatingSystem.IsMacOS())
@@ -229,7 +234,7 @@ public static class Commands
                 C(CommandId.FocusCommandLine), C(CommandId.InsertName), C(CommandId.InsertPath), C(CommandId.InsertDirectory), separator,
                 C(CommandId.RunCommand), C(CommandId.RunInTerminal), C(CommandId.StopCommand), separator,
                 C(CommandId.ToggleOutput), C(CommandId.ClearOutput), separator,
-                C(CommandId.OpenTerminalHere), separator, C(CommandId.ToggleTypeIntoCommandLine),
+                C(CommandId.OpenTerminalHere), C(CommandId.LaunchAgent), separator, C(CommandId.ToggleTypeIntoCommandLine),
             ]),
             new(L("Vai"),
             [

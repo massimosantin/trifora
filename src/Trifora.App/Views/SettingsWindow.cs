@@ -40,6 +40,7 @@ public sealed partial class SettingsWindow : Window
             ("bookmarks", L("Segnalibri"), BookmarksPage()),
             ("columns", L("Colonne"), ColumnsPage()),
             ("terminal", L("Terminale"), TerminalPage()),
+            ("agents", L("Agenti"), AgentsPage()),
         };
         foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
         {
@@ -207,6 +208,7 @@ public sealed partial class SettingsWindow : Window
         panel.Children.Add(Label(L("Pannelli")));
         panel.Children.Add(typing);
         panel.Children.Add(Note(L("Senza questa opzione, una lettera porta il cursore al primo file che inizia con essa.")));
+        panel.Children.Add(CommandLineToolSection());
         return panel;
     }
 

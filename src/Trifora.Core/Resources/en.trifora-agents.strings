@@ -1,0 +1,22 @@
+/* English for Trifora's texts of agents, Copy as Context, Launch Agent Here and the trifora command that Bifora's strings do not have. */
+
+"Agenti" = "Agents";
+"%@ lo avvia in un terminale; l'agente deve essere installato." = "%@ launches it in a terminal; the agent must be installed.";
+"%@: i file segnati con il loro percorso, per una chat con un modello linguistico." = "%@: the marked files with their paths, for a chat with a language model.";
+"Nel comando si possono aggiungere opzioni, per esempio claude --continue." = "Options can be added to the command, for example claude --continue.";
+"Trifora fa da server MCP: un agente come Claude Code chiede quali file hai selezionato e in quali cartelle sei, e ti mostra una cartella, i file che ha cambiato, un file alla riga giusta o il confronto di due file. Non può modificare, spostare né cancellare file. L'agente avvia Trifora con --mcp; parla solo con questo utente del computer." = "Trifora acts as an MCP server: an agent such as Claude Code asks which files you have selected and which folders you are in, and shows you a folder, the files it has changed, a file at the right line or the comparison of two files. It cannot change, move or delete files. The agent starts Trifora with --mcp; it talks only to this user of the computer.";
+
+"Installa il comando trifora" = "Install the trifora Command";
+"Reinstalla il comando trifora" = "Reinstall the trifora Command";
+"Crea in una cartella del PATH il comando trifora per questa app. Poi, da un terminale, trifora -l apre la cartella corrente in una nuova scheda a sinistra, trifora -r a destra, trifora --help dice il resto." = "Makes the trifora command for this app in a folder of the PATH. Then, from a terminal, trifora -l opens the current folder in a new tab on the left, trifora -r on the right, trifora --help tells the rest.";
+"Installato in %@." = "Installed in %@.";
+"Installato in %@. Prova trifora --help nel terminale." = "Installed in %@. Try trifora --help in a terminal.";
+"%@ non è un collegamento a Trifora: non viene toccato." = "%@ is not a link to Trifora: it is left alone.";
+"%@ porta a un'altra copia di Trifora: %@" = "%@ leads to another copy of Trifora: %@";
+"Con il comando, trifora -l apre la cartella del terminale in una nuova scheda a sinistra." = "With the command, trifora -l opens the folder of the terminal in a new tab on the left.";
+"La cartella %@ non è nel PATH: aggiungila con questo comando, poi apri un nuovo terminale:" = "The folder %@ is not in the PATH: add it with this command, then open a new terminal:";
+
+"Uso: trifora [opzioni] [percorso…]" = "Usage: trifora [options] [path…]";
+"Il comando usa il Trifora attivo per ultimo, e lo apre se non è in esecuzione." = "The command uses the Trifora active last, and opens it if it is not running.";
+"Scrivi trifora --help per l'aiuto." = "Type trifora --help for help.";
+"Trifora non si è aperto: %@" = "Trifora did not open: %@";

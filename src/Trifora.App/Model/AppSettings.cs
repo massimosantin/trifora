@@ -84,6 +84,17 @@ public sealed class AppSettings
     // Tools
     public bool CleanupIncludesDerivedData { get; set; }
 
+    // Agents: Launch Agent Here, the MCP server, Copy as Context
+    public string AgentCommand { get; set; } = AgentPreset.DefaultCommand;
+    public AgentFolder AgentFolder { get; set; } = AgentFolder.Panel;
+    /// <summary>Whether agents may read the panels and show files through <c>Trifora --mcp</c>. Off unless turned on.</summary>
+    public bool AcceptsAgents { get; set; }
+    public ContextFormat ContextFormat { get; set; } = ContextFormat.Markdown;
+
+    /// <summary>The command of Launch Agent Here: <c>claude</c> when none is set.</summary>
+    [JsonIgnore]
+    public string AgentCommandOrDefault => AgentCommand.Trim().Length == 0 ? AgentPreset.DefaultCommand : AgentCommand.Trim();
+
     public FormatSettings Formats => new(DateStyle, CustomDatePattern, NumberStyle, SizeStyle);
 
     /// <summary>The folder that keeps Trifora's settings on this system.</summary>

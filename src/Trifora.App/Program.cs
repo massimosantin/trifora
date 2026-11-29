@@ -7,8 +7,15 @@ internal static class Program
     // Don't use Avalonia or anything that needs a SynchronizationContext
     // before AppMain is called.
     [STAThread]
-    public static void Main(string[] args) => BuildAvaloniaApp()
-        .StartWithClassicDesktopLifetime(args);
+    public static int Main(string[] args)
+    {
+        // Started by an agent (--mcp) or as the trifora command: no window.
+        if (Model.CommandLineEntry.Run(args) is { } code)
+        {
+            return code;
+        }
+        return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+    }
 
     // Also used by the IDE previewer and by the headless tests.
     public static AppBuilder BuildAvaloniaApp()
