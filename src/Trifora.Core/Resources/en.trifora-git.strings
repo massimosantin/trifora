@@ -1,0 +1,3 @@
+/* English texts used only by Trifora's Git features. The keys are the Italian texts used in the code. */
+
+"Su questo computer git non è installato." = "git is not installed on this computer.";
