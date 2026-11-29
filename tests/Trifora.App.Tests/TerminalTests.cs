@@ -86,6 +86,27 @@ public class TerminalTests
         window.Close();
     }
 
+    /// <summary>On Windows cmd.exe, chosen in the settings, reports its folder through its PROMPT and follows the panel too.</summary>
+    [AvaloniaFact]
+    public async Task Cmd_reports_its_folder_and_follows_the_panel()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("cmd.exe is Windows'.");
+        }
+        using var bench = new Bench(b => b.Dir("left/sub dir"));
+        bench.Workspace.Settings.WindowsShell = "cmd";
+        var window = Open(bench);
+        var workspace = bench.Workspace;
+        workspace.CommandText = "cd \"sub dir\"";
+        workspace.RunCommandLine();
+        await Bench.WaitFor(() => Paths.Same(bench.Left.Directory, bench.PathOf("left/sub dir")), 20);
+        await Ready(workspace);
+        bench.Left.Navigate(bench.PathOf("right"));
+        await Bench.WaitFor(() => workspace.CurrentTerminal?.Folder is { } folder && Paths.Same(folder, bench.PathOf("right")), 20);
+        window.Close();
+    }
+
     /// <summary>T-03: a program that keeps running gets the keyboard and gives it back at the prompt; the panels are read again.</summary>
     [AvaloniaFact]
     public async Task A_running_program_takes_the_keyboard_and_gives_it_back()

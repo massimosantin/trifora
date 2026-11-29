@@ -57,7 +57,11 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Command Line | ⌘L | Ctrl+L | |
 | Insert File Name / Path / Folder | ⌃↩ / ⌃⇧↩ / ⌃P | Ctrl+Enter / Ctrl+Shift+Enter / Ctrl+P | The same in Total Commander |
 | Stop Command | ⌃C | Ctrl+Break, Ctrl+C in the command line | Ctrl+C copies files on Windows and Linux; with a command running and nothing selected in the command line, it stops it, as in a terminal |
-| Show Output / Clear Output | ⌃O / ⌘K | Ctrl+O / Ctrl+K | |
+| Clear Output | ⌘K | Ctrl+K | |
+| Show Terminal / Show Command Output | ⌃O / ⌃⇧O | Ctrl+O / Alt+Shift+O | Ctrl+O is the pane the command line writes into, the second key the other one: they swap with Settings → Terminal → Command line, as in Bifora. Ctrl+Shift+O is Documents; Alt+Shift stands for Bifora's Control where that is taken, as for Git (decided 2026-11-29) |
+| Terminal or Panels | ⌃⌘O | Alt+O | As proposed in PARITY.md |
+| Terminal in the Whole Window | ⌃⌥O | F11 | Alt+Shift+O shows the output; F11 is full screen in Windows Terminal and the Linux terminals |
+| Detach Terminal into a Window | ⌃⌥⌘O | Ctrl+Alt+Shift+O | Operations' Ctrl+Alt+O with one more modifier, as in Bifora. Ctrl+Alt is AltGr on Windows: with Shift it types a character on a few layouts (Polish Ó), as Copy as Context's Ctrl+Alt+Shift+C already does |
 | Open Terminal Here | ⌥⌘T | Alt+Shift+T | Ctrl+Alt+T opens the system's terminal on many Linux desktops |
 | Launch Agent Here | ⌃⌘A | Alt+Shift+A | Next to Open Terminal Here, Alt+Shift+T |
 | Repeat Last Project Command | ⌃⌘R | Ctrl+Alt+R | Ctrl+R refreshes, as in Total Commander |
@@ -339,6 +343,63 @@ Shift+↓, which marks too.
   into the other panel's folder rather than for a destination to type, and
   commands typed with a server in the panel run in the home folder here.
   For SMB servers and Connect to Server see "Cloud drives and the network".
+
+## The terminal under the panels
+
+Decided on 2026-11-29 (wave 5), after trying the candidates in a scratch app
+on macOS and their pseudo-terminals in the Windows and Linux machines.
+
+- **The libraries.** The screen is Iciclecreek.Avalonia.Terminal (MIT, by the
+  author of XTerm.NET and Porta.Pty, kept up to date with Avalonia 12), its
+  pseudo-terminal Porta.Pty (MIT): forkpty through a small native library on
+  macOS and Linux, ConPTY on Windows with Windows Terminal's out-of-band
+  `conpty.dll`. Colours, 256 and true colour, wide and combined characters,
+  emoji, vi, top and resizing worked on the Mac; zsh, bash, PowerShell 7 and
+  cmd with their reports of the folder in the machines. Not chosen:
+  SvcSystems.UI.Terminal (MIT, the same emulator, good, but leaves the
+  pseudo-terminal, the reports and Windows' input records to the host);
+  MTerminal.Avalonia.Terminal (a fork of Iciclecreek's on older versions);
+  Terminal.Avalonia, AgentSpace.Avalonia.XTerm and Exclr8.Terminal (their
+  repositories are gone, so the licence text cannot be read);
+  Devolutions.Terminal.Control (12 MB, fonts under the OFL); MiniPty (MIT,
+  good, but the screen needs Porta.Pty's connections).
+- **The shell** is the one of the command line, kept open with the user's
+  configuration and Trifora's report of the folder: zsh on a `ZDOTDIR` of
+  Trifora's that reads the user's files in order, as Bifora's; bash on a
+  startup file that reads the user's (`/etc/profile` and the first login
+  file on macOS, `/etc/bash.bashrc` and `~/.bashrc` elsewhere) and adds to
+  `PROMPT_COMMAND`; fish with an `--init-command`; another shell (`sh`)
+  runs without reports, so a `cd` there does not move the panel. Windows:
+  PowerShell's own `prompt`, wrapped after the profile, writes the folder as
+  OSC 9;9 and the OSC 133 marks, and Return marks the start of a command;
+  cmd.exe gets a `PROMPT` that does the same. The startup files live in
+  `terminal` in the settings folder.
+- **Whether the shell waits at its prompt** (to type a `cd` when the panel
+  moves, to give the keyboard to a program and take it back): on macOS and
+  Linux, as in Bifora, the foreground process group of its terminal, read
+  from the process (`proc_pidinfo` on macOS, `/proc` on Linux), since
+  Porta.Pty does not expose its descriptor for `tcgetpgrp`; on Windows,
+  where ConPTY has no process groups, the last OSC 133 mark is the prompt
+  and no line went since. The `cd` typed: ` builtin cd -- '…'` after Ctrl+U
+  in the POSIX shells, ` Set-Location -LiteralPath '…'` in PowerShell,
+  ` cd /d "…"` in cmd.
+- **Keys in the terminal.** macOS as Bifora: every key without Command is
+  the program's, the menu keys included, and Option types its character
+  (Option is not Meta); a dead key is left to the input method. Windows and
+  Linux, as their terminals: every key is the program's but Trifora's
+  commands on Ctrl+Shift with a letter or digit (Ctrl+Shift+C, V and A copy,
+  paste and select in the terminal) and Alt+F4. On every system, unlike
+  Bifora, the terminal's own keys (Terminal or Panels, the whole window,
+  detach, the other pane) reach Trifora from inside the terminal too, so the
+  key that zoomed it brings it back; Ctrl+O at an idle prompt goes back to
+  the panels, in a program it is the program's (nano's Write Out).
+- **On servers and in containers.** In a container the terminal is `docker
+  exec -it -w <folder> <name>` (or podman) in a pseudo-terminal here, bash
+  when there is one, one per container. On an SFTP server it is to be an
+  SSH.NET shell stream with a terminal over the panel's connection
+  (`Workspace.SshTerminal`, `SshShellBackend`): until the servers' work
+  gives that connection, the terminal of a server panel is this computer's
+  shell in the home folder, as the command line's commands were.
 
 ## Updates and packages
 
