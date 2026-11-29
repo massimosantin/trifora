@@ -68,6 +68,8 @@ public sealed partial class MainWindow : Window
         _center.Children.Add(outputSplitter);
         _center.Children.Add(_output);
         outputSplitter.Bind(IsVisibleProperty, _output.GetObservable(IsVisibleProperty));
+        // Dragged down to its header, the output closes: only the command line is left, one line.
+        outputSplitter.DragCompleted += (_, _) => CollapseOutputIfSmall();
 
         var root = new DockPanel();
         if (!OperatingSystem.IsMacOS())
@@ -270,6 +272,25 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// After the divider above the output is let go: an output dragged down to
+    /// little more than its header is hidden, and opens again at the height it
+    /// had before (Ctrl+O, or the next command).
+    /// </summary>
+    internal OutputView OutputPane => _output;
+    internal CommandLineView CommandLinePane => _commandLine;
+    internal RowDefinition OutputRow => _center.RowDefinitions[2];
+
+    internal void CollapseOutputIfSmall()
+    {
+        var height = _center.RowDefinitions[2].ActualHeight;
+        if (_output.IsVisible && height < OutputView.HeaderHeight + 24)
+        {
+            _center.RowDefinitions[2].Height = new GridLength(Math.Max(80, _workspace.Settings.OutputHeight));
+            _workspace.ShowOutput(false);
+        }
+    }
+
     /// <summary>A key the list passed on: the command line's when it has text, then Escape.</summary>
     private void OnPanelKey(KeyEventArgs e)
     {
@@ -425,15 +446,17 @@ public sealed partial class MainWindow : Window
                 if (_output.IsVisible)
                 {
                     _center.RowDefinitions[2].Height = new GridLength(Math.Max(80, _workspace.Settings.OutputHeight));
+                    _center.RowDefinitions[2].MinHeight = OutputView.HeaderHeight;
                     _output.Rebuild();
                 }
                 else
                 {
-                    if (_output.Bounds.Height > 40)
+                    if (_output.Bounds.Height >= OutputView.HeaderHeight + 24)
                     {
                         _workspace.Settings.OutputHeight = _output.Bounds.Height;
                     }
                     _center.RowDefinitions[2].Height = GridLength.Auto;
+                    _center.RowDefinitions[2].MinHeight = 0;
                 }
                 break;
             case UiRequest.SettingsChanged:

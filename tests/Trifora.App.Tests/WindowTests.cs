@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Trifora.App.Model;
 using Trifora.App.Views;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
@@ -138,5 +139,47 @@ public class WindowTests
         window.KeyPress(Key.Back, RawInputModifiers.None, PhysicalKey.Backspace, null);
         Assert.Equal(bench.PathOf("left"), bench.Left.Directory);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_output_has_a_header_and_closes_to_the_command_line_alone()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        var finished = 0;
+        bench.Workspace.CommandFinished += () => finished++;
+        bench.Workspace.CommandText = OperatingSystem.IsWindows() ? "Write-Output hello" : "echo hello";
+        bench.Workspace.RunCommandLine();
+        await Bench.WaitFor(() => finished == 1);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.OutputPane.IsVisible);
+        Assert.EndsWith("hello · " + L("completato"), window.OutputPane.HeaderText, StringComparison.Ordinal);
+
+        // The × of the header hides it: one line is left, the command line.
+        window.OutputPane.CloseButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.OutputPane.IsVisible);
+
+        // Esc on the empty command line hides it too.
+        await bench.Workspace.Execute(CommandId.ToggleOutput);
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(window.OutputPane.IsVisible);
+        window.CommandLinePane.Box.Focus();
+        window.CommandLinePane.Box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.OutputPane.IsVisible);
+
+        // Dragged down to its header, it closes, and opens again at the height it had.
+        await bench.Workspace.Execute(CommandId.ToggleOutput);
+        Dispatcher.UIThread.RunJobs();
+        var height = window.OutputRow.Height.Value;
+        window.OutputRow.Height = new GridLength(OutputView.HeaderHeight);
+        window.UpdateLayout();
+        window.CollapseOutputIfSmall();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(window.OutputPane.IsVisible);
+        await bench.Workspace.Execute(CommandId.ToggleOutput);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(height, window.OutputRow.Height.Value);
     }
 }

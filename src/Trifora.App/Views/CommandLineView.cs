@@ -16,20 +16,69 @@ public sealed class OutputView : Border
     private readonly Workspace _workspace;
     private readonly SelectableTextBlock _text = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 4) };
     private readonly ScrollViewer _scroller;
+    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _status = new() { FontSize = 11, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly Button _stop;
     private Palette _palette = Palette.Current(global::Trifora.Core.Theme.System);
+
+    /// <summary>The height of the header: the pane is never made smaller than this and the command line under it.</summary>
+    public const double HeaderHeight = 26;
 
     public OutputView(Workspace workspace)
     {
         _workspace = workspace;
         _scroller = new ScrollViewer { Content = _text, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
-        Child = _scroller;
+
+        // The header, as Bifora's: the command, how it went, Stop while it runs, and × to hide the pane (Esc).
+        _stop = new Button
+        {
+            Content = L("Interrompi"),
+            FontSize = 11,
+            Padding = new Thickness(8, 1),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            IsVisible = false,
+            Focusable = false,
+        };
+        ToolTip.SetTip(_stop, StopTip);
+        _stop.Click += (_, _) => _workspace.StopCommand();
+        var close = new Button
+        {
+            Content = "✕",
+            FontSize = 11,
+            Padding = new Thickness(6, 1),
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(8, 0, 0, 0),
+            Focusable = false,
+        };
+        ToolTip.SetTip(close, L("Nasconde l'output (Esc)"));
+        Avalonia.Automation.AutomationProperties.SetName(close, L("Chiudi l'output"));
+        close.Click += (_, _) => _workspace.ShowOutput(false);
+        CloseButton = close;
+        var header = new DockPanel { Height = HeaderHeight, Margin = new Thickness(8, 0, 4, 0) };
+        DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(_stop, Dock.Right);
+        DockPanel.SetDock(_status, Dock.Right);
+        header.Children.Add(close);
+        header.Children.Add(_stop);
+        header.Children.Add(_status);
+        header.Children.Add(_title);
+        var separator = new Border { Height = 1, Background = new SolidColorBrush(Colors.Gray, 0.35) };
+        DockPanel.SetDock(separator, Dock.Top);
+        DockPanel.SetDock(header, Dock.Top);
+        Child = new DockPanel { Children = { separator, header, _scroller } };
+
         workspace.OutputAppended += piece =>
         {
             _text.Inlines ??= [];
             _text.Inlines.Add(Run(piece));
             _scroller.ScrollToEnd();
+            UpdateHeader();
         };
         workspace.OutputTrimmed += Rebuild;
+        workspace.Changed += UpdateHeader;
         ContextMenu = new ContextMenu
         {
             ItemsSource = new List<Control>
@@ -37,14 +86,50 @@ public sealed class OutputView : Border
                 PaneView.Item(L("Copia tutto"), () => _workspace.ClipboardText = _workspace.OutputText()),
                 PaneView.Item(L("Interrompi"), _workspace.StopCommand),
                 PaneView.Item(L("Cancella output"), () => _ = _workspace.Execute(CommandId.ClearOutput)),
+                new Separator(),
+                PaneView.Item(L("Chiudi l'output"), () => _workspace.ShowOutput(false)),
             },
         };
+    }
+
+    /// <summary>The × of the header, which hides the pane: for the tests.</summary>
+    internal Button CloseButton { get; }
+
+    /// <summary>What the header says: the last command and how it went.</summary>
+    internal string HeaderText => $"{_title.Text} · {_status.Text}";
+
+    private static string StopTip => OperatingSystem.IsMacOS()
+        ? L("Interrompe il comando in corso (⌃C)")
+        : L("Interrompe il comando in corso (⌃C)").Replace("⌃C", "Ctrl+C", StringComparison.Ordinal);
+
+    /// <summary>The command shown in the header, and its outcome: running, done, or what went wrong.</summary>
+    private void UpdateHeader()
+    {
+        var output = _workspace.Output;
+        var last = output.FindLastIndex(p => p.Kind == OutputKind.Command);
+        if (last < 0)
+        {
+            _title.Text = "";
+            _status.Text = "";
+            _stop.IsVisible = false;
+            return;
+        }
+        var command = output[last].Text.TrimEnd('\n');
+        var mark = command.IndexOf(" › ", StringComparison.Ordinal);
+        _title.Text = mark >= 0 ? command[(mark + 3)..] : command;
+        ToolTip.SetTip(_title, _title.Text);
+        var running = _workspace.CommandRunning;
+        _stop.IsVisible = running;
+        var failure = output.Skip(last + 1).LastOrDefault(p => p.Kind == OutputKind.Failure);
+        _status.Text = running ? L("in esecuzione…") : failure is not null ? failure.Text.Trim() : L("completato");
+        _status.Foreground = !running && failure is not null ? _palette.Brush(ThemeRole.Marked) : _palette.Brush(ThemeRole.Dimmed);
     }
 
     public void ApplyAppearance(Palette palette, FontFamily font, double size)
     {
         _palette = palette;
         Background = palette.Brush(ThemeRole.OutputBackground);
+        _title.Foreground = palette.Brush(ThemeRole.OutputText);
         _text.FontFamily = font;
         _text.FontSize = size;
         Rebuild();
@@ -58,6 +143,7 @@ public sealed class OutputView : Border
             _text.Inlines.Add(Run(piece));
         }
         _scroller.ScrollToEnd();
+        UpdateHeader();
     }
 
     private Run Run(OutputPiece piece) => new(piece.Text)
@@ -197,6 +283,11 @@ public sealed class CommandLineView : DockPanel
                 {
                     _workspace.CommandText = "";
                     ShowText();
+                }
+                else if (_workspace.OutputVisible)
+                {
+                    // As in Bifora: Esc on an empty line hides the output, leaving the command line alone.
+                    _workspace.ShowOutput(false);
                 }
                 else
                 {
