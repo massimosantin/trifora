@@ -1,0 +1,8 @@
+/* English texts used only by Trifora's Customize Toolbar and Appearance settings. The keys are the Italian texts used in the code. */
+
+/* Customize Toolbar */
+"Personalizza barra strumenti" = "Customize Toolbar";
+"Spazio flessibile" = "Flexible Space";
+"Pulsanti disponibili" = "Available buttons";
+"Nella barra strumenti" = "On the toolbar";
+"Trascina i pulsanti da una lista all'altra, o nella barra strumenti per cambiarne l'ordine. Gli spazi si possono aggiungere più volte." = "Drag buttons from one list to the other, or along the toolbar to change their order. Spaces can be added more than once.";

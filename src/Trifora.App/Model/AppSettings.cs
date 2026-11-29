@@ -25,6 +25,8 @@ public sealed class AppSettings
     public bool WindowMaximized { get; set; }
     public double DividerRatio { get; set; } = 0.5;
     public bool ToolbarVisible { get; set; } = true;
+    /// <summary>The items of the toolbar in order, by Bifora's identifiers ("goBack", "-" for a space); null for the defaults.</summary>
+    public List<string>? ToolbarButtons { get; set; }
     public double OutputHeight { get; set; } = 180;
 
     // Panels

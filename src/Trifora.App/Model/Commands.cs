@@ -39,6 +39,8 @@ public enum CommandId
     // Git, and the recent changes of the View menu
     GitInit, GitClone, GitStage, GitUnstage, GitStageAll, GitIgnore, GitCommit, GitStatus, GitDiff, GitShowChanges, GitHistory,
     GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, ToggleRecentMark,
+    // View: the toolbar's own window
+    CustomizeToolbar,
 }
 
 /// <summary>A command's title, and its shortcut on macOS (Bifora's) and on Windows and Linux (Total Commander's style).</summary>
@@ -134,6 +136,7 @@ public static class Commands
         yield return new(CommandId.SortBySize, L("Ordina per dimensione"), G(Key.F6, Ctrl), G(Key.F6, Ctrl));
         yield return new(CommandId.CalculateFolderSizes, L("Calcola le dimensioni delle cartelle"), G(Key.Enter, Cmd | Alt), G(Key.Enter, Alt | Shift));
         yield return new(CommandId.ToggleToolbar, L("Mostra barra strumenti"), null, null);
+        yield return new(CommandId.CustomizeToolbar, L("Personalizza barra strumenti…"), null, null);
         // Panels
         yield return new(CommandId.NewTab, L("Nuova scheda"), G(Key.T, Cmd), G(Key.T, Ctrl));
         yield return new(CommandId.OpenInNewTab, L("Apri cartella in una nuova scheda"), G(Key.Enter, Cmd), G(Key.Up, Ctrl));
@@ -251,7 +254,7 @@ public static class Commands
             [
                 C(CommandId.Refresh), C(CommandId.QuickFilter), C(CommandId.ToggleHidden), separator,
                 C(CommandId.SortByName), C(CommandId.SortByExtension), C(CommandId.SortByDate), C(CommandId.SortBySize),
-                C(CommandId.CalculateFolderSizes), separator, C(CommandId.ToggleRecentMark), separator, C(CommandId.ToggleToolbar),
+                C(CommandId.CalculateFolderSizes), separator, C(CommandId.ToggleRecentMark), separator, C(CommandId.ToggleToolbar), C(CommandId.CustomizeToolbar),
             ]),
             new(L("Pannelli"),
             [

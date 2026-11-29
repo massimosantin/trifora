@@ -136,6 +136,12 @@ public class LongSessionTests
                 settings.Show(main);
                 return settings;
             }));
+            windows.Add(OpenAndClose(() =>
+            {
+                var customize = new CustomizeToolbarWindow(main.Toolbar);
+                customize.Show(main);
+                return customize;
+            }));
         }
         // The keyboard back where it was: the last window closed is no longer its focus.
         main.Activate();
