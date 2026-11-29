@@ -466,8 +466,9 @@ public sealed partial class FileListControl : Control
         {
             brush = palette.Brush(ThemeRole.BrokenLink);
         }
-        else if (dimmed)
+        else if (dimmed && !(palette.MarksSecrets && !item.IsDirectory && SecretNames.IsSecret(item.Name)))
         {
+            // A hidden secret (.env) is in the colour of secrets all the same, as in Bifora.
             brush = palette.Brush(ThemeRole.Dimmed);
         }
         else if (item.IsDirectory)

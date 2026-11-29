@@ -86,7 +86,7 @@ public sealed partial class FileListControl
         }
     }
 
-    /// <summary>Over a mark: what it means; over a row changed lately: when.</summary>
+    /// <summary>Over a mark: what it means; over the name of a secret: why; over a row changed lately: when.</summary>
     private void UpdateGitToolTip(Point point)
     {
         string? tip = null;
@@ -98,6 +98,10 @@ public sealed partial class FileListControl
             if (ShowsGit && point.X >= nameWidth && point.X < nameWidth + GitWidth && GitState?.Invoke(item) is { } state)
             {
                 tip = GitTexts.Description(state);
+            }
+            else if (point.X < nameWidth && SecretToolTip(item) is { } secret)
+            {
+                tip = secret;
             }
             else if (point.X < nameWidth && IsRecent?.Invoke(item) == true)
             {
