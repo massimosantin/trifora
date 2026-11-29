@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Trifora.App/Trifora.App.csproj" />
+    <Project Path="src/Trifora.Core/Trifora.Core.csproj" />
+    <Project Path="src/Trifora.Platform/Trifora.Platform.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Trifora.App.Tests/Trifora.App.Tests.csproj" />
+    <Project Path="tests/Trifora.Core.Tests/Trifora.Core.Tests.csproj" />
+    <Project Path="tests/Trifora.Platform.Tests/Trifora.Platform.Tests.csproj" />
+  </Folder>
+</Solution>

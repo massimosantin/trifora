@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs on every system: CI and Scripts/test-all.sh run it on all three. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Trifora.Platform\Trifora.Platform.csproj" />
+  </ItemGroup>
+</Project>

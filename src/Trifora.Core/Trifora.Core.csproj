@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- File system model and operations: no UI, no platform branches, covered by tests. -->
+  <PropertyGroup>
+    <RootNamespace>Trifora.Core</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trifora.Core.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Trifora.Core\Trifora.Core.csproj" />
+  </ItemGroup>
+</Project>

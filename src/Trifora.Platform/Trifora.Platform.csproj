@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    What differs between macOS, Windows and Linux: trash, volumes, shell,
+    opening files with their default app. One project with a folder per
+    system; code that only works on one system carries [SupportedOSPlatform]
+    and the analyser (CA1416) flags any call outside an OperatingSystem.IsX() branch.
+  -->
+  <PropertyGroup>
+    <RootNamespace>Trifora.Platform</RootNamespace>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Trifora.Core\Trifora.Core.csproj" />
+  </ItemGroup>
+</Project>

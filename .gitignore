@@ -1,0 +1,12 @@
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+.vs/
+.idea/
+.vscode/
+.DS_Store
+Scripts/vm.env
