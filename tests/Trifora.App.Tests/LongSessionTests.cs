@@ -183,7 +183,12 @@ public class LongSessionTests
         Assert.Equal(withMain, Handlers(workspace));
         Assert.Equal(styleBaseline, StyleHandlers());
         main.Close();
-        await Collect();
+        // A window may still be held for a while by work of its own in the
+        // background (the fonts, the check of updates): let it end, up to 5 s.
+        for (var round = 0; round < 10 && windows.Any(w => w.IsAlive); round++)
+        {
+            await Collect();
+        }
         Assert.All(windows, w => Assert.False(w.IsAlive, (w.Target as Window)?.GetType().Name + " is still held"));
         Assert.True(baseline <= Handlers(workspace));
     }
