@@ -158,7 +158,7 @@ public sealed class DiskUsageWindow : Window
 /// </summary>
 /// <remarks>
 /// As Bifora's <c>CleanupWindowController</c> in <c>SpaceWindows.swift</c>,
-/// without its check for files kept by Git.
+/// with its check for files kept by Git.
 /// </remarks>
 public sealed class CleanupWindow : Window
 {
@@ -238,6 +238,11 @@ public sealed class CleanupWindow : Window
         {
             var grid = new Grid { ColumnDefinitions = new ColumnDefinitions(Columns), Tag = row };
             var box = new CheckBox { IsChecked = row.Chosen, MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            if (row.Tracked)
+            {
+                box.IsEnabled = false;
+                ToolTip.SetTip(box, L("Git tiene dei file in questa cartella: non è solo una cartella di build"));
+            }
             box.IsCheckedChanged += (_, _) =>
             {
                 row.Chosen = box.IsChecked == true;

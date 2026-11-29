@@ -46,10 +46,10 @@ public sealed record TextMatch(
 /// files larger than <see cref="FileLimit"/> are not read.
 /// </summary>
 /// <remarks>
-/// Ported from Bifora's <c>TextSearch.swift</c>. Bifora asks git for the
-/// files of a repository; Git comes to Trifora with wave 3, so here the
-/// list is given from outside through <see cref="ListRepositoryFiles"/>,
-/// and without it every folder is walked as outside a repository. Regular
+/// Ported from Bifora's <c>TextSearch.swift</c>. The files of a repository
+/// are those git lists, given through <see cref="ListRepositoryFiles"/>
+/// (<see cref="Git.RepositoryFiles"/>); without it every folder is walked
+/// as outside a repository. Regular
 /// expressions are .NET's rather than ICU's, which differ in a few rare
 /// constructs.
 /// </remarks>
@@ -89,8 +89,7 @@ public sealed class TextSearch
 
     /// <summary>
     /// The files git sees in a folder, committed or new but not ignored, as
-    /// full paths; null outside a repository. To be given by the Git layer
-    /// (Bifora's <c>Git.listFiles</c>), which is not ported yet.
+    /// full paths; null outside a repository: <see cref="Git.RepositoryFiles"/>.
     /// </summary>
     public Func<string, IReadOnlyList<string>?>? ListRepositoryFiles { get; set; }
 

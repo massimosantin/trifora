@@ -471,7 +471,7 @@ public sealed class SearchInFilesWindow : Window
             ContextLines = (int)(_around.Value ?? 0),
             SkipsIgnored = _skip.IsChecked == true,
         };
-        var search = new TextSearch(folder, query);
+        var search = new TextSearch(folder, query) { ListRepositoryFiles = Git.RepositoryFiles };
         _search = search;
         _matches.Clear();
         _filesWithMatches = 0;

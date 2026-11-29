@@ -862,6 +862,23 @@ public static class Git
             .ToList();
     }
 
+    /// <summary>The files git sees in a folder, for Search in Files; null outside a repository, or without git.</summary>
+    public static IReadOnlyList<string>? RepositoryFiles(string folder)
+    {
+        if (RootOf(folder) is not { } root)
+        {
+            return null;
+        }
+        try
+        {
+            return ListFiles(folder, root);
+        }
+        catch (GitException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// True when git keeps files inside <paramref name="folder"/>: then it is
     /// not only made by a tool, and Clean Up leaves it alone. Bifora's
