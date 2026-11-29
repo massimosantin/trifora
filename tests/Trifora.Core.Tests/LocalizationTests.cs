@@ -70,9 +70,10 @@ public class LocalizationTests
     {
         var root = RepositoryRoot();
         var english = new Dictionary<string, string>();
-        foreach (var file in new[] { "en.strings", "en.trifora.strings" })
+        var resources = Path.Combine(root, "src", "Trifora.Core", "Resources");
+        foreach (var file in new[] { Path.Combine(resources, "en.strings") }.Concat(Directory.GetFiles(resources, "en.trifora*.strings")))
         {
-            foreach (var (key, value) in StringsFile.Parse(File.ReadAllText(Path.Combine(root, "src", "Trifora.Core", "Resources", file))))
+            foreach (var (key, value) in StringsFile.Parse(File.ReadAllText(file)))
             {
                 english[key] = value;
             }

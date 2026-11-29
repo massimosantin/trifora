@@ -75,7 +75,15 @@ public static class Localization
     public static void Use(string language)
     {
         var table = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var file in new[] { $"{language}.strings", $"{language}.trifora.strings" })
+        // Bifora's file first, then Trifora's own ones: en.trifora.strings and
+        // one per group of features (en.trifora-viewer.strings…), so that
+        // work on separate features never touches the same file.
+        var prefix = "Trifora.Core.Resources." + language + ".trifora";
+        var own = typeof(Localization).Assembly.GetManifestResourceNames()
+            .Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".strings", StringComparison.Ordinal))
+            .Select(n => n["Trifora.Core.Resources.".Length..])
+            .Order(StringComparer.Ordinal);
+        foreach (var file in new[] { $"{language}.strings" }.Concat(own))
         {
             var text = ReadResource(file);
             if (text is not null)
