@@ -27,6 +27,16 @@ Decided on 2026-11-29:
 - **Wave 3, done, in review:** Git, SFTP, Docker, agents (MCP), project and
   personal commands, Copy as Context, editor integration, secrets, Go to
   File, Launch Agent Here, the `trifora` command (Bifora's `bifora`).
+- **Wave 4, in progress (decided 2026-11-29):** what is left of Bifora,
+  plus releasing Trifora. Updates with Velopack (Bifora's Sparkle, 12l3)
+  and the packages of the three systems; Help's manual, What's New,
+  GitHub and Report a Problem; cloud drives and network servers in the
+  locations dropdown, Connect to Server; the administrator's password for
+  owner and group; folders given by the system (macOS's Dock and
+  `open -a`, Windows' and Linux's Open With); the tooltip on secret names;
+  Customize Toolbar, with the buttons of waves 2 and 3; the four pages of
+  Appearance with a colour picker; tens of thousands of files and long
+  sessions measured and made fluid.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora will update with Velopack), Customize Toolbar.
 
