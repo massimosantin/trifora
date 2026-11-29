@@ -1,0 +1,14 @@
+/* English texts of the SFTP and Docker panels used only by Trifora. */
+
+"%@ non ha accettato né le chiavi né la password." = "%@ accepted neither the keys nor the password.";
+"%@ non ha risposto in tempo." = "%@ did not answer in time.";
+"%@ non è tra i server conosciuti, e ~/.ssh/config vuole che lo sia." = "%@ is not among the known servers, and ~/.ssh/config wants it to be.";
+"%@ rifiuta la connessione: sulla porta %d non risponde nessun server SSH." = "%@ refuses the connection: no SSH server answers on port %d.";
+"Connessione a %@ non riuscita: %@" = "Could not connect to %@: %@";
+"La chiave del server %1$@ non è quella che conosci: qualcuno potrebbe fingersi lui. Se è cambiata davvero, togli la vecchia da %2$@." = "The key of the server %1$@ is not the one you know: someone could be pretending to be it. If it really changed, remove the old one from %2$@.";
+"La connessione con %@ si è interrotta." = "The connection with %@ was lost.";
+"Non hai il permesso di accedere a «%@» sul server." = "You are not allowed to access “%@” on the server.";
+"Non trovo docker né podman su questo computer." = "Neither docker nor podman is on this computer.";
+"Non trovo il server «%@»: controlla il nome." = "Cannot find the server “%@”: check its name.";
+"Per arrivare a %@ si passa da un altro server (ProxyJump in ~/.ssh/config): Trifora non lo sa fare." = "%@ is reached through another server (ProxyJump in ~/.ssh/config): Trifora cannot do that.";
+"«%@» non c'è più sul server." = "“%@” is not on the server.";

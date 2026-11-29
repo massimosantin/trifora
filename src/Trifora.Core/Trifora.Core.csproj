@@ -15,6 +15,7 @@
   <ItemGroup>
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="SharpZipLib" />
+    <PackageReference Include="SSH.NET" />
   </ItemGroup>
 
   <ItemGroup>

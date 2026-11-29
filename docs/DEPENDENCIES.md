@@ -30,6 +30,10 @@ rule whenever there is a choice.
 | CommunityToolkit.Mvvm | MIT | Observable properties and commands |
 | xunit.v3 (tests) | Apache-2.0 | Tests. Kept on 3.x until Avalonia.Headless.XUnit supports 4.x |
 | Avalonia.Headless.XUnit (tests) | MIT | UI tests without a screen |
+| SSH.NET | MIT | SFTP panels on the three systems: SSH and SFTP in .NET, without the ssh of the system |
+
+SSH.NET brings BouncyCastle.Cryptography (MIT) and
+Microsoft.Extensions.Logging.Abstractions (MIT).
 
 Avalonia brings SkiaSharp, HarfBuzzSharp, Tmds.DBus.Protocol, MicroCom
 (all MIT) and ANGLE for Windows (BSD-3-Clause).
