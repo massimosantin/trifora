@@ -1,0 +1,6 @@
+/* English texts used only by Trifora's tool windows: Multi-Rename, Checksums, disk space, Change Attributes. The keys are the Italian texts used in the code. */
+
+"Attributi:" = "Attributes:";
+"Sola lettura" = "Read-only";
+"Nascosto" = "Hidden";
+"Di sistema" = "System";
