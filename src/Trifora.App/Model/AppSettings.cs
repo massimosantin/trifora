@@ -77,6 +77,9 @@ public sealed class AppSettings
     public List<string> RecentFolders { get; set; } = [];
     public List<string> CommandHistory { get; set; } = [];
 
+    /// <summary>The SFTP servers connected to lately, the last one first, as their addresses (no passwords).</summary>
+    public List<string> SftpServers { get; set; } = [];
+
     // Shell (Windows: "powershell" or "cmd")
     public string WindowsShell { get; set; } = "powershell";
     public string SettingsPage { get; set; } = "";

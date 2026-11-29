@@ -91,6 +91,7 @@ public sealed partial class Workspace : IDisposable
         {
             ShowHidden = Settings.ShowHidden,
             PassphraseFor = archive => _passwords.GetValueOrDefault(archive),
+            RemoteLister = ListRemote,
         };
         panel.Visited += directory => Recent.Add(directory);
         return panel;
@@ -177,6 +178,8 @@ public sealed partial class Workspace : IDisposable
 
     public bool CanExecute(CommandId id) => id switch
     {
+        // On a server only what can be done there over SFTP or in a container.
+        _ when !RemoteAllows(id) => false,
         // Archives can only be read: what would change them is dimmed inside one.
         CommandId.Move or CommandId.Rename or CommandId.NewFolder or CommandId.NewFile or CommandId.Trash or CommandId.TrashAlternate
             or CommandId.Delete or CommandId.DeleteAlternate or CommandId.Edit or CommandId.PasteFiles or CommandId.Pack
@@ -212,6 +215,10 @@ public sealed partial class Workspace : IDisposable
         if (!CanExecute(id))
         {
             _dialogs.Beep();
+            return;
+        }
+        if (await ExecuteRemote(id))
+        {
             return;
         }
         switch (id)
@@ -501,6 +508,11 @@ public sealed partial class Workspace : IDisposable
             Active.GoUp();
             return;
         }
+        if (Active.IsRemote)
+        {
+            await OpenRemote(item);
+            return;
+        }
         if (item.InArchive && !item.IsNavigable)
         {
             await OpenMember(item);
@@ -537,6 +549,15 @@ public sealed partial class Workspace : IDisposable
     public async Task GoTo(string directory, Side? side = null)
     {
         var panel = side is { } s ? Panel(s) : Active;
+        if (RemoteLocation.IsAddress(directory))
+        {
+            // A server or a container: listed in the background, which says what went wrong.
+            if (!panel.Navigate(directory))
+            {
+                await _dialogs.ShowError(panel.Error ?? L("Indirizzo non valido"));
+            }
+            return;
+        }
         if (!Directory.Exists(directory))
         {
             await _dialogs.ShowError(L("La cartella «%@» non esiste.", directory));
@@ -556,6 +577,13 @@ public sealed partial class Workspace : IDisposable
             return;
         }
         var expanded = Paths.ExpandTilde(typed);
+        if (RemoteLocation.IsAddress(expanded) || Active.IsRemote)
+        {
+            // An address, or a folder of the server the panel is on.
+            await GoTo(RemoteLocation.IsAddress(expanded) ? expanded
+                : RemoteLocation.Parse(Active.Directory) is { } here ? (expanded.StartsWith('/') ? here with { Path = expanded } : here.Child(expanded)).Address : expanded);
+            return;
+        }
         var path = Path.IsPathFullyQualified(expanded) ? expanded : Path.Combine(Active.Directory, expanded);
         if (File.Exists(path))
         {
@@ -583,7 +611,7 @@ public sealed partial class Workspace : IDisposable
     /// </summary>
     public static string? DropDirectory(FilePanel panel, FileItem? row)
     {
-        if (panel.InArchive || panel.InResults)
+        if (panel.InArchive || panel.InResults || RemoteLocation.IsAddress(panel.Directory))
         {
             return null;
         }
@@ -665,6 +693,7 @@ public sealed partial class Workspace : IDisposable
 
     /// <summary>The folder of the other panel, as proposed by copy and move.</summary>
     private string DefaultDestination =>
+        RemoteLocation.IsAddress(Other.Directory) ? Active.Directory + Path.DirectorySeparatorChar :
         Other.Directory.EndsWith(Path.DirectorySeparatorChar) ? Other.Directory : Other.Directory + Path.DirectorySeparatorChar;
 
     private async Task Transfer(bool move)
@@ -1106,11 +1135,17 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
+        if (NavigateFromCommandLine(command))
+        {
+            return;
+        }
         History.Add(command);
         CommandText = "";
         CommandTextReplaced?.Invoke();
         var panel = Active;
-        var shell = new ShellCommand(command, panel.Directory, Shell);
+        // On a server commands run on this computer, in the home folder, as in Bifora.
+        var runIn = RemoteLocation.IsAddress(panel.Directory) ? Paths.Home : panel.Directory;
+        var shell = new ShellCommand(command, runIn, Shell);
         AppendOutput(new OutputPiece(Prompt(panel.Directory) + command + "\n", OutputKind.Command));
         if (!OutputVisible)
         {
@@ -1131,7 +1166,7 @@ public sealed partial class Workspace : IDisposable
             }
             // cd in any form moves the panel.
             if (result.Directory is { } directory && Directory.Exists(directory)
-                && !string.Equals(TransferPlan.RealPath(directory), TransferPlan.RealPath(panel.Directory), Paths.Comparison))
+                && !string.Equals(TransferPlan.RealPath(directory), TransferPlan.RealPath(RemoteLocation.IsAddress(panel.Directory) ? runIn : panel.Directory), Paths.Comparison))
             {
                 panel.Navigate(directory);
             }
@@ -1259,5 +1294,7 @@ public sealed partial class Workspace : IDisposable
     {
         Left.Dispose();
         Right.Dispose();
+        _remoteEdits?.Dispose();
+        _remote?.Dispose();
     }
 }

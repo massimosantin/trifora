@@ -12,3 +12,10 @@
 "Non trovo il server «%@»: controlla il nome." = "Cannot find the server “%@”: check its name.";
 "Per arrivare a %@ si passa da un altro server (ProxyJump in ~/.ssh/config): Trifora non lo sa fare." = "%@ is reached through another server (ProxyJump in ~/.ssh/config): Trifora cannot do that.";
 "«%@» non c'è più sul server." = "“%@” is not on the server.";
+"Disconnetti dal server" = "Disconnect from Server";
+"La chiave %@ è protetta da una passphrase." = "The key %@ is protected by a passphrase.";
+"La passphrase di %@ non è quella giusta. Riprova." = "That is not the passphrase of %@. Try again.";
+"La password di %@ su %@:" = "The password of %@ on %@:";
+"La password non è stata accettata. Riprova." = "The password was not accepted. Try again.";
+"La sua chiave %1$@ ha l'impronta %2$@." = "Its %1$@ key has the fingerprint %2$@.";
+"Trifora usa il comando docker, o podman, di Docker Desktop, OrbStack, Rancher Desktop o Podman, o quello del sistema." = "Trifora uses the docker command, or podman, of Docker Desktop, OrbStack, Rancher Desktop or Podman, or the system's own.";
