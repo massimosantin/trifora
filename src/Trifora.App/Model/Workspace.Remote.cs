@@ -507,29 +507,12 @@ public sealed partial class Workspace
     }
 
     /// <summary>
-    /// Before files leave this computer for a server: those whose names say
-    /// they hold secrets (.env, private keys, credentials) are named, and the
-    /// copy goes on only if asked to. Bifora also reads small files for keys
-    /// and tokens; Trifora goes by the names.
+    /// Before files leave this computer for a server: those that may hold
+    /// secrets (.env, private keys, credentials, keys and tokens inside small
+    /// files) are named, and the copy goes on only if asked to, as Bifora does.
     /// </summary>
-    private async Task<bool> SendSecretsAnyway(IReadOnlyList<string> sources)
-    {
-        var found = await Task.Run(() => Core.RemoteTransfer.UploadSteps(sources, "/")
-            .Where(s => s.CopiesFile && SecretNames.IsSecret(s.Name)).Select(s => (s.Name, Kind: SecretNames.Kind(s.Name)!)).ToList());
-        if (found.Count == 0)
-        {
-            return true;
-        }
-        var lines = found.Take(8).Select(f => f.Name + " — " + f.Kind).ToList();
-        if (found.Count > 8)
-        {
-            lines.Add(L("… e altri %d", found.Count - 8));
-        }
-        return await _dialogs.Confirm(
-            found.Count == 1 ? L("«%@» potrebbe contenere segreti", found[0].Name) : L("%@ file potrebbero contenere segreti", found.Count.ToString(System.Globalization.CultureInfo.CurrentCulture)),
-            string.Join('\n', lines) + "\n\n" + L("Prima di %@, controlla che possano davvero uscire da qui.", L("mandarli sul server")),
-            L("Continua comunque"));
-    }
+    private async Task<bool> SendSecretsAnyway(IReadOnlyList<string> sources) =>
+        (await AskAboutSecrets(sources, L("mandarli sul server"), offersExclude: false)).Choice != SecretsChoice.Cancel;
 
     /// <summary>The steps that copy items of a server, folders with all they hold.</summary>
     private static IReadOnlyList<TransferStep> DownloadPlan(IReadOnlyList<RemoteTreeEntry> items, IRemoteFileSystem connection, string folder, Action<string, double?> report)

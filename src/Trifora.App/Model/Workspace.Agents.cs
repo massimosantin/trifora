@@ -158,7 +158,22 @@ public sealed partial class Workspace
             var pane = Panel(side);
             if (RemoteAddress.IsAddress(target.Path))
             {
-                return McpToolResult.Failure("Not an address Trifora can open: " + target.Path);
+                // A server or a container: the panel connects as from the command line.
+                if (RemoteLocation.Parse(target.Path) is null)
+                {
+                    return McpToolResult.Failure("Not an address Trifora can open: " + target.Path);
+                }
+                if (request.SameTab)
+                {
+                    pane.Navigate(target.Path);
+                }
+                else
+                {
+                    pane.NewTab(target.Path);
+                }
+                SetActive(side);
+                shown.Add(target.Path);
+                continue;
             }
             string folder;
             string? name = null;
@@ -325,7 +340,15 @@ public sealed partial class Workspace
         }
         if (McpTools.TextOf(arguments, "path") is { } address && RemoteAddress.IsAddress(address.Trim()))
         {
-            return McpToolResult.Failure("Not an address Trifora can open: " + address.Trim());
+            // A server or a container: the panel connects as from the command line; errors are said in the panel.
+            if (RemoteLocation.Parse(address.Trim()) is null)
+            {
+                return McpToolResult.Failure("Not an address Trifora can open: " + address.Trim());
+            }
+            panel.Navigate(address.Trim());
+            Changed?.Invoke();
+            ForwardRequested?.Invoke();
+            return new McpToolResult($"Showing {address.Trim()} in the {side} panel of Trifora.");
         }
         if (AgentPath(McpTools.TextOf(arguments, "path")) is not { } path)
         {

@@ -310,7 +310,7 @@ public sealed partial class Workspace
                 await GitUnstage();
                 break;
             case CommandId.GitStageAll:
-                if (GitRootOf(Active) is { } root)
+                if (GitRootOf(Active) is { } root && await ChangedFilesHaveNoSecrets(root))
                 {
                     await RunGit(() => Git.StageAll(root));
                 }
@@ -530,10 +530,26 @@ public sealed partial class Workspace
             _dialogs.Beep();
             return;
         }
+        if ((await AskAboutSecrets(paths.Select(p => Path.Combine(root, p)), L("aggiungerli allo stage di git"), offersExclude: false)).Choice == SecretsChoice.Cancel)
+        {
+            return;
+        }
         if (await RunGit(() => Git.Stage(paths, root)))
         {
             panel.MarkAll(false);
         }
+    }
+
+    /// <summary>
+    /// The files git sees changed or new, looked at for secrets before they
+    /// all go into the index (Stage All, a commit of everything). False when
+    /// the user stops there.
+    /// </summary>
+    internal async Task<bool> ChangedFilesHaveNoSecrets(string root)
+    {
+        var status = await Task.Run(() => Git.Status(root));
+        var files = status.Entries.Select(e => Path.Combine(root, e.Path.Replace('/', Path.DirectorySeparatorChar))).Where(File.Exists);
+        return (await AskAboutSecrets(files, L("aggiungerli allo stage di git"), offersExclude: false)).Choice != SecretsChoice.Cancel;
     }
 
     /// <summary>Ctrl+U: the chosen files out of the index; the files themselves are not touched.</summary>

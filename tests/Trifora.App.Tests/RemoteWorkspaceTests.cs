@@ -264,14 +264,14 @@ public class SftpWorkspaceTests
         // Skipped: it stays on the server, and so does its folder.
         Assert.Equal("inner", server.Read("remote/folder/inner.txt"));
 
-        // Files whose names say they hold secrets are named before they leave.
+        // Files that may hold secrets are named before they leave.
         bench.File("right/secrets.json", "{}");
         bench.Right.Refresh();
         bench.Workspace.SetActive(Side.Right);
         bench.Right.SetCursor("secrets.json");
-        bench.Dialogs.Confirmations.Enqueue(false);
+        bench.Dialogs.Choices.Enqueue(0);
         await bench.Workspace.Execute(CommandId.Copy);
-        Assert.Contains(L("«%@» potrebbe contenere segreti", "secrets.json"), bench.Dialogs.Asked);
+        Assert.Contains(bench.Dialogs.Asked, a => a.StartsWith("choose:" + L("«%@» potrebbe contenere segreti", "secrets.json"), StringComparison.Ordinal));
         Assert.False(server.Exists("remote/secrets.json"));
         bench.Workspace.SetActive(Side.Left);
 

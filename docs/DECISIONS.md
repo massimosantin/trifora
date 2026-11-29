@@ -168,9 +168,9 @@ Shift+↓, which marks too.
   0700, the user of the other end checked (`getpeereid` on macOS,
   `SO_PEERCRED` on Linux); `%LOCALAPPDATA%\Trifora\mcp\socket` on Windows
   10 and later, a folder only the user can open. The settings page is
-  Settings → Agents rather than For Developers → Editor and Agent. Remote
-  addresses (`sftp://`, `docker://`) are refused by show_path until SFTP
-  and Docker are there.
+  Settings → Agents rather than For Developers → Editor and Agent. Given an
+  address (`sftp://`, `docker://`), show_path and the `trifora` command
+  connect the panel as the command line does.
 - **The `trifora` command.** macOS and Linux: a symbolic link to the
   program, as Bifora makes, in a folder of the login shell's PATH; on
   Linux `~/.local/bin` is offered also when the PATH does not have it, with
@@ -183,13 +183,12 @@ Shift+↓, which marks too.
   through LaunchServices for an app bundle, `setsid` or `nohup` otherwise.
   Folders dropped on the Dock icon or given to `open -a` are not handled yet.
 - **Copy as Context** writes paths with `/` on every system, as git does,
-  and finds the files of a repository with a plain `git ls-files` until
-  Trifora has its Git core. Bifora asks before files with secrets go to a
-  language model; that comes with the port of `Secrets.swift`. What was
-  left out is listed in the notice, not in a tooltip.
-- **Launch Agent Here** runs the agent in the system's terminal (Terminal,
-  Windows Terminal or PowerShell, the desktop's terminal), since Trifora
-  has no choice of terminal yet.
+  and finds the files of a repository with `git ls-files`. As in Bifora,
+  it asks before files with secrets go to a language model, offering to
+  leave them out. What was left out is listed in the notice, not in a
+  tooltip.
+- **Launch Agent Here** runs the agent in the terminal of the settings, as
+  Open Terminal Here does.
 - **The editor** of F4 is chosen in Settings → For Developers, as in
   Bifora; the agent's part of that page comes with the agents. Trifora
   knows where each editor is installed on each system (the folders of
@@ -228,11 +227,10 @@ Shift+↓, which marks too.
   copied between the two apps. Values are quoted for the shell of the
   command line: PowerShell's quotes on Windows. The examples Add offers on
   Windows are those that work there (Visual Studio Code, `fc.exe`).
-- **Secrets**: the question before files leave comes, so far, before
-  packing them, the one operation of Bifora's list Trifora has; copying as
-  context, sending to an SFTP server and staging in git ask it when they
-  arrive (`Workspace.AskAboutSecrets`). The tooltip on a secret's name in
-  the panel is not there yet.
+- **Secrets**: the question comes, as in Bifora, before packing files,
+  copying them as context, sending them to a server and staging them in git
+  (`Workspace.AskAboutSecrets`). The tooltip on a secret's name in the
+  panel is not there yet.
 - **Go to File** is a small window of its own over the main one, which
   closes when it loses the keyboard, where Bifora has a panel floating
   over its window. In a repository it lists the files `git ls-files` gives
@@ -251,9 +249,8 @@ Shift+↓, which marks too.
   to the history (Back does). A new repository's `.gitignore` leaves out
   `.DS_Store` on macOS, `Thumbs.db` and `desktop.ini` on Windows,
   `.directory` on Linux. View → Highlight Changes from Now keeps its title
-  and is ticked while a moment is marked. Not yet: the question about
-  secrets before staging (it comes with the secrets of wave 3), and the Git
-  buttons of the toolbar.
+  and is ticked while a moment is marked. Not yet: the Git buttons of the
+  toolbar.
 - **SFTP and containers.** (Decided 2026-11-29.) Bifora drives the ssh and
   sftp of macOS through a master connection (ControlMaster), which the
   OpenSSH of Windows does not have. Trifora talks SSH and SFTP itself with
@@ -271,8 +268,8 @@ Shift+↓, which marks too.
   memory until Trifora quits or Disconnect, never written anywhere: there
   is no Keychain on the three systems alike, so there is no "Remember in
   the Keychain". Copies show their progress within each file too. Before
-  files go to a server, those whose names say they hold secrets are named;
-  Bifora also reads small files for keys and tokens. Containers are
+  files go to a server, those that may hold secrets are named, by their
+  names or the keys and tokens in small files, as Bifora does. Containers are
   reached through the `docker` or `podman` found in PATH or where Docker
   Desktop, OrbStack, Rancher Desktop, Podman and Homebrew put them
   (`C:\Program Files\Docker` and `C:\Program Files\RedHat\Podman` on

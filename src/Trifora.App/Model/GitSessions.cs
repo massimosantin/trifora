@@ -161,6 +161,10 @@ public sealed class GitCommitSession
         var message = Message.Trim();
         var all = IncludeAll;
         var root = _root;
+        if (all && !await _workspace.ChangedFilesHaveNoSecrets(root))
+        {
+            return false;
+        }
         return await _workspace.RunGit(() =>
         {
             if (all)

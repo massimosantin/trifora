@@ -231,6 +231,26 @@ public class GitTests
     }
 
     [AvaloniaFact]
+    public async Task Staging_a_private_key_asks_first()
+    {
+        using var bench = GitBench.Repository(b => b.File("left/id_ed25519", "-----BEGIN OPENSSH PRIVATE KEY-----\n"));
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        bench.Left.SetMarks(["id_ed25519"]);
+        // Cancel: nothing goes into the index.
+        bench.Dialogs.Choices.Enqueue(0);
+        await ws.Execute(CommandId.GitStage);
+        Assert.Empty(bench.Dialogs.Choices);
+        Assert.DoesNotContain("id_ed25519", GitBench.Run(bench.PathOf("left"), ["diff", "--cached", "--name-only"]), StringComparison.Ordinal);
+
+        // Stage All asks too; going on stages it.
+        bench.Dialogs.Choices.Enqueue(1);
+        await ws.Execute(CommandId.GitStageAll);
+        await Bench.WaitFor(() => GitBench.Run(bench.PathOf("left"), ["diff", "--cached", "--name-only"]).Contains("id_ed25519", StringComparison.Ordinal));
+        Assert.Empty(bench.Dialogs.Choices);
+    }
+
+    [AvaloniaFact]
     public async Task G19_show_diff_in_sections()
     {
         using var bench = GitBench.Repository();
