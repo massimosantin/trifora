@@ -221,7 +221,7 @@ public sealed class FindFilesWindow : Window
             _status.Foreground = Brushes.Firebrick;
             return;
         }
-        _status.Foreground = null;
+        _status.ClearValue(TextBlock.ForegroundProperty);
         _root = criteria.Directory;
         _found.Clear();
         ShowResults();
@@ -461,7 +461,7 @@ public sealed class SearchInFilesWindow : Window
             _status.Foreground = Brushes.Firebrick;
             return;
         }
-        _status.Foreground = null;
+        _status.ClearValue(TextBlock.ForegroundProperty);
         var query = new TextSearchQuery(_query.Text ?? "")
         {
             IsRegularExpression = _regex.IsChecked == true,

@@ -102,6 +102,14 @@ public sealed class Palette
             ThemeRole.GitStaged or ThemeRole.SyntaxAdded => Pick(0xFF248A3D, 0xFF30D158),
             ThemeRole.GitUnstaged => Pick(0xFFB25000, 0xFFFFD60A),
             ThemeRole.GitConflict or ThemeRole.SyntaxRemoved => Pick(0xFFD70015, 0xFFFF453A),
+            // As Bifora: the system colours of macOS.
+            ThemeRole.SyntaxComment => Pick(0xFF34C759, 0xFF30D158),
+            ThemeRole.SyntaxString => Pick(0xFFFF3B30, 0xFFFF453A),
+            ThemeRole.SyntaxNumber or ThemeRole.SyntaxTag => Pick(0xFF007AFF, 0xFF0A84FF),
+            ThemeRole.SyntaxKeyword => Pick(0xFFFF2D55, 0xFFFF375F),
+            ThemeRole.SyntaxPreprocessor => Pick(0xFFFF9500, 0xFFFF9F0A),
+            ThemeRole.SyntaxAttribute => Pick(0xFF30B0C7, 0xFF40C8E0),
+            ThemeRole.SyntaxHeading => Pick(0xFFAF52DE, 0xFFBF5AF2),
             _ => Pick(0xFF1D1D1F, 0xFFE8E8E8),
         };
     }
