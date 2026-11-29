@@ -21,6 +21,7 @@ public partial class App : Application
             Commands.Reset();
             desktop.MainWindow = new MainWindow(settings: settings);
             AgentsHost.Start(desktop, (MainWindow)desktop.MainWindow);
+            SystemOpenings.Start(this, (MainWindow)desktop.MainWindow);
         }
         base.OnFrameworkInitializationCompleted();
     }
