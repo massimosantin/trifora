@@ -165,6 +165,8 @@ public class UserCommandsTests
         Assert.Equal(Commands.Info(CommandId.UserCommand1).Gesture, items[0].Gesture);
         Assert.Equal(OperatingSystem.IsMacOS() ? KeyModifiers.Control | KeyModifiers.Alt : KeyModifiers.Alt | KeyModifiers.Shift, items[4].Gesture?.KeyModifiers);
         Assert.Equal(Key.D5, items[4].Gesture?.Key);
+        Assert.Equal(OperatingSystem.IsMacOS() ? "⌃⌥5" : "Alt+" + L("Maiusc") + "+5", Commands.Describe(items[4].Gesture!));
+        Assert.EndsWith("1…9", SettingsWindow.UserCommandKeysText(), StringComparison.Ordinal);
         Assert.True(bench.Workspace.CanExecute(CommandId.UserCommand5));
         Assert.False(bench.Workspace.CanExecute(CommandId.UserCommand6));
         var asked = new List<UiRequest>();

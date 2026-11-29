@@ -301,6 +301,7 @@ public static class Commands
             Key.Oem5 => "\\",
             Key.Pause => "Pausa",
             Key.Cancel => "Break",
+            >= Key.D0 and <= Key.D9 => ((int)(gesture.Key - Key.D0)).ToString(System.Globalization.CultureInfo.InvariantCulture),
             _ => gesture.Key.ToString(),
         };
         var m = gesture.KeyModifiers;

@@ -29,8 +29,7 @@ public sealed partial class SettingsWindow
     /// <summary>The keys of the first nine commands, as the menus write them.</summary>
     internal static string UserCommandKeysText()
     {
-        var first = Commands.Info(CommandId.UserCommand1).Gesture!;
-        var text = Commands.Describe(first);
+        var text = Commands.Describe(Commands.Info(CommandId.UserCommand1).Gesture!);
         return text[..^1] + "1…9";
     }
 
