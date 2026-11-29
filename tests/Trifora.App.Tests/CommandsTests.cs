@@ -189,7 +189,9 @@ public class UserCommandsTests
         var output = Wave3.Output(bench.Workspace);
         var quote = (string text) => ShellQuote.For(bench.Workspace.Shell.Family, text);
         Assert.Contains($"echo files: {quote(bench.PathOf("left/a.txt"))} {quote(bench.PathOf("left/b c.txt"))}; echo other: {quote(bench.PathOf("left/other"))}", output, StringComparison.Ordinal);
-        Assert.Contains("other: " + bench.PathOf("left/other"), output, StringComparison.Ordinal);
+        // PowerShell's echo writes each word on a line of its own.
+        var words = string.Join(' ', output.Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("other: " + bench.PathOf("left/other"), words, StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

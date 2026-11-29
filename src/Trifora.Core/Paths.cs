@@ -41,7 +41,8 @@ public static class Paths
         }
         if (path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
         {
-            return Path.Combine(Home, path[2..]);
+            // "~/.ssh/key" on Windows: the separators of the system throughout.
+            return Path.Combine(Home, path[2..].Replace('/', Path.DirectorySeparatorChar));
         }
         return path;
     }

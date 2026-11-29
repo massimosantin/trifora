@@ -271,6 +271,8 @@ public sealed class SshConfig
                 continue;
             }
             var path = Paths.ExpandTilde(Tokens(line.Value.Trim('"'), alias, hostName, user, port));
+            // %d/.ssh/key on Windows: the separators of the system throughout.
+            path = path.Replace('/', System.IO.Path.DirectorySeparatorChar);
             identities.Add(System.IO.Path.IsPathFullyQualified(path) ? path : System.IO.Path.Combine(SshOptions.SshFolder, path));
         }
         var identitiesOnly = string.Equals(First(alias, "identitiesonly"), "yes", StringComparison.OrdinalIgnoreCase);

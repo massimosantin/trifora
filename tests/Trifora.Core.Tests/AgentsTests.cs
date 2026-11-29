@@ -371,7 +371,11 @@ public class LaunchArgumentsTests
     public void Reads_view_compare_and_the_rest()
     {
         Assert.Equal(Request(new() { View = P("Users/me/project/Sources/main.swift"), ViewLine = 42 }), Parse("--view", "Sources/main.swift:42"));
-        Assert.Equal(Request(new() { View = P("Users/me/project/a:b") }), Parse("--view", "a:b"));
+        if (!OperatingSystem.IsWindows())
+        {
+            // On Windows a colon cannot be in a name: "a:b" is on the drive A:.
+            Assert.Equal(Request(new() { View = P("Users/me/project/a:b") }), Parse("--view", "a:b"));
+        }
         Assert.Equal(Request(new() { Compare = [P("Users/me/project/a.txt"), P("tmp/b.txt")] }), Parse("--compare", "a.txt", P("tmp/b.txt")));
         Assert.Equal(new LaunchCommand.Failure("--compare vuole due file"), Parse("--compare", "a.txt"));
         Assert.Equal(new LaunchCommand.Failure("--view vuole un file"), Parse("--view"));
