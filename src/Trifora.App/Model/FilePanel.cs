@@ -54,7 +54,7 @@ public sealed class FilePanel : IDisposable
     private readonly Action<Action> _post;
     private List<FileItem> _all = [];
     private List<FileItem> _items = [];
-    private FileSystemWatcher? _watcher;
+    private FolderWatcher? _watcher;
     private CancellationTokenSource? _refreshDelay;
 
     /// <param name="post">Runs an action on the UI thread (the watcher reports on others).</param>
@@ -483,36 +483,30 @@ public sealed class FilePanel : IDisposable
             }
             try
             {
-                var watcher = new FileSystemWatcher(directory)
-                {
-                    IncludeSubdirectories = false,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.Size
-                        | NotifyFilters.LastWrite | NotifyFilters.Attributes,
-                };
-                void Changed(object? sender, EventArgs e)
+                var watcher = FolderWatcher.Start(directory);
+                watcher.Changed += lost =>
                 {
                     if (generation == Volatile.Read(ref _watchGeneration))
                     {
-                        if (e is ErrorEventArgs)
+                        if (lost)
                         {
                             // The watcher may have stopped: the refresh starts a new one.
                             _rewatch = true;
                         }
                         ScheduleRefresh();
                     }
-                }
-                watcher.Created += Changed;
-                watcher.Deleted += Changed;
-                watcher.Renamed += Changed;
-                watcher.Changed += Changed;
-                watcher.Error += Changed;
-                watcher.EnableRaisingEvents = true;
+                };
                 if (generation != Volatile.Read(ref _watchGeneration) || _disposed)
                 {
                     watcher.Dispose();
                     return;
                 }
                 Interlocked.Exchange(ref _watcher, watcher)?.Dispose();
+                // Disposed meanwhile, after the check above: the watcher would outlive the panel.
+                if (_disposed)
+                {
+                    Interlocked.Exchange(ref _watcher, null)?.Dispose();
+                }
                 // What changed while the watcher was starting went unseen: the
                 // folder's date says whether there was anything.
                 if (LastWrite(directory) != listed)

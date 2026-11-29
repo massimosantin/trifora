@@ -1,3 +1,4 @@
+using Trifora.Core;
 using System.Runtime.CompilerServices;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -93,6 +94,7 @@ public class LongSessionTests
         });
         var panel = bench.Left;
         var watchers = new List<WeakReference>();
+        var open = InotifyInstances();
         for (var i = 0; i < 40; i++)
         {
             if (i % 2 == 0)
@@ -104,7 +106,14 @@ public class LongSessionTests
                 panel.NewTab(bench.PathOf($"left/d{(i + 3) % 10}"));
             }
             // The watcher starts in the background.
-            await Bench.WaitFor(() => Watcher(panel)?.Target is FileSystemWatcher { Path: var path } && path == panel.Directory);
+            try
+            {
+                await Bench.WaitFor(() => Watcher(panel)?.Target is FolderWatcher { Path: var path } && path == panel.Directory);
+            }
+            catch (Exception e) when (e is not Xunit.Sdk.XunitException || OperatingSystem.IsLinux())
+            {
+                throw new InvalidOperationException($"No watcher at step {i}; inotify instances open at the start: {open}, now: {InotifyInstances()}; panel watchers alive: {FolderWatcher.Live}; {InotifyDetails()}", e);
+            }
             watchers.Add(Watcher(panel)!);
         }
         var last = watchers[^1];
@@ -112,6 +121,31 @@ public class LongSessionTests
         await Collect();
         Assert.All(watchers, w => Assert.False(w.IsAlive, "The watcher of a folder left is still there"));
         Assert.True(last.IsAlive);
+    }
+
+    [AvaloniaFact]
+    public async Task Folders_deleted_while_shown_leave_no_inotify_instance_behind()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            Assert.Skip("inotify is Linux's.");
+        }
+        using var bench = new Bench(b => b.Dir("left/keep"));
+        var panel = bench.Left;
+        await Task.Delay(500);
+        var before = InotifyInstances();
+        for (var i = 0; i < 10; i++)
+        {
+            var folder = bench.Dir($"left/gone{i}");
+            panel.Navigate(folder);
+            await Bench.WaitFor(() => Watcher(panel)?.Target is FolderWatcher { Path: var path } && path == folder);
+            Directory.Delete(folder);
+            await Task.Delay(300);
+            panel.Navigate(bench.PathOf("left/keep"));
+            await Task.Delay(300);
+        }
+        await Task.Delay(1000);
+        Assert.True(InotifyInstances() <= before + 1, $"before {before}, after {InotifyInstances()}; {InotifyDetails()}");
     }
 
     [AvaloniaFact]
@@ -220,6 +254,61 @@ public class LongSessionTests
         // The status window's session ends with the window, so nothing follows git any more.
         Assert.Equal(0, workspace.GitMonitorCount);
         main.Close();
+    }
+
+    private static string InotifyDetails()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return "";
+        }
+        var empty = 0;
+        var paths = new Dictionary<string, int>();
+        foreach (var fd in Directory.EnumerateFileSystemEntries("/proc/self/fd"))
+        {
+            try
+            {
+                if (new FileInfo(fd).LinkTarget != "anon_inode:inotify")
+                {
+                    continue;
+                }
+                var info = File.ReadAllLines("/proc/self/fdinfo/" + Path.GetFileName(fd)).Where(l => l.StartsWith("inotify", StringComparison.Ordinal)).ToList();
+                if (info.Count == 0)
+                {
+                    empty++;
+                }
+                var key = info.Count + " watches";
+                paths[key] = paths.GetValueOrDefault(key) + 1;
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return "without watches: " + empty + "; " + string.Join(", ", paths.Select(p => p.Value + "×" + p.Key));
+    }
+
+    /// <summary>On Linux, the inotify instances this process holds (one a watcher; 128 a user by default); -1 elsewhere.</summary>
+    private static int InotifyInstances()
+    {
+        if (!OperatingSystem.IsLinux())
+        {
+            return -1;
+        }
+        var count = 0;
+        foreach (var fd in Directory.EnumerateFileSystemEntries("/proc/self/fd"))
+        {
+            try
+            {
+                if (new FileInfo(fd).LinkTarget == "anon_inode:inotify")
+                {
+                    count++;
+                }
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return count;
     }
 }
 

@@ -295,7 +295,12 @@ Shift+↓, which marks too.
   the menu are simply not there or dimmed. The state follows the files
   through a FileSystemWatcher where Bifora has FSEvents; on Linux, past the
   limit of inotify watches, it follows the refreshes of the panels and the
-  commands. The history of a repository (Ctrl+L, Alt+Shift+L) opens in a
+  commands. The panels watch their folder through `FolderWatcher`: a
+  FileSystemWatcher on macOS and Windows, inotify itself on Linux, because
+  .NET's FileSystemWatcher keeps its inotify instance open for good when
+  the folder it watched is deleted before it is disposed, and a user has
+  128 of them: a long session that saw folders go would stop seeing
+  changes. The history of a repository (Ctrl+L, Alt+Shift+L) opens in a
   window of its own rather than in a panel: Return opens a commit as a
   folder in the panel beside, Option+F3 (Alt+F3) shows its differences;
   ".." at the top of a commit goes to the folder of the archives, not back
