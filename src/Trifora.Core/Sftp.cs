@@ -197,7 +197,9 @@ public sealed class SftpConnection : IRemoteFileSystem
             }
         }
         var user = settings.User;
-        if (plain.Count > 0 && Try(new PrivateKeyAuthenticationMethod(user, [.. plain])) is { } byKey)
+        // Keys without a passphrase first; with none, a first try that only checks the server
+        // and learns how it lets in, before anything is asked.
+        if (Try(new PrivateKeyAuthenticationMethod(user, [.. plain])) is { } byKey)
         {
             return byKey;
         }

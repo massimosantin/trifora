@@ -209,7 +209,7 @@ public sealed class DockerConnection(RemoteLocation container, string? tool) : I
     private string Name => Server.Host;
 
     /// <summary>Runs the tool; fails with what it wrote when it fails, unless <paramref name="accepting"/> takes the status.</summary>
-    internal string Run(IReadOnlyList<string> arguments, Func<int, bool>? accepting = null, TimeSpan? timeout = null)
+    public string Run(IReadOnlyList<string> arguments, Func<int, bool>? accepting = null, TimeSpan? timeout = null)
     {
         if (Tool is null)
         {
