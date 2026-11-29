@@ -67,17 +67,23 @@ public static class DirectoryListing
     /// Directories first, then files, each group ordered by <paramref name="order"/>.
     /// When sorting by extension or size, directories stay sorted by name.
     /// </summary>
-    public static IReadOnlyList<FileItem> Sort(IEnumerable<FileItem> items, FileSortOrder order)
+    /// <remarks>
+    /// By size, folders in <paramref name="folderSizes"/> (by name) go by
+    /// theirs, ahead of those not measured.
+    /// </remarks>
+    public static IReadOnlyList<FileItem> Sort(
+        IEnumerable<FileItem> items, FileSortOrder order, IReadOnlyDictionary<string, long>? folderSizes = null)
     {
         var list = items.ToList();
-        list.Sort((a, b) => Compare(a, b, order));
+        var sizes = folderSizes ?? new Dictionary<string, long>();
+        list.Sort((a, b) => Compare(a, b, order, sizes));
         return list;
     }
 
     internal static int CompareNames(string a, string b) =>
         CultureInfo.CurrentCulture.CompareInfo.Compare(a, b, NameOptions);
 
-    private static int Compare(FileItem a, FileItem b, FileSortOrder order)
+    private static int Compare(FileItem a, FileItem b, FileSortOrder order, IReadOnlyDictionary<string, long> folderSizes)
     {
         if (a.IsNavigable != b.IsNavigable)
         {
@@ -90,6 +96,8 @@ public static class DirectoryListing
             SortKey.Name => byName,
             SortKey.Extension when !a.IsNavigable => CompareNames(a.Extension, b.Extension),
             SortKey.Size when !a.IsNavigable => a.Size.CompareTo(b.Size),
+            SortKey.Size when folderSizes.Count > 0 =>
+                folderSizes.GetValueOrDefault(a.Name, -1).CompareTo(folderSizes.GetValueOrDefault(b.Name, -1)),
             SortKey.Date => (a.Modified ?? DateTime.MinValue).CompareTo(b.Modified ?? DateTime.MinValue),
             _ => 0,
         };

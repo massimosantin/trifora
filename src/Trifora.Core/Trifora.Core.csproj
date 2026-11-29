@@ -6,6 +6,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Translations, read by Localization: Bifora's (Scripts/import-strings.sh) and Trifora's own. -->
+    <EmbeddedResource Include="Resources\*.strings" LogicalName="Trifora.Core.Resources.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Trifora.Core.Tests" />
   </ItemGroup>
 </Project>
