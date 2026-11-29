@@ -19,4 +19,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Trifora.Core\Trifora.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The Secret Service of Linux desktops, for the passwords of servers. -->
+    <PackageReference Include="Tmds.DBus.Protocol" />
+  </ItemGroup>
 </Project>
