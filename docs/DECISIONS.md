@@ -376,8 +376,8 @@ Decided on 2026-11-29, with one question left open (the feed, below).
   made by `Scripts/release.sh` instead of GitHub, for trying.
 - **Publishing a version**: `Scripts/release.sh <version>`, a tag
   `v<version>`, and `gh release create v<version> releases/*` with the
-  notes. 0.1.0 was published so on 2026-11-29, for macOS and Windows; the
-  Linux AppImages need `mksquashfs`, not installed yet.
+  notes. 0.1.0 was published so on 2026-11-29, for the three systems; the
+  Linux AppImages need `mksquashfs` (`brew install squashfs` on the Mac).
 - **Channels**: one per system and processor (`osx-arm64`, `osx-x64`,
   `win-arm64`, `win-x64`, `linux-arm64`, `linux-x64`), so each copy finds
   its own packages in the same release.
