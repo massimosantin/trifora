@@ -107,7 +107,7 @@ internal sealed class FakeDialogs : IDialogs
 /// <summary>A folder tree for a test, and a workspace with both panels in it.</summary>
 internal sealed class Bench : IDisposable
 {
-    public Bench(Action<Bench>? setup = null)
+    public Bench(Action<Bench>? setup = null, Trifora.Platform.IPlatform? platform = null)
     {
         Root = Paths.Standardize(Directory.CreateTempSubdirectory("TriforaApp-").FullName);
         Directory.CreateDirectory(Path.Combine(Root, "left"));
@@ -118,7 +118,7 @@ internal sealed class Bench : IDisposable
             Left = new SavedSide([new SavedTab(Path.Combine(Root, "left"))]),
             Right = new SavedSide([new SavedTab(Path.Combine(Root, "right"))]),
         };
-        Workspace = new Workspace(settings, Dialogs, Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
+        Workspace = new Workspace(settings, Dialogs, platform ?? Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
         Workspace.Start();
     }
 
