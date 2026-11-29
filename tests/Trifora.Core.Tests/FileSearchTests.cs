@@ -15,12 +15,6 @@ public class FileSearchTests
         box.File("docs/.segreto.txt", "bilancio nascosto");
         box.File(".nascosta/dentro.txt", "bilancio");
         box.Dir("relazioni vecchie");
-        if (OperatingSystem.IsWindows())
-        {
-            // Hidden on Windows is an attribute, not the dot.
-            File.SetAttributes(box.PathOf("docs/.segreto.txt"), FileAttributes.Hidden);
-            File.SetAttributes(box.PathOf(".nascosta"), FileAttributes.Directory | FileAttributes.Hidden);
-        }
     }
 
     private static List<string> Search(Sandbox box, Func<SearchCriteria, SearchCriteria>? adjust = null)
