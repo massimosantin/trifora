@@ -804,11 +804,19 @@ public sealed class AppearanceSettings : DockPanel
         Applied();
     }
 
+    private static List<string>? _families;
+
+    /// <summary>The families of the system that can be drawn, found once: asking each font takes a moment.</summary>
     private static List<string> Families()
     {
+        if (_families is { } known)
+        {
+            return known;
+        }
         try
         {
-            return FontManager.Current.SystemFonts.Select(f => f.Name).Distinct().Order(StringComparer.CurrentCulture).ToList();
+            return _families = FontManager.Current.SystemFonts.Select(f => f.Name).Distinct()
+                .Where(name => FontCheck.Probe(name).Usable).Order(StringComparer.CurrentCulture).ToList();
         }
         catch (Exception e) when (e is InvalidOperationException or NotSupportedException)
         {
@@ -816,20 +824,8 @@ public sealed class AppearanceSettings : DockPanel
         }
     }
 
-    private static List<string>? _fixedWidth;
-
-    /// <summary>The families whose letters are all as wide, found once: asking each font takes a moment.</summary>
-    private static List<string> FixedWidthFamilies(IReadOnlyList<string> families) => _fixedWidth ??= families.Where(name =>
-    {
-        try
-        {
-            return FontManager.Current.TryGetGlyphTypeface(new Typeface(name), out var face) && face.Metrics.IsFixedPitch;
-        }
-        catch (Exception e) when (e is InvalidOperationException or ArgumentException or NotSupportedException)
-        {
-            return false;
-        }
-    }).ToList();
+    /// <summary>The families whose letters are all as wide.</summary>
+    private static List<string> FixedWidthFamilies(IReadOnlyList<string> families) => families.Where(name => FontCheck.Probe(name).FixedPitch).ToList();
 
     // Names
 

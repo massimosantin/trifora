@@ -230,11 +230,12 @@ public sealed partial class MainWindow : Window
         var accent = Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
         var palette = new Palette(theme, dark, accent) { MarksSecrets = settings.ProtectsSecrets };
         SourceStyle.Palette = palette;
-        SourceStyle.Family = settings.ViewerFont;
+        // A saved font that cannot be drawn (gone since, or one Skia cannot read) gives way to the default.
+        SourceStyle.Family = FontCheck.Usable(settings.ViewerFont);
         SourceStyle.NotifyChanged();
-        _left.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
-        _right.ApplyAppearance(palette, settings.PanelFont, settings.PanelFontSize);
-        var mono = new FontFamily(settings.CommandFont ?? DefaultMonospace());
+        _left.ApplyAppearance(palette, FontCheck.Usable(settings.PanelFont), settings.PanelFontSize);
+        _right.ApplyAppearance(palette, FontCheck.Usable(settings.PanelFont), settings.PanelFontSize);
+        var mono = new FontFamily(FontCheck.Usable(settings.CommandFont) ?? DefaultMonospace());
         _output.ApplyAppearance(palette, mono, settings.CommandFontSize);
         _terminal.ApplyAppearance(palette, mono, settings.CommandFontSize);
         _commandLine.ApplyAppearance(palette, mono, settings.CommandFontSize);

@@ -33,7 +33,7 @@ public sealed class ThemePreview : Control
         new(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, size, brush);
 
     private static Typeface Face(string? family, string fallback, FontWeight weight = FontWeight.Normal) =>
-        new(new FontFamily(string.IsNullOrWhiteSpace(family) ? fallback : family), FontStyle.Normal, weight);
+        new(new FontFamily(FontCheck.Usable(family) ?? fallback), FontStyle.Normal, weight);
 
     public override void Render(DrawingContext context)
     {
@@ -41,7 +41,7 @@ public sealed class ThemePreview : Control
         var bounds = new Rect(Bounds.Size);
         context.FillRectangle(palette.Brush(ThemeRole.PanelBackground), bounds);
 
-        var panelFace = _settings.PanelFont is { Length: > 0 } family ? new Typeface(family) : new Typeface(FontFamily.Default);
+        var panelFace = FontCheck.Usable(_settings.PanelFont) is { Length: > 0 } family ? new Typeface(family) : new Typeface(FontFamily.Default);
         var panelSize = Math.Clamp(_settings.PanelFontSize, 8, 40);
         var rowHeight = Math.Ceiling(panelSize * 1.55);
         var mono = MainWindow.DefaultMonospace();

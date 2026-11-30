@@ -31,7 +31,7 @@ public sealed partial class SettingsWindow
     private Control AgentsPage()
     {
         var settings = _workspace.Settings;
-        var mono = new FontFamily(settings.CommandFont ?? MainWindow.DefaultMonospace());
+        var mono = new FontFamily(FontCheck.Usable(settings.CommandFont) ?? MainWindow.DefaultMonospace());
 
         // Launch Agent Here
         var presets = AgentPreset.Known;
