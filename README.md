@@ -8,7 +8,7 @@ Trifora is an [orthodox file manager](https://en.wikipedia.org/wiki/File_manager
 for macOS, Windows and Linux: two file panels side by side, a command line
 under them, and every operation within reach of the keyboard.
 
-It is the cross-platform sibling of [Bifora](https://github.com/massimosantin/bifora),
+It is the cross-platform port of [Bifora](https://github.com/massimosantin/bifora),
 the native macOS app: the same file manager, written again in C# with .NET 10
 and Avalonia so that it runs on the three systems. Some of its features are
 designed with developers in mind — a viewer for source code, Git in the
@@ -37,12 +37,12 @@ its lights: three of them where Bifora has two, the middle one taller.
 
 ## Bifora and Trifora
 
-Bifora is the native macOS app, written in Swift with AppKit, and leads
-development. Trifora follows it in C# with .NET 10 and Avalonia, so that the
-same file manager is available on Windows and Linux. The two apps share no
-code: they share the specification. Features born in Trifora may later move
-to Bifora. [docs/PARITY.md](docs/PARITY.md) tracks what has been ported, and
-[docs/DECISIONS.md](docs/DECISIONS.md) where Trifora differs and why.
+Bifora leads; Trifora is its port. Bifora is the native macOS app, written
+in Swift with AppKit, and every feature is designed and built there first.
+Trifora then brings it, in C# with .NET 10 and Avalonia, to Windows and
+Linux. The two apps share no code: they share the specification, which is
+Bifora's. [docs/PARITY.md](docs/PARITY.md) tracks what has been ported, and
+[docs/DECISIONS.md](docs/DECISIONS.md) where Trifora has to differ and why.
 
 Everything Bifora does is in Trifora, except what only macOS can give:
 Spotlight, Quick Look and the quick view in the other panel, Finder tags and
