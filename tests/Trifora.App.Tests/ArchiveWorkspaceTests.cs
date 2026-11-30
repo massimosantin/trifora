@@ -54,25 +54,232 @@ public class ArchiveWorkspaceTests
     }
 
     [AvaloniaFact]
-    public async Task Archives_are_read_only()
+    public async Task Inside_an_archive_only_what_changes_its_files_is_possible()
     {
         using var bench = WithArchive();
         bench.Left.Navigate(bench.PathOf("left/sample.zip"));
-        foreach (var id in new[] { CommandId.Move, CommandId.Rename, CommandId.NewFolder, CommandId.Trash, CommandId.Delete, CommandId.Edit, CommandId.PasteFiles, CommandId.Pack })
+        foreach (var id in new[] { CommandId.Move, CommandId.Trash, CommandId.Delete, CommandId.PasteFiles })
+        {
+            Assert.True(bench.Workspace.CanExecute(id), id.ToString());
+        }
+        // Renaming, new folders and files, editing and packing are not.
+        foreach (var id in new[] { CommandId.Rename, CommandId.NewFolder, CommandId.NewFile, CommandId.Edit, CommandId.Pack })
         {
             Assert.False(bench.Workspace.CanExecute(id), id.ToString());
         }
         await bench.Workspace.Execute(CommandId.NewFolder);
         Assert.Equal(1, bench.Dialogs.Beeps);
+    }
 
-        // Copying into an archive shown in the other panel is refused too.
+    [AvaloniaFact]
+    public async Task A07_F5_adds_files_to_an_archive_in_the_other_panel_and_asks_before_replacing()
+    {
+        using var bench = WithArchive("box.zip");
+        bench.File("right/new.txt", "new");
+        bench.File("right/Folder/deep.txt", "deep");
+        bench.File("right/top.txt", "newer top");
+        bench.Left.Navigate(bench.PathOf("left/box.zip"));
         await bench.Workspace.Execute(CommandId.SwitchPanel);
+        bench.Right.Refresh();
+        bench.Right.SetMarks(["new.txt", "Folder"]);
+
+        // The archive in the other panel is what is proposed.
+        bench.Dialogs.Texts.Enqueue(bench.Left.Directory + Path.DirectorySeparatorChar);
+        await bench.Workspace.Execute(CommandId.Copy);
+        Assert.Contains(bench.Dialogs.Asked, a => a.EndsWith("|" + bench.PathOf("left/box.zip") + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+        Assert.Empty(bench.Dialogs.Errors);
+        Assert.Equal(["..", "Docs", "Folder", "new.txt", "top.txt"], Bench.Names(bench.Left));
+        Assert.True(File.Exists(bench.PathOf("right/new.txt")));
+
+        // The second time it asks before replacing, and the file is there once.
+        bench.Right.SetCursor("top.txt");
+        bench.Dialogs.Texts.Enqueue(bench.Left.Directory + Path.DirectorySeparatorChar);
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await bench.Workspace.Execute(CommandId.Copy);
+        Assert.Contains("«top.txt» è già nell'archivio", bench.Dialogs.Asked);
+        var files = Archive.List(bench.PathOf("left/box.zip")).Entries.Where(e => !e.IsDirectory).Select(e => e.Path).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["Docs/inner.txt", "Folder/deep.txt", "new.txt", "top.txt"], files);
+        Assert.Equal("newer top", ReadMember(bench, "left/box.zip", "top.txt"));
+    }
+
+    [AvaloniaFact]
+    public async Task A07_F6_and_paste_into_an_archive()
+    {
+        using var bench = WithArchive("box.tar.gz");
+        bench.File("right/moved.txt", "m");
+        bench.File("clip/pasted.txt", "p");
+        bench.Right.Refresh();
+        bench.Left.Navigate(bench.PathOf("left/box.tar.gz/Docs"));
+        await bench.Workspace.Execute(CommandId.SwitchPanel);
+        bench.Right.SetCursor("moved.txt");
+        bench.Dialogs.Texts.Enqueue(bench.Left.Directory + Path.DirectorySeparatorChar);
+        await bench.Workspace.Execute(CommandId.Move);
+        Assert.Empty(bench.Dialogs.Errors);
+        // Out of its folder only once it is in the archive.
+        Assert.False(File.Exists(bench.PathOf("right/moved.txt")));
+        Assert.Equal(["..", "inner.txt", "moved.txt"], Bench.Names(bench.Left));
+
+        await bench.Workspace.Execute(CommandId.SwitchPanel);
+        bench.Workspace.ReadClipboardFiles = () => Task.FromResult<IReadOnlyList<string>>([bench.PathOf("clip/pasted.txt")]);
+        await bench.Workspace.Execute(CommandId.PasteFiles);
+        Assert.Equal(["..", "inner.txt", "moved.txt", "pasted.txt"], Bench.Names(bench.Left));
+        Assert.True(File.Exists(bench.PathOf("clip/pasted.txt")));
+
+        // Dropped files go in too, but not those dragged out of the same archive.
+        bench.File("clip/dropped.txt", "d");
+        Assert.Equal(bench.Left.Directory, Workspace.DropDirectory(bench.Left, null));
+        Assert.Empty(Workspace.DroppableSources([Path.Combine(bench.Left.Directory, "inner.txt")], bench.Left.Directory));
+        await bench.Workspace.DropFiles([bench.PathOf("clip/dropped.txt")], bench.Left.Directory, move: false);
+        Assert.Equal(["..", "dropped.txt", "inner.txt", "moved.txt", "pasted.txt"], Bench.Names(bench.Left));
+    }
+
+    [AvaloniaFact]
+    public async Task A08_F8_deletes_in_the_archive_for_good_and_F6_moves_out()
+    {
+        using var bench = WithArchive();
+        bench.Left.Navigate(bench.PathOf("left/sample.zip"));
+        bench.Left.SetCursor("top.txt");
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await bench.Workspace.Execute(CommandId.Delete);
+        Assert.Contains("Eliminare definitivamente «top.txt» dall'archivio?", bench.Dialogs.Asked);
+        Assert.Equal(["..", "Docs"], Bench.Names(bench.Left));
+
+        // F8 is the same: there is no Trash inside an archive.
+        bench.Left.SetCursor("Docs");
+        bench.Dialogs.Confirmations.Enqueue(false);
+        await bench.Workspace.Execute(CommandId.Trash);
+        Assert.Equal(["..", "Docs"], Bench.Names(bench.Left));
+
+        bench.Dialogs.Texts.Enqueue(bench.Right.Directory + Path.DirectorySeparatorChar);
+        await bench.Workspace.Execute(CommandId.Move);
+        Assert.Empty(bench.Dialogs.Errors);
+        Assert.Equal("inner", File.ReadAllText(bench.PathOf("right/Docs/inner.txt")));
+        Assert.Equal([".."], Bench.Names(bench.Left));
+        Assert.Empty(Archive.List(bench.PathOf("left/sample.zip")).Entries);
+        // Nothing left behind next to the archive.
+        Assert.Equal(["sample.zip"], Directory.EnumerateFileSystemEntries(bench.PathOf("left")).Select(Path.GetFileName));
+    }
+
+    [AvaloniaFact]
+    public async Task A08_F6_out_keeps_in_the_archive_what_was_skipped()
+    {
+        using var bench = WithArchive();
+        bench.File("right/top.txt", "already here");
+        bench.Right.Refresh();
+        bench.Left.Navigate(bench.PathOf("left/sample.zip"));
+        bench.Left.MarkAll(true);
+        bench.Dialogs.Texts.Enqueue(bench.Right.Directory + Path.DirectorySeparatorChar);
+        bench.Dialogs.Conflicts.Enqueue(FileOperation.ConflictChoice.Skip);
+        await bench.Workspace.Execute(CommandId.Move);
+        Assert.Equal("already here", File.ReadAllText(bench.PathOf("right/top.txt")));
+        Assert.Equal(["..", "top.txt"], Bench.Names(bench.Left));
+    }
+
+    [AvaloniaFact]
+    public async Task A09_an_archive_Trifora_cannot_write_is_refused()
+    {
+        using var bench = new Bench(b => File.Copy(Fixture("bifora.tar.xz"), b.PathOf("left/old.tar.xz")));
         bench.File("right/new.txt");
         bench.Right.Refresh();
+        bench.Left.Navigate(bench.PathOf("left/old.tar.xz"));
+        Assert.True(bench.Left.InArchive);
+        foreach (var id in new[] { CommandId.Move, CommandId.Trash, CommandId.Delete, CommandId.PasteFiles, CommandId.Rename })
+        {
+            Assert.False(bench.Workspace.CanExecute(id), id.ToString());
+        }
+        Assert.Null(Workspace.DropDirectory(bench.Left, null));
+
+        await bench.Workspace.Execute(CommandId.SwitchPanel);
         bench.Right.SetCursor("new.txt");
         bench.Dialogs.Texts.Enqueue(bench.Left.Directory + Path.DirectorySeparatorChar);
         await bench.Workspace.Execute(CommandId.Copy);
         Assert.Single(bench.Dialogs.Errors);
+        Assert.StartsWith("Questo archivio si può solo leggere", bench.Dialogs.Errors[0], StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Leaving_an_archive_found_in_an_archive_goes_back_into_that_one_and_the_copy_goes()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("make/inner/a.txt", "a");
+            b.File("make/inner/Sub/b.txt", "b");
+            Directory.CreateDirectory(b.PathOf("make/outer"));
+            ArchiveJob.Create(b.PathOf("make/outer/inner.zip"), b.PathOf("make/inner"), ["a.txt", "Sub"]).Run();
+            b.File("make/outer/Docs/readme.txt", "r");
+            ArchiveJob.Create(b.PathOf("left/outer.zip"), b.PathOf("make/outer"), ["inner.zip", "Docs"]).Run();
+        });
+        var panel = bench.Left;
+        panel.Navigate(bench.PathOf("left/outer.zip"));
+        panel.SetCursor("inner.zip");
+        await bench.Workspace.Open(panel.CursorItem!);
+        Assert.True(panel.InArchive);
+        Assert.Equal(["..", "Sub", "a.txt"], Bench.Names(panel));
+        var copy = panel.Archive!.Archive;
+        Assert.StartsWith(NestedArchives.Root, copy, StringComparison.Ordinal);
+        // A copy: changing it would change nothing.
+        Assert.False(bench.Workspace.CanExecute(CommandId.Delete));
+
+        await bench.Workspace.Open(panel.Items.Single(i => i.Name == "Sub"));
+        panel.GoUp();
+        panel.GoUp();
+        Assert.Equal(bench.PathOf("left/outer.zip"), panel.Directory);
+        Assert.Equal("inner.zip", panel.CursorItem?.Name);
+        Assert.False(Directory.Exists(Path.GetDirectoryName(copy)));
+
+        // Back into it, once the copy has gone, stays in the outer archive.
+        panel.GoBack();
+        Assert.Equal(bench.PathOf("left/outer.zip"), panel.Directory);
+        panel.GoUp();
+        Assert.Equal(bench.PathOf("left"), panel.Directory);
+        Assert.Equal("outer.zip", panel.CursorItem?.Name);
+    }
+
+    [AvaloniaFact]
+    public async Task A_tab_inside_an_archive_found_in_an_archive_is_saved_as_the_outer_one()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("make/inner/a.txt", "a");
+            Directory.CreateDirectory(b.PathOf("make/outer"));
+            ArchiveJob.Create(b.PathOf("make/outer/inner.zip"), b.PathOf("make/inner"), ["a.txt"]).Run();
+            ArchiveJob.Create(b.PathOf("left/outer.zip"), b.PathOf("make/outer"), ["inner.zip"]).Run();
+        });
+        bench.Left.Navigate(bench.PathOf("left/outer.zip"));
+        bench.Left.SetCursor("inner.zip");
+        await bench.Workspace.Open(bench.Left.CursorItem!);
+        var copy = Path.GetDirectoryName(bench.Left.Archive!.Archive)!;
+        Assert.Equal(bench.PathOf("left/outer.zip"), bench.Left.Save().Tabs[bench.Left.SelectedIndex].Path);
+        bench.Workspace.Dispose();
+        Assert.False(Directory.Exists(copy));
+    }
+
+    private static string ReadMember(Bench bench, string archive, string member)
+    {
+        var folder = Directory.CreateTempSubdirectory("TriforaMember-").FullName;
+        try
+        {
+            ArchiveJob.Extract(bench.PathOf(archive), [member], folder).Run();
+            return File.ReadAllText(Path.Combine(folder, member));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>An archive of the core tests' fixtures, made by Bifora's tools.</summary>
+    private static string Fixture(string name)
+    {
+        for (var folder = AppContext.BaseDirectory; folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            var candidate = Path.Combine(folder, "tests", "Trifora.Core.Tests", "Fixtures", name);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+        throw new FileNotFoundException(name);
     }
 
     [AvaloniaFact]

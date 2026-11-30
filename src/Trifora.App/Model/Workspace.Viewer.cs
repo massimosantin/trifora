@@ -108,7 +108,7 @@ public sealed partial class Workspace
         var folder = Path.Combine(Path.GetTempPath(), "Trifora", "view", Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(folder);
         var target = Path.Combine(folder, item.Name);
-        if (!await Extract(location.Archive, [(member, target)], folder, null) || !File.Exists(target))
+        if (!(await Extract(location.Archive, [(member, target)], folder, null)).Succeeded || !File.Exists(target))
         {
             return null;
         }

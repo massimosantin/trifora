@@ -185,6 +185,16 @@ Shift+↓, which marks too.
   AES-256), tar, .tar.gz, .tar.bz2, .tar.lz and .tar.zst; .tar.xz and .7z
   only read, since no permissively licensed .NET library writes them.
   Bifora uses `/usr/bin/tar`, which differs in the formats it writes.
+  What an archive holds changes as in Bifora (`ArchiveEdit`): files copied
+  or moved into it, deleted in it, moved out of it, the archive packed again
+  in its format and replaced only when complete. So the archives Trifora
+  changes are those it writes; .7z and .tar.xz, which Bifora changes, stay
+  read-only here.
+- **Archives inside archives** are entered through a copy in the temporary
+  folder, as in Bifora; unlike Bifora, leaving the copy goes back into the
+  outer archive rather than to the temporary folder, and the copy is
+  deleted once no tab shows it (`NestedArchives`). Such a copy is never
+  changed: changing it would change nothing.
 - **The system beep** is the system's on macOS and Windows; on Linux it
   plays the desktop's bell sound when `canberra-gtk-play` is there.
 - **Themes and colours** are edited on Bifora's four pages of Appearance

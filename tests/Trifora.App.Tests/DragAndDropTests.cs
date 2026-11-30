@@ -40,9 +40,12 @@ public class DragAndDropTests
         Assert.Empty(Workspace.DroppableSources([bench.PathOf("left/a.txt")], bench.PathOf("left")));
         Assert.Empty(Workspace.DroppableSources([bench.PathOf("left/folder")], bench.PathOf("left/folder")));
         Assert.Single(Workspace.DroppableSources([bench.PathOf("left/a.txt")], bench.PathOf("left/folder")));
-        // Into an archive or a results list: nowhere to go.
+        // Into a zip, which Trifora can write again;
+        // out of an archive into that same archive, no.
         bench.Right.Navigate(bench.PathOf("right/x.zip"));
-        Assert.Null(Workspace.DropDirectory(bench.Right, null));
+        Assert.Equal(bench.PathOf("right/x.zip"), Workspace.DropDirectory(bench.Right, null));
+        Assert.Empty(Workspace.DroppableSources([bench.PathOf("right/x.zip/a.txt")], bench.PathOf("right/x.zip")));
+        // Into a results list: nowhere to go.
         bench.Left.ShowResults(bench.PathOf("left"), [bench.PathOf("left/a.txt")]);
         Assert.Null(Workspace.DropDirectory(bench.Left, null));
     }

@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `769b777` (0.6.6, 2026-11-29). When a feature lands in
+**Reference:** Bifora `a01620b` (after 0.6.7, 2026-11-30). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -39,6 +39,10 @@ Decided on 2026-11-29:
   sessions measured and made fluid.
 - **Wave 5, done, in review (2026-11-29):** Bifora from `4bc1ec3` to
   `769b777` (0.6.5 and 0.6.6), as listed in "Bifora 0.6.5 and 0.6.6" below.
+- **Wave 6, done (2026-11-30):** Bifora from `769b777` to `a01620b`, as
+  listed in "Bifora 0.6.7 and archives that change" below, with a fix of
+  Trifora's own asked for by the user: leaving an archive found inside
+  another goes back into that one, and its temporary copy is deleted.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -153,6 +157,17 @@ input methods in the terminal (T-05), fish, the secret stores of Windows
 and Linux beyond the tests. Windows and Linux keys differ from the plan:
 Show Command Output is Alt+Shift+O (Ctrl+Shift+O is Go to Documents),
 the whole window F11.
+
+## Bifora 0.6.7 and archives that change (wave 6)
+
+Bifora `769b777..a01620b`, read and built on 2026-11-30.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| Copy into archives, move out of them and delete inside them (`ArchiveEdit.swift`, `MainWindowController.swift`) | Core "Archives"; 10 A-07 – A-09 (the new ones) | done | `ArchiveEdit` in Trifora.Core: the archive taken out next to itself, changed, packed again in its format (a protected zip with its password) and put in place only when complete. F5 and F6 into an archive in the other panel (proposed as the destination), Ctrl+V and drops add to it, asking before replacing; F8 and Shift+F8 inside delete for good after saying so; F6 inside moves out, removing only what reached its place. Renaming, new folders and files, editing and packing inside stay refused, as do .7z, .tar.xz and .rar (read only in Trifora) and copies of archives found in archives. Tested: the core on zip, tar, .tar.gz, .tar.bz2 and .tar.zst; A-07, A-08, A-09, drops and paste |
+| Packing one folder keeps its whole name (`MainWindowController.swift`) | 10 A-06 (the new one) | done | Trifora already proposed `Nuwa.Lindale.App.zip` |
+| A folder named like an application is a folder unless it is a bundle (`FileItem.swift` `PackageCheck`) | 2 N-07 | n/a | Trifora has no packages: such folders were always folders. On macOS its icon is the Finder's folder unless the folder has a bundle's layout (`MacFileIcons`) |
+| Leaving an archive found in an archive (Trifora's own) | 10 A-09 (the old one) | done | Bifora too shows the copy and leaves it to its temporary folder. In Trifora `NestedArchives` remembers where each copy was found: going up from it goes back into the outer archive with the cursor on it, Back to a copy deleted since does too, a tab saved there is saved as the outer archive, and the copy is deleted as soon as no tab shows it (all of them when Trifora closes) |
 
 ## Core, by file of BiforaCore
 

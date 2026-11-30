@@ -96,8 +96,14 @@ public sealed partial class Workspace : IDisposable
             ShowHidden = Settings.ShowHidden,
             PassphraseFor = archive => _passwords.GetValueOrDefault(archive),
             RemoteLister = ListRemote,
+            Nested = _nested,
         };
-        panel.Visited += directory => Recent.Add(directory);
+        panel.Visited += directory =>
+        {
+            Recent.Add(directory);
+            // A copy of an archive found in another goes once no tab shows it.
+            _nested.Release(ShownByATab);
+        };
         return panel;
     }
 
@@ -184,9 +190,11 @@ public sealed partial class Workspace : IDisposable
     {
         // On a server only what can be done there over SFTP or in a container.
         _ when !RemoteAllows(id) => false,
-        // Archives can only be read: what would change them is dimmed inside one.
-        CommandId.Move or CommandId.Rename or CommandId.NewFolder or CommandId.NewFile or CommandId.Trash or CommandId.TrashAlternate
-            or CommandId.Delete or CommandId.DeleteAlternate or CommandId.Edit or CommandId.PasteFiles or CommandId.Pack
+        // Files can be moved out of an archive, deleted in it and pasted into
+        // it when Trifora can write it again; nothing else changes one.
+        CommandId.Move or CommandId.Trash or CommandId.TrashAlternate or CommandId.Delete or CommandId.DeleteAlternate
+            or CommandId.PasteFiles when Active.Archive is { } location => CanEditArchive(location.Archive),
+        CommandId.Rename or CommandId.NewFolder or CommandId.NewFile or CommandId.Edit or CommandId.Pack
             or CommandId.PackWithPassword when Active.InArchive => false,
         CommandId.Back => Active.CanGoBack,
         CommandId.Forward => Active.CanGoForward,
@@ -633,11 +641,16 @@ public sealed partial class Workspace : IDisposable
     /// </summary>
     public static string? DropDirectory(FilePanel panel, FileItem? row)
     {
-        if (panel.InArchive || panel.InResults || RemoteLocation.IsAddress(panel.Directory))
+        if (panel.InResults || RemoteLocation.IsAddress(panel.Directory))
         {
             return null;
         }
-        return row is { IsNavigable: true, IsParentEntry: false, InArchive: false } ? row.Path : panel.Directory;
+        // An archive is a place for files when Trifora can write it again.
+        if (panel.Archive is { } location && !CanEditArchive(location.Archive))
+        {
+            return null;
+        }
+        return row is { IsNavigable: true, IsParentEntry: false } ? row.Path : panel.Directory;
     }
 
     /// <summary>
@@ -647,7 +660,9 @@ public sealed partial class Workspace : IDisposable
     public static IReadOnlyList<string> DroppableSources(IEnumerable<string> paths, string directory) =>
         paths.Where(p => FileNode.Of(p) is not null
                          && !string.Equals(Paths.Parent(p), Paths.Standardize(directory), Paths.Comparison)
-                         && !Paths.IsInside(directory, p))
+                         && !Paths.IsInside(directory, p)
+                         // Not out of an archive into that same archive.
+                         && !(Archive.Locate(directory) is { } location && Paths.IsInside(p, location.Archive)))
             .ToList();
 
     /// <summary>Files dropped on a panel: copied there, or moved.</summary>
@@ -661,9 +676,14 @@ public sealed partial class Workspace : IDisposable
         try
         {
             var pairs = TransferPlan.Resolve(sources, Paths.Standardize(directory) + Path.DirectorySeparatorChar, directory);
+            if (ArchiveReceiving(pairs) is { } archive)
+            {
+                await TransferInto(archive, pairs, move, background: false, Active);
+                return;
+            }
             await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), Active);
         }
-        catch (FileOperationException e)
+        catch (IOException e) when (e is FileOperationException or ArchiveException)
         {
             await _dialogs.ShowError(e.Message);
         }
@@ -713,6 +733,10 @@ public sealed partial class Workspace : IDisposable
         return string.Join('\n', lines);
     }
 
+    /// <summary>Where copy and move propose to put the files: the folder the other panel shows, inside an archive too when that archive can be changed.</summary>
+    private string TransferDestination =>
+        Other.Archive is { } location && CanEditArchive(location.Archive) ? Other.Directory + Path.DirectorySeparatorChar : DefaultDestination;
+
     /// <summary>The folder of the other panel, as proposed by copy and move.</summary>
     private string DefaultDestination =>
         RemoteLocation.IsAddress(Other.Directory) ? Active.Directory + Path.DirectorySeparatorChar :
@@ -727,9 +751,15 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
+        // Moving out of an archive takes the files out of it as well.
+        if (move && panel.Archive is { } source && !CanEditArchive(source.Archive))
+        {
+            await _dialogs.ShowError(new ArchiveException(ArchiveException.Reason.ReadOnly).Message);
+            return;
+        }
         // Copying out of an archive is extracting.
         var verb = move ? L("Sposta") : panel.InArchive ? L("Estrai") : L("Copia");
-        var answer = await _dialogs.AskTextOrBackground(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), DefaultDestination, verb);
+        var answer = await _dialogs.AskTextOrBackground(move ? L("Sposta/Rinomina") : verb, L("%1$@ %2$@ in:", verb, Describe(sources)), TransferDestination, verb);
         if (answer is null)
         {
             return;
@@ -737,12 +767,15 @@ public sealed partial class Workspace : IDisposable
         var typed = answer.Text;
         var background = answer.Background;
         IReadOnlyList<TransferPair> pairs;
+        string? receiving;
         try
         {
             pairs = panel.InArchive
                 ? ResolveOutOfArchive(sources, typed, panel)
                 : TransferPlan.Resolve(sources.Select(s => s.Path).ToList(), typed, panel.Directory);
-            if (pairs.Any(p => Path.GetDirectoryName(Paths.Standardize(p.Destination)) is { } folder && !Directory.Exists(folder) && Archive.Locate(folder) is not null))
+            receiving = ArchiveReceiving(pairs);
+            // Out of an archive into an archive (the same, or another): not done.
+            if (panel.InArchive && receiving is not null)
             {
                 throw new ArchiveException(ArchiveException.Reason.ReadOnly);
             }
@@ -754,7 +787,12 @@ public sealed partial class Workspace : IDisposable
         }
         if (panel.InArchive && panel.Archive is { } location)
         {
-            await ExtractMembers(location.Archive, pairs, panel, background);
+            await ExtractMembers(location.Archive, pairs, panel, background, removing: move);
+            return;
+        }
+        if (receiving is not null)
+        {
+            await TransferInto(receiving, pairs, move, background, panel);
             return;
         }
         await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel, background);
@@ -862,6 +900,11 @@ public sealed partial class Workspace : IDisposable
             _dialogs.Beep();
             return;
         }
+        if (panel.InArchive)
+        {
+            await RemoveFromArchive(panel, targets);
+            return;
+        }
         var confirmed = toTrash
             ? await _dialogs.Confirm(L("Spostare nel Cestino %@?", Describe(targets)), Listing(targets), Commands.Info(CommandId.Trash).Title)
             : await _dialogs.Confirm(L("Eliminare definitivamente %@?", Describe(targets)),
@@ -915,9 +958,14 @@ public sealed partial class Workspace : IDisposable
         try
         {
             var pairs = TransferPlan.Resolve(files, Active.Directory + Path.DirectorySeparatorChar, Active.Directory);
+            if (ArchiveReceiving(pairs) is { } archive)
+            {
+                await TransferInto(archive, pairs, move: false, background: false, Active);
+                return;
+            }
             await Run(FileOperation.Copy(pairs), L("Copia in corso"), Active);
         }
-        catch (FileOperationException e)
+        catch (IOException e) when (e is FileOperationException or ArchiveException)
         {
             await _dialogs.ShowError(e.Message);
         }
@@ -1300,6 +1348,7 @@ public sealed partial class Workspace : IDisposable
 
     public void Dispose()
     {
+        _nested.DeleteAll();
         DisposeGit();
         Left.Dispose();
         Right.Dispose();

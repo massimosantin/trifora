@@ -21,6 +21,7 @@
 "%@ — file modificati" = "%@ — changed files";
 "%@ — risultati della ricerca" = "%@ — search results";
 "%d elementi" = "%d items";
+"%d elementi sono già nell'archivio" = "%d items are already in the archive";
 "%d file, %d cartelle — %@" = "%d files, %d folders — %@";
 "%d modifiche" = "%d changes";
 "%d trovati — %@" = "%d found — %@";
@@ -389,6 +390,7 @@
 "Eliminare %@?" = "Delete %@?";
 "Eliminare definitivamente %@ dal contenitore?" = "Permanently delete %@ from the container?";
 "Eliminare definitivamente %@ dal server?" = "Delete %@ from the server for good?";
+"Eliminare definitivamente %@ dall'archivio?" = "Delete %@ from the archive for good?";
 "Eliminare definitivamente %@?" = "Permanently delete %@?";
 "Eliminare il branch «%@»?" = "Delete the branch “%@”?";
 "Eliminare il tema «%@»?" = "Delete the theme “%@”?";
@@ -470,7 +472,6 @@
 "Git tiene dei file in questa cartella: non è solo una cartella di build" = "Git keeps files in this folder: it is not only a build folder";
 "Già seguiti da git: %d" = "Already tracked by git: %d";
 "Gli agenti possono leggere i pannelli e mostrarti i file (MCP)" = "Agents can read the panels and show you files (MCP)";
-"Gli archivi si possono solo leggere. Per cambiarne il contenuto estrailo, modificalo e comprimilo di nuovo." = "Archives can only be read. To change what is in one, unpack it, edit it and pack it again.";
 "Gruppo:" = "Group:";
 "I %d commit più recenti" = "The %d most recent commits";
 "I file come .env, le chiavi private, i certificati e le credenziali hanno il nome in viola. Prima di copiarli come contesto, mandarli su un server SFTP, metterli in un archivio o aggiungerli allo stage di git, Bifora chiede conferma; nei file piccoli riconosce anche chiavi e token di AWS, GitHub, OpenAI, Anthropic, Slack, Google e Stripe." = "Files such as .env, private keys, certificates and credentials have their name in purple. Before copying them as context, sending them to an SFTP server, putting them in an archive or staging them in git, Bifora asks first; in small files it also recognises keys and tokens of AWS, GitHub, OpenAI, Anthropic, Slack, Google and Stripe.";
@@ -651,6 +652,7 @@
 "Nascondi altre" = "Hide Others";
 "Nascondi Bifora" = "Hide Bifora";
 "Nascosti e ignorati" = "Hidden and ignored";
+"Negli archivi non c'è il Cestino: l'operazione non può essere annullata." = "Archives have no Trash: this cannot be undone.";
 "Nei file:" = "In files:";
 "Nel Cestino: %@ di %@" = "In the Trash: %@ of %@";
 "Nel modello: d giorno, M mese, y anno, H ora (h con AM/PM, a), m minuti, s secondi." = "In the pattern: d day, M month, y year, H hour (h with AM/PM, a), m minutes, s seconds.";
@@ -799,6 +801,7 @@
 "Quali file confronto?" = "Which files should be compared?";
 "Qualsiasi data" = "Any date";
 "Qualsiasi dimensione" = "Any size";
+"Quelli nuovi prendono il posto di quelli nell'archivio." = "The new ones take the place of those in the archive.";
 "Questa copia di Bifora non si aggiorna da sola: è stata compilata senza l'indirizzo dell'elenco delle versioni." = "This copy of Bifora does not update itself: it was built without the address of the list of versions.";
 "questo aiuto" = "this help";
 "Quota" = "Share";
@@ -1055,6 +1058,7 @@
 "Worktree" = "Worktree";
 "XML, con i tag <document>" = "XML, with <document> tags";
 "«%@» eseguito" = "“%@” done";
+"«%@» è già nell'archivio" = "“%@” is already in the archive";
 "«%@» esiste già" = "“%@” already exists";
 "«%@» esiste già." = "“%@” already exists.";
 "«%@» ha commit che non sono in nessun altro branch" = "“%@” has commits that are in no other branch";

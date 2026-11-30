@@ -139,6 +139,9 @@ public sealed class FilePanel : IDisposable
     /// <summary>The password known for an archive, given by the workspace (a 7z whose names are encrypted needs it to list).</summary>
     public Func<string, string?>? PassphraseFor { get; set; }
 
+    /// <summary>The copies of archives found inside archives, shared by both panels: leaving one goes back where it was found.</summary>
+    public NestedArchives? Nested { get; set; }
+
     /// <summary>Set by the workspace: the columns that need more than name, size and date.</summary>
     public IReadOnlySet<SortKey> DetailColumns { get; set; } = new HashSet<SortKey>();
 
@@ -237,6 +240,12 @@ public sealed class FilePanel : IDisposable
             return NavigateRemote(directory, cursorName, recordHistory, quiet: false);
         }
         var target = Paths.Standardize(directory);
+        if (Nested?.Redirect(target) is { } found)
+        {
+            // Up out of an archive found inside another: back into that one, on it.
+            target = found.Directory;
+            cursorName = found.Name;
+        }
         IReadOnlyList<FileItem> listed;
         ArchiveLocation? archive;
         try
@@ -366,6 +375,11 @@ public sealed class FilePanel : IDisposable
             return;
         }
         LeaveRemote();
+        if (tab.Results is null && Nested?.Redirect(tab.Directory) is { } found)
+        {
+            tab.Directory = found.Directory;
+            tab.CursorName = found.Name;
+        }
         if (tab.Results is not null)
         {
             Archive = null;
@@ -1085,7 +1099,7 @@ public sealed class FilePanel : IDisposable
     }
 
     public SavedSide Save() => new(
-        Tabs.Select(t => new SavedTab(t.Directory, t.Sort.Key, t.Sort.Descending)).ToList(),
+        Tabs.Select(t => new SavedTab(Nested?.Saved(t.Directory) ?? t.Directory, t.Sort.Key, t.Sort.Descending)).ToList(),
         SelectedIndex);
 
     private volatile bool _disposed;

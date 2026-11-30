@@ -67,7 +67,7 @@ public sealed class ArchiveException : IOException
         Reason.NotFound => L("«%@» non esiste nell'archivio.", detail),
         Reason.Failed => detail.Length == 0 ? L("L'operazione sull'archivio non è riuscita.") : detail,
         Reason.Cancelled => L("Operazione annullata."),
-        Reason.ReadOnly => L("Gli archivi si possono solo leggere. Per cambiarne il contenuto estrailo, modificalo e comprimilo di nuovo."),
+        Reason.ReadOnly => L("Questo archivio si può solo leggere. Trifora cambia il contenuto degli archivi .zip, .tar, .tar.gz, .tar.bz2, .tar.lz e .tar.zst, ma non rinomina né crea cartelle al loro interno, e non cambia un archivio contenuto in un altro. Per farlo estrailo, modificalo e comprimilo di nuovo."),
         Reason.UnsupportedFormat => L("«%@»: formato non supportato. Usa .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz o .tar.zst.", detail),
         Reason.NeedsPassphrase => L("L'archivio è protetto da password."),
         _ => L("«%@»: solo gli archivi .zip si possono proteggere con una password.", detail),
@@ -283,6 +283,19 @@ public static class Archive
         return listing;
     }
 
+    /// <summary>Forgets the listing of an archive just written again, whatever its date and size.</summary>
+    public static void Forget(string archive)
+    {
+        var full = Path.GetFullPath(archive);
+        lock (CacheGate)
+        {
+            foreach (var key in Cache.Keys.Where(k => string.Equals(k.Path, full, StringComparison.Ordinal)).ToList())
+            {
+                Cache.Remove(key);
+            }
+        }
+    }
+
     private static List<ArchiveEntry> Read(string archive, string? passphrase)
     {
         var format = FormatOf(archive) ?? throw new ArchiveException(ArchiveException.Reason.Unreadable);
@@ -400,7 +413,7 @@ public static class Archive
 /// <see cref="Run"/> blocks, so call it off the UI thread; <see cref="Cancel"/>
 /// may come from any thread.
 /// </summary>
-public sealed class ArchiveJob
+public sealed class ArchiveJob : IArchiveTask
 {
     private readonly Action<ArchiveJob> _body;
     private volatile bool _cancelled;

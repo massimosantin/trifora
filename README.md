@@ -81,7 +81,11 @@ those of the system Trifora runs on.
   open like folders. Pack with Alt+F5, unpack with Alt+F9. Zips protected by
   a password open too: Trifora asks for it once and remembers it until it
   quits; File → Archive → Pack with Password makes a zip encrypted with
-  AES-256.
+  AES-256. Files can be copied or moved into a zip or tar archive open in
+  the other panel (F5, F6, paste, drag), deleted inside it (F8) and moved
+  out of it (F6): the archive is packed again, and replaced only when
+  complete. An archive inside an archive opens too; leaving it goes back
+  where it was.
 - **Operations in the background.** Copy, move, pack and unpack can start in
   the background (the "In Background" button, or Alt+Enter, in their
   prompt), and an operation already running can be sent there from its
