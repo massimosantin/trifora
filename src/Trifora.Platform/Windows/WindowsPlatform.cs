@@ -19,6 +19,8 @@ internal sealed partial class WindowsPlatform : IPlatform
 
     public string FileManagerName => L("Esplora file");
 
+    public IFileIcons FileIcons { get; } = new WindowsFileIcons();
+
     /// <summary>
     /// PowerShell 7 (pwsh) when installed, wherever it is, otherwise the
     /// Windows PowerShell that ships with every Windows 10 and 11.

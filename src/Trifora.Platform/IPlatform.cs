@@ -43,6 +43,9 @@ public interface IPlatform
     /// <summary>The name the system's file manager goes by: Finder, Explorer, Files…</summary>
     string FileManagerName { get; }
 
+    /// <summary>The icons of files and folders, as the system's file manager shows them.</summary>
+    IFileIcons FileIcons => NoFileIcons.Instance;
+
     /// <summary>The folders kept in sync by cloud services: iCloud Drive, OneDrive, Dropbox, Google Drive…</summary>
     IReadOnlyList<Place> CloudDrives() => [];
 

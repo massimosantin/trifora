@@ -507,8 +507,44 @@ public sealed partial class FileListControl : Control
         DrawGitBadge(context, palette, item, y, columns[0].Width);
     }
 
-    /// <summary>A folder or a sheet of paper, drawn: the systems' icons are not reachable alike on the three.</summary>
-    private static void DrawIcon(DrawingContext context, FileItem item, Point origin, IBrush brush, double opacity)
+    private const double IconSize = 16;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        FileIconCache.Shared.Changed += InvalidateVisual;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        FileIconCache.Shared.Changed -= InvalidateVisual;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>
+    /// The system's icon of the row, as the Finder, File Explorer or Files
+    /// show it (Bifora shows the Finder's); Trifora's own drawing while it is
+    /// being found, or when the system has none.
+    /// </summary>
+    private void DrawIcon(DrawingContext context, FileItem item, Point origin, IBrush brush, double opacity)
+    {
+        var name = item.Name.Contains('/', StringComparison.Ordinal) || item.Name.Contains('\\', StringComparison.Ordinal)
+            ? System.IO.Path.GetFileName(item.Name.TrimEnd('/', '\\'))
+            : item.Name;
+        var onDisk = !item.IsParentEntry && !item.InArchive && !RemoteLocation.IsAddress(item.Path);
+        var subject = new Trifora.Platform.IconSubject(item.IsParentEntry ? "" : item.Path, name, item.IsDirectory || item.IsParentEntry, onDisk);
+        var pixels = (int)Math.Ceiling(IconSize * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1));
+        if (FileIconCache.Shared.Get(subject, pixels) is { } icon)
+        {
+            using var faded = context.PushOpacity(opacity);
+            context.DrawImage(icon, new Rect(origin.X, origin.Y + 7 - IconSize / 2, IconSize, IconSize));
+            return;
+        }
+        DrawOwnIcon(context, item, origin, brush, opacity);
+    }
+
+    /// <summary>A folder or a sheet of paper, drawn.</summary>
+    private static void DrawOwnIcon(DrawingContext context, FileItem item, Point origin, IBrush brush, double opacity)
     {
         using var _ = context.PushOpacity(opacity * 0.85);
         var pen = new Pen(brush, 1.2);

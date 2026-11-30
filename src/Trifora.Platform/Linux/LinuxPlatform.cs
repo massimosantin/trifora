@@ -14,6 +14,8 @@ internal sealed class LinuxPlatform : IPlatform
 
     public string FileManagerName => L("Gestore dei file");
 
+    public IFileIcons FileIcons { get; } = FreedesktopIcons.ForThisDesktop();
+
     /// <summary>The desktops give no common call for the alert sound: the canberra player when there is one.</summary>
     public void Beep()
     {

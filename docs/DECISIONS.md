@@ -132,8 +132,18 @@ Shift+↓, which marks too.
 - **Copies** keep contents, dates and permissions (the attributes on
   Windows). Not kept, unlike Bifora: extended attributes, ACLs and file
   system flags.
-- **Icons** in the list are drawn by Trifora, the same on every system:
-  the icons of each system's files are not reachable alike on the three.
+- **Icons** in the list are each system's, as Bifora shows the Finder's
+  (`IFileIcons` in Trifora.Platform): the Finder's from `NSWorkspace` on
+  macOS; File Explorer's from `SHGetFileInfo` on Windows; on Linux the
+  type from shared-mime-info's patterns (or the file's first bytes, when
+  the name says nothing) and its icon in the desktop's icon theme, looked
+  up as the freedesktop.org specification says, SVGs drawn by the
+  system's gdk-pixbuf when it is there (called, not shipped: Svg.Skia
+  needs another SkiaSharp than Avalonia's, and Svg.Custom is MS-PL).
+  Files share an icon by kind; applications, shortcuts, drives and the
+  usual folders have their own. They are found on one background thread
+  and kept (`FileIconCache`); until one arrives, or when the system has
+  none, Trifora draws its folder or sheet.
 - **The toolbar's icons** are Lucide's (ISC; the icons it took from
   Feather are MIT), in place of Bifora's SF Symbols, which Apple lets only
   its own systems show. Chosen by the user over Fluent UI System Icons,

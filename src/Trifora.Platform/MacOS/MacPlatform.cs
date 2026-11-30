@@ -19,6 +19,8 @@ internal sealed partial class MacPlatform : IPlatform
 
     public string FileManagerName => "Finder";
 
+    public IFileIcons FileIcons { get; } = new MacFileIcons();
+
     public void MoveToTrash(string path) => MacTrash.MoveToTrash(path);
 
     public void Open(string path) => Launcher.Start("/usr/bin/open", path);
