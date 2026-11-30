@@ -127,6 +127,39 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void Function_keys_follow_a_modifier_pressed_and_released_alone()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        var bar = window.FunctionKeys;
+        string Label(int index) => ((TextBlock)((Button)bar.Children[index]).Content!).Text!;
+        var plain = Label(3);
+        bar.Update(KeyModifiers.Shift);
+        var shifted = Label(3);
+        bar.Update(KeyModifiers.Alt);
+        var withAlt = Label(3);
+        bar.Update(KeyModifiers.None);
+        Assert.Distinct([plain, shifted, withAlt]);
+
+        // macOS and Windows give the modifiers as they are after the key.
+        window.KeyPress(Key.LeftShift, RawInputModifiers.Shift, PhysicalKey.ShiftLeft, null);
+        Assert.Equal(shifted, Label(3));
+        window.KeyRelease(Key.LeftShift, RawInputModifiers.None, PhysicalKey.ShiftLeft, null);
+        Assert.Equal(plain, Label(3));
+
+        // X11, which Avalonia uses on Linux, gives them as they were before it.
+        window.KeyPress(Key.RightShift, RawInputModifiers.None, PhysicalKey.ShiftRight, null);
+        Assert.Equal(shifted, Label(3));
+        window.KeyRelease(Key.RightShift, RawInputModifiers.Shift, PhysicalKey.ShiftRight, null);
+        Assert.Equal(plain, Label(3));
+        window.KeyPress(Key.LeftAlt, RawInputModifiers.None, PhysicalKey.AltLeft, null);
+        Assert.Equal(withAlt, Label(3));
+        window.KeyRelease(Key.LeftAlt, RawInputModifiers.Alt, PhysicalKey.AltLeft, null);
+        Assert.Equal(plain, Label(3));
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Enter_on_a_folder_opens_it()
     {
         using var bench = new Bench(b => b.Dir("left/Docs"));

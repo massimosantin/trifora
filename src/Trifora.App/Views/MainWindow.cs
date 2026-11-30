@@ -183,8 +183,10 @@ public sealed partial class MainWindow : Window
         _workspace.ReadClipboardFiles = ReadClipboardFiles;
         _workspace.RemoteDialogs = new RemoteDialogs(this);
 
-        AddHandler(KeyDownEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
-        AddHandler(KeyUpEvent, (_, e) => _keys.Update(e.KeyModifiers), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyDownEvent, (_, e) => _keys.Update(FunctionKeyBar.ModifiersAfter(e.Key, e.KeyModifiers, pressed: true)),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, (_, e) => _keys.Update(FunctionKeyBar.ModifiersAfter(e.Key, e.KeyModifiers, pressed: false)),
+            Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
         KeyDown += OnWindowKey;
         Deactivated += (_, _) => _keys.Update(KeyModifiers.None);
 

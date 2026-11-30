@@ -506,6 +506,25 @@ public sealed class FunctionKeyBar : Grid
         _ => "",
     };
 
+    /// <summary>
+    /// The modifiers held once <paramref name="key"/> is pressed or released.
+    /// macOS and Windows report them as they are after the key; X11, which
+    /// Avalonia uses on Linux, as they were before it, so that releasing Shift
+    /// alone would leave the labels on Shift until the next key.
+    /// </summary>
+    public static KeyModifiers ModifiersAfter(Key key, KeyModifiers reported, bool pressed)
+    {
+        var own = key switch
+        {
+            Key.LeftShift or Key.RightShift => KeyModifiers.Shift,
+            Key.LeftAlt or Key.RightAlt => KeyModifiers.Alt,
+            Key.LeftCtrl or Key.RightCtrl => KeyModifiers.Control,
+            Key.LWin or Key.RWin => KeyModifiers.Meta,
+            _ => KeyModifiers.None,
+        };
+        return pressed ? reported | own : reported & ~own;
+    }
+
     /// <summary>Called by the window as Shift, Alt and the others are pressed and released.</summary>
     public void Update(KeyModifiers modifiers)
     {
