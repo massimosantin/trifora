@@ -260,8 +260,7 @@ public class UpdatesTests
     /// <summary>The controls of Settings → Updates.</summary>
     private static List<ILogical> Page(SettingsWindow window)
     {
-        var tab = window.GetLogicalDescendants().OfType<TabItem>().Single(t => t.Header as string == L("Aggiornamenti"));
-        var page = (Control)((ScrollViewer)tab.Content!).Content!;
+        var page = window.PageControl("updates")!;
         return [page, .. page.GetLogicalDescendants()];
     }
 

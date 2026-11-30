@@ -11,58 +11,90 @@ using static Trifora.Core.Texts;
 namespace Trifora.App.Views;
 
 /// <summary>
-/// The settings: one tab per section, in alphabetical order of their titles in
-/// the language of the interface, as in Bifora. Every change applies at once.
+/// The settings: one page per section, listed down the side with its icon,
+/// in alphabetical order of their titles in the language of the interface,
+/// as Bifora's toolbar of sections. Every change applies at once.
 /// </summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly Workspace _workspace;
     private readonly Action _applyAppearance;
-    private readonly TabControl _tabs = new();
-    private readonly Dictionary<string, TabItem> _pages = [];
+    private readonly ListBox _sections = new();
+    private readonly TextBlock _heading = new() { FontSize = 20, FontWeight = FontWeight.SemiBold, Margin = new Thickness(24, 16, 24, 4) };
+    private readonly ContentControl _page = new();
+    private readonly List<(string Id, string Title, Control Page)> _pages = [];
 
     public SettingsWindow(Workspace workspace, Action applyAppearance)
     {
         _workspace = workspace;
         _applyAppearance = applyAppearance;
         Title = L("Impostazioni");
-        Width = 720;
-        Height = 560;
-        MinWidth = 560;
+        Width = 900;
+        Height = 600;
+        MinWidth = 700;
         MinHeight = 420;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        var pages = new List<(string Id, string Title, Control Content)>
+        // Each section with the icon of Bifora's SF Symbol (Lucide's counterpart).
+        var pages = new List<(string Id, string Title, string Icon, Control Content)>
         {
-            ("appearance", L("Aspetto"), AppearancePage()),
-            ("formats", L("Formati"), FormatsPage()),
-            ("language", L("Lingua"), LanguagePage()),
-            ("bookmarks", L("Segnalibri"), BookmarksPage()),
-            ("columns", L("Colonne"), ColumnsPage()),
-            ("terminal", L("Terminale"), TerminalPage()),
-            ("agents", L("Agenti"), AgentsPage()),
-            ("commands", L("Comandi"), CommandsPage()),
-            ("developers", L("Per sviluppatori"), DevelopersPage()),
-            ("git", "Git", GitPage()),
-            ("updates", L("Aggiornamenti"), UpdatesPage()),
+            ("appearance", L("Aspetto"), "palette", AppearancePage()),
+            ("formats", L("Formati"), "hash", FormatsPage()),
+            ("language", L("Lingua"), "globe", LanguagePage()),
+            ("bookmarks", L("Segnalibri"), "star", BookmarksPage()),
+            ("columns", L("Colonne"), "table-2", ColumnsPage()),
+            ("terminal", L("Terminale"), "square-terminal", TerminalPage()),
+            ("agents", L("Agenti"), "sparkles", AgentsPage()),
+            ("commands", L("Comandi"), "command", CommandsPage()),
+            ("developers", L("Per sviluppatori"), "code", DevelopersPage()),
+            ("git", "Git", "git-branch", GitPage()),
+            ("updates", L("Aggiornamenti"), "circle-arrow-down", UpdatesPage()),
         };
-        foreach (var (id, title, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
+        var items = new List<Control>();
+        foreach (var (id, title, icon, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))
         {
-            var tab = new TabItem { Header = title, Content = new ScrollViewer { Content = content, Padding = new Thickness(16) } };
-            _pages[id] = tab;
-            _tabs.Items.Add(tab);
-        }
-        _tabs.SelectionChanged += (_, _) =>
-        {
-            if (_tabs.SelectedItem is TabItem selected)
+            _pages.Add((id, title, new ScrollViewer { Content = content, Padding = new Thickness(24, 8, 24, 24) }));
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(2, 3) };
+            if (Icons.Create(icon) is { } image)
             {
-                _workspace.Settings.SettingsPage = _pages.First(p => p.Value == selected).Key;
+                row.Children.Add(image);
             }
+            row.Children.Add(new TextBlock { Text = title, VerticalAlignment = VerticalAlignment.Center });
+            Avalonia.Automation.AutomationProperties.SetName(row, title);
+            items.Add(row);
+        }
+        _sections.ItemsSource = items;
+        _sections.Background = Brushes.Transparent;
+        _sections.Margin = new Thickness(8);
+        _sections.SelectionChanged += (_, _) => Show(_sections.SelectedIndex);
+
+        var side = new Border
+        {
+            Width = 210,
+            Child = _sections,
+            BorderThickness = new Thickness(0, 0, 1, 0),
         };
-        Content = _tabs;
+        side.Bind(Border.BorderBrushProperty, side.GetResourceObservable("SystemControlForegroundBaseLowBrush"));
+        side.Bind(Border.BackgroundProperty, side.GetResourceObservable("SystemControlBackgroundChromeMediumLowBrush"));
+        var main = new DockPanel();
+        DockPanel.SetDock(_heading, Dock.Top);
+        main.Children.Add(_heading);
+        main.Children.Add(_page);
+        var layout = new DockPanel();
+        DockPanel.SetDock(side, Dock.Left);
+        layout.Children.Add(side);
+        layout.Children.Add(main);
+        Content = layout;
         ShowPage(_workspace.Settings.SettingsPage);
         Closed += (_, _) => _workspace.SaveSettings();
     }
+
+    /// <summary>The page now shown, by its identifier ("terminal").</summary>
+    public string? CurrentPage => _sections.SelectedIndex >= 0 ? _pages[_sections.SelectedIndex].Id : null;
+
+    /// <summary>The content of a page, shown or not (tests).</summary>
+    internal Control? PageControl(string id) =>
+        _pages.FirstOrDefault(p => p.Id == id).Page is ScrollViewer { Content: Control content } ? content : null;
 
     public void ShowPage(string? id, Side? side = null)
     {
@@ -70,14 +102,27 @@ public sealed partial class SettingsWindow : Window
         {
             _columnsSide.SelectedIndex = chosen == Side.Left ? 0 : 1;
         }
-        if (id is not null && _pages.TryGetValue(id, out var tab))
+        var index = _pages.FindIndex(p => p.Id == id);
+        if (index >= 0)
         {
-            _tabs.SelectedItem = tab;
+            _sections.SelectedIndex = index;
         }
-        else if (_tabs.SelectedItem is null && _tabs.Items.Count > 0)
+        else if (_sections.SelectedIndex < 0 && _pages.Count > 0)
         {
-            _tabs.SelectedIndex = 0;
+            _sections.SelectedIndex = 0;
         }
+    }
+
+    private void Show(int index)
+    {
+        if (index < 0 || index >= _pages.Count)
+        {
+            return;
+        }
+        var (id, title, page) = _pages[index];
+        _heading.Text = title;
+        _page.Content = page;
+        _workspace.Settings.SettingsPage = id;
     }
 
     private static TextBlock Label(string text) => new() { Text = text, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 8, 0, 2) };

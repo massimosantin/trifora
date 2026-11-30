@@ -143,6 +143,12 @@ Shift+↓, which marks too.
   Lucide's licence, drawn a little thinner than Lucide's 2 units, in the
   colour of the button's text. Adding one is copying its SVG from
   `lucide-static`.
+- **Settings** lists its sections down the side, each with its icon (the
+  counterpart of Bifora's SF Symbol) and the page's title above it, as the
+  settings of Windows 11 and of macOS do. Bifora shows them as a toolbar
+  of icons, the way of macOS's own Settings windows; in Trifora eleven
+  tabs fell off the edge of the window, and a side list has room for all
+  of them on every system and in every language.
 - **F3** opens Trifora's viewer for every file, pictures included (in
   its Formatted mode): Quick Look is macOS only, so there is no choice
   between the two as in Bifora's settings. F4 in the viewer, in Compare
