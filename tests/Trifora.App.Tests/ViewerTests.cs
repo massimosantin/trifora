@@ -249,5 +249,6 @@ public class ViewerTests
         asked.Clear();
         await bench.Workspace.Execute(CommandId.Acknowledgements);
         Assert.Empty(asked);
+        Assert.Equal([HelpLinks.Notices], bench.OpenedAddresses);
     }
 }

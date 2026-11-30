@@ -119,8 +119,13 @@ internal sealed class Bench : IDisposable
             Right = new SavedSide([new SavedTab(Path.Combine(Root, "right"))]),
         };
         Workspace = new Workspace(settings, Dialogs, platform ?? Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
+        // A test never opens the browser: in an SSH session with no display xdg-open waits for good.
+        Workspace.OpenAddress = OpenedAddresses.Add;
         Workspace.Start();
     }
+
+    /// <summary>The web addresses the workspace opened.</summary>
+    public List<string> OpenedAddresses { get; } = [];
 
     public string Root { get; }
     public FakeDialogs Dialogs { get; } = new();
