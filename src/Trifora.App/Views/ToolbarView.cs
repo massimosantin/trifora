@@ -106,13 +106,13 @@ public sealed class ToolbarView : Grid
         Control control;
         if (ToolbarItems.IsToggle(id))
         {
-            var toggle = new ToggleButton { Content = ToolbarItems.AsText(button.Glyph), Padding = new Thickness(8, 2), Focusable = false, Margin = new Thickness(1, 0) };
+            var toggle = new ToggleButton { Content = Icons.Create(button.Icon), Padding = new Thickness(8, 2), Focusable = false, Margin = new Thickness(1, 0) };
             toggle.Click += (_, _) => _ = _run(id);
             control = toggle;
         }
         else
         {
-            var plain = new Button { Content = ToolbarItems.AsText(button.Glyph), Padding = new Thickness(8, 2), Focusable = false, Margin = new Thickness(1, 0) };
+            var plain = new Button { Content = Icons.Create(button.Icon), Padding = new Thickness(8, 2), Focusable = false, Margin = new Thickness(1, 0) };
             plain.Click += (_, _) => _ = _run(id);
             control = plain;
         }

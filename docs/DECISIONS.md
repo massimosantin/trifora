@@ -134,6 +134,15 @@ Shift+↓, which marks too.
   system flags.
 - **Icons** in the list are drawn by Trifora, the same on every system:
   the icons of each system's files are not reachable alike on the three.
+- **The toolbar's icons** are Lucide's (ISC; the icons it took from
+  Feather are MIT), in place of Bifora's SF Symbols, which Apple lets only
+  its own systems show. Chosen by the user over Fluent UI System Icons,
+  Phosphor and Tabler, compared on the toolbar: its thin lines are the
+  closest to SF Symbols. Each button names its icon, the counterpart of
+  Bifora's symbol; the SVGs are in `src/Trifora.App/Assets/Icons` with
+  Lucide's licence, drawn a little thinner than Lucide's 2 units, in the
+  colour of the button's text. Adding one is copying its SVG from
+  `lucide-static`.
 - **F3** opens Trifora's viewer for every file, pictures included (in
   its Formatted mode): Quick Look is macOS only, so there is no choice
   between the two as in Bifora's settings. F4 in the viewer, in Compare

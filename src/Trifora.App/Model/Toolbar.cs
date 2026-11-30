@@ -4,10 +4,11 @@ namespace Trifora.App.Model;
 
 /// <summary>
 /// One button the toolbar can hold: a command of the menus, its short name
-/// in the list of Customize Toolbar, and the glyph it shows.
+/// in the list of Customize Toolbar, and the icon it shows.
 /// </summary>
 /// <param name="Id">Bifora's identifier of the item ("goBack"), as saved in the settings.</param>
-public sealed record ToolbarButton(string Id, CommandId Command, string Label, string Glyph);
+/// <param name="Icon">The name of its icon in Assets/Icons (Lucide's, "chevron-left"), the counterpart of Bifora's SF Symbol.</param>
+public sealed record ToolbarButton(string Id, CommandId Command, string Label, string Icon);
 
 /// <summary>
 /// The buttons of the toolbar and their arrangement, as Bifora's
@@ -34,69 +35,69 @@ public static class ToolbarItems
 
     private static List<ToolbarButton> Build() =>
     [
-        new("goBack", CommandId.Back, L("Indietro"), "◂"),
-        new("goForward", CommandId.Forward, L("Avanti"), "▸"),
-        new("goParent", CommandId.Parent, L("Su"), "▲"),
-        new("goHome", CommandId.GoHome, L("Inizio"), "⌂"),
-        new("goToFolder", CommandId.GoToFolder, L("Vai a"), "⤷"),
-        new("refresh", CommandId.Refresh, L("Aggiorna"), "⟳"),
+        new("goBack", CommandId.Back, L("Indietro"), "chevron-left"),
+        new("goForward", CommandId.Forward, L("Avanti"), "chevron-right"),
+        new("goParent", CommandId.Parent, L("Su"), "arrow-up"),
+        new("goHome", CommandId.GoHome, L("Inizio"), "house"),
+        new("goToFolder", CommandId.GoToFolder, L("Vai a"), "corner-down-right"),
+        new("refresh", CommandId.Refresh, L("Aggiorna"), "rotate-cw"),
 
-        new("showBookmarks", CommandId.Bookmarks, L("Segnalibri"), "★"),
-        new("findFiles", CommandId.FindFiles, L("Cerca"), "⌕"),
+        new("showBookmarks", CommandId.Bookmarks, L("Segnalibri"), "star"),
+        new("findFiles", CommandId.FindFiles, L("Cerca"), "search"),
 
-        new("compareDirectories", CommandId.CompareFolders, L("Confronta"), "◫"),
-        new("synchronizeDirectories", CommandId.SynchronizeFolders, L("Sincronizza"), "⇄"),
+        new("compareDirectories", CommandId.CompareFolders, L("Confronta"), "columns-2"),
+        new("synchronizeDirectories", CommandId.SynchronizeFolders, L("Sincronizza"), "folder-sync"),
 
-        new("newPanelTab", CommandId.NewTab, L("Nuova scheda"), "＋"),
-        new("swapPanels", CommandId.SwapPanels, L("Scambia"), "⇆"),
-        new("syncPanels", CommandId.TargetEqualsSource, L("Uguaglia"), "＝"),
-        new("toggleRecentMark", CommandId.ToggleRecentMark, L("Da adesso"), "◷"),
-        new("toggleHidden", CommandId.ToggleHidden, L("File nascosti"), "◐"),
+        new("newPanelTab", CommandId.NewTab, L("Nuova scheda"), "copy-plus"),
+        new("swapPanels", CommandId.SwapPanels, L("Scambia"), "arrow-left-right"),
+        new("syncPanels", CommandId.TargetEqualsSource, L("Uguaglia"), "circle-equal"),
+        new("toggleRecentMark", CommandId.ToggleRecentMark, L("Da adesso"), "clock-plus"),
+        new("toggleHidden", CommandId.ToggleHidden, L("File nascosti"), "eye-off"),
 
-        new("viewFile", CommandId.View, L("Visualizza"), "▤"),
-        new("copyAsContext", CommandId.CopyAsContext, L("Contesto"), "❐"),
-        new("searchInFiles", CommandId.SearchInFiles, L("Cerca nel testo"), "⌕≡"),
-        new("compareFiles", CommandId.CompareFiles, L("Confronta file"), "◧"),
-        new("openFolderInEditor", CommandId.OpenFolderInEditor, L("Progetto"), "</>"),
-        new("editFile", CommandId.Edit, L("Modifica"), "✎"),
-        new("copyFiles", CommandId.Copy, L("Copia"), "⧉"),
-        new("moveFiles", CommandId.Move, L("Sposta"), "➜"),
-        new("renameFile", CommandId.Rename, L("Rinomina"), "Aa"),
-        new("multiRename", CommandId.MultiRename, L("Rinomina multipla"), "Aa*"),
-        new("newFolder", CommandId.NewFolder, L("Nuova cartella"), "⊞"),
-        new("trashFiles", CommandId.Trash, L("Elimina"), "✕"),
+        new("viewFile", CommandId.View, L("Visualizza"), "file-search"),
+        new("copyAsContext", CommandId.CopyAsContext, L("Contesto"), "clipboard-copy"),
+        new("searchInFiles", CommandId.SearchInFiles, L("Cerca nel testo"), "text-search"),
+        new("compareFiles", CommandId.CompareFiles, L("Confronta file"), "file-diff"),
+        new("openFolderInEditor", CommandId.OpenFolderInEditor, L("Progetto"), "code"),
+        new("editFile", CommandId.Edit, L("Modifica"), "pencil"),
+        new("copyFiles", CommandId.Copy, L("Copia"), "copy"),
+        new("moveFiles", CommandId.Move, L("Sposta"), "forward"),
+        new("renameFile", CommandId.Rename, L("Rinomina"), "text-cursor-input"),
+        new("multiRename", CommandId.MultiRename, L("Rinomina multipla"), "replace-all"),
+        new("newFolder", CommandId.NewFolder, L("Nuova cartella"), "folder-plus"),
+        new("trashFiles", CommandId.Trash, L("Elimina"), "trash-2"),
 
-        new("packFiles", CommandId.Pack, L("Comprimi"), "▣"),
-        new("unpackFiles", CommandId.Unpack, L("Estrai"), "⇱"),
+        new("packFiles", CommandId.Pack, L("Comprimi"), "package"),
+        new("unpackFiles", CommandId.Unpack, L("Estrai"), "package-open"),
 
-        new("markAll", CommandId.MarkAll, L("Seleziona tutto"), "✓"),
-        new("invertMarks", CommandId.InvertMarks, L("Inverti"), "◑"),
-        new("copyPath", CommandId.CopyPath, L("Copia percorso"), "/⧉"),
-        new("revealInFinder", CommandId.Reveal, OperatingSystem.IsMacOS() ? L("Finder") : Commands.Info(CommandId.Reveal).Title, "⇗"),
+        new("markAll", CommandId.MarkAll, L("Seleziona tutto"), "circle-check"),
+        new("invertMarks", CommandId.InvertMarks, L("Inverti"), "contrast"),
+        new("copyPath", CommandId.CopyPath, L("Copia percorso"), "link"),
+        new("revealInFinder", CommandId.Reveal, OperatingSystem.IsMacOS() ? L("Finder") : Commands.Info(CommandId.Reveal).Title, "folder-open"),
 
-        new("gitShowStatus", CommandId.GitStatus, L("Stato"), "≡"),
-        new("gitShowChanges", CommandId.GitShowChanges, L("Modifiche"), "Δ"),
-        new("gitHistory", CommandId.GitHistory, L("Cronologia"), "⧗"),
-        new("gitDiff", CommandId.GitDiff, L("Differenze"), "±"),
-        new("gitStage", CommandId.GitStage, L("Stage"), "⊕"),
-        new("gitUnstage", CommandId.GitUnstage, L("Togli"), "⊖"),
-        new("gitCommit", CommandId.GitCommit, L("Commit"), "⊙"),
+        new("gitShowStatus", CommandId.GitStatus, L("Stato"), "list"),
+        new("gitShowChanges", CommandId.GitShowChanges, L("Modifiche"), "git-branch"),
+        new("gitHistory", CommandId.GitHistory, L("Cronologia"), "history"),
+        new("gitDiff", CommandId.GitDiff, L("Differenze"), "diff"),
+        new("gitStage", CommandId.GitStage, L("Stage"), "circle-plus"),
+        new("gitUnstage", CommandId.GitUnstage, L("Togli"), "circle-minus"),
+        new("gitCommit", CommandId.GitCommit, L("Commit"), "git-commit-horizontal"),
 
-        new("gitClone", CommandId.GitClone, L("Clona"), "⎘"),
-        new("gitInit", CommandId.GitInit, L("Crea repository"), "⎇+"),
-        new("gitIgnore", CommandId.GitIgnore, L("Ignora"), "⊘"),
-        new("gitFetch", CommandId.GitFetch, L("Fetch"), "⇣"),
-        new("gitPull", CommandId.GitPull, L("Pull"), "↓"),
-        new("gitPush", CommandId.GitPush, L("Push"), "↑"),
+        new("gitClone", CommandId.GitClone, L("Clona"), "folder-down"),
+        new("gitInit", CommandId.GitInit, L("Crea repository"), "folder-git-2"),
+        new("gitIgnore", CommandId.GitIgnore, L("Ignora"), "ban"),
+        new("gitFetch", CommandId.GitFetch, L("Fetch"), "refresh-cw"),
+        new("gitPull", CommandId.GitPull, L("Pull"), "circle-arrow-down"),
+        new("gitPush", CommandId.GitPush, L("Push"), "circle-arrow-up"),
 
-        new("launchAgent", CommandId.LaunchAgent, L("Agente"), "✦"),
-        new("openTerminalHere", CommandId.OpenTerminalHere, L("Terminale"), ">_"),
-        new("toggleConsole", CommandId.ToggleCommandPane, L("Terminale"), "▃"),
+        new("launchAgent", CommandId.LaunchAgent, L("Agente"), "sparkles"),
+        new("openTerminalHere", CommandId.OpenTerminalHere, L("Terminale"), "square-terminal"),
+        new("toggleConsole", CommandId.ToggleCommandPane, L("Terminale"), "panel-bottom"),
 
         // Trifora's own: the buttons its toolbar had before it could be arranged.
-        new("quickFilter", CommandId.QuickFilter, L("Filtro rapido"), "⧩"),
-        new("goToFile", CommandId.GoToFile, L("Vai al file"), "⤳"),
-        new("settings", CommandId.Settings, L("Impostazioni"), "⚙"),
+        new("quickFilter", CommandId.QuickFilter, L("Filtro rapido"), "funnel"),
+        new("goToFile", CommandId.GoToFile, L("Vai al file"), "file-input"),
+        new("settings", CommandId.Settings, L("Impostazioni"), "settings"),
     ];
 
     /// <summary>The buttons of a fresh installation, Bifora's: file operations are left to the function keys, always there.</summary>
@@ -139,20 +140,13 @@ public static class ToolbarItems
         _ => Button(id)?.Label ?? id,
     };
 
-    /// <summary>What an item shows in the list: its glyph, or the mark of a space.</summary>
-    public static string Glyph(string id) => id switch
+    /// <summary>The mark of a space in the list of Customize Toolbar; null for a button, which shows its icon.</summary>
+    public static string? SpaceMark(string id) => id switch
     {
         Space => "␣",
         FlexibleSpace => "↔",
-        _ => Button(id) is { } button ? AsText(button.Glyph) : "?",
+        _ => null,
     };
-
-    /// <summary>
-    /// A glyph drawn as text, in the colour of the button, where the system
-    /// would otherwise take a coloured emoji for it (◀, ⬆, ✔ on macOS).
-    /// </summary>
-    public static string AsText(string glyph) =>
-        glyph.Length == 1 && !char.IsLetterOrDigit(glyph[0]) ? glyph + "\uFE0E" : glyph;
 
     /// <summary>The tooltip of a button: the title of its command and its key on this system.</summary>
     public static string ToolTip(ToolbarButton button)

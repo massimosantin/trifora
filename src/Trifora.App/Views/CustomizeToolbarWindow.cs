@@ -136,7 +136,9 @@ public sealed class CustomizeToolbarWindow : Window
         Spacing = 8,
         Children =
         {
-            new TextBlock { Text = ToolbarItems.Glyph(id), Width = 34, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            ToolbarItems.Button(id) is { } button && Icons.Create(button.Icon) is { } icon
+                ? new Border { Width = 34, Child = icon, VerticalAlignment = VerticalAlignment.Center }
+                : new TextBlock { Text = ToolbarItems.SpaceMark(id), Width = 34, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
             new TextBlock { Text = ToolbarItems.Title(id), VerticalAlignment = VerticalAlignment.Center },
         },
     };

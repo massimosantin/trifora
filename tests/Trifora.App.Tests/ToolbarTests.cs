@@ -36,7 +36,7 @@ public class ToolbarTests
     {
         Assert.Equal(ToolbarItems.All.Count, ToolbarItems.All.Select(b => b.Id).Distinct().Count());
         Assert.All(ToolbarItems.All, b => Assert.True(Commands.All.ContainsKey(b.Command), b.Id));
-        Assert.All(ToolbarItems.All, b => Assert.False(string.IsNullOrWhiteSpace(b.Glyph), b.Id));
+        Assert.All(ToolbarItems.All, b => Assert.True(Icons.Exists(b.Icon), b.Id + ": " + b.Icon));
         Assert.All(ToolbarItems.Defaults.Where(id => !ToolbarItems.IsSpace(id)), id => Assert.NotNull(ToolbarItems.Button(id)));
         // The buttons of waves 2 and 3 are there to add.
         foreach (var command in new[]

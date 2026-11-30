@@ -1,7 +1,8 @@
 // Writes THIRD-PARTY-NOTICES.md: the notices of what Trifora ships, as
 // Bifora's THIRD-PARTY-NOTICES.md does for Sparkle and Solarized. Every
 // package under src/ with its transitive dependencies, grouped by whose it
-// is, with its copyright line; then the licence texts. The file goes inside
+// is, with its copyright line; then the licence texts. What is not a
+// package (Solarized's colours, Lucide's icons) is written here by hand. The file goes inside
 // the packages and opens from Help → Acknowledgements.
 //
 //   dotnet run Scripts/make-notices.cs
@@ -111,6 +112,14 @@ text.AppendLine();
 text.AppendLine("## Solarized");
 text.AppendLine();
 text.AppendLine("The colours of the Solarized theme. Copyright (c) 2011 Ethan Schoonover. MIT License. https://ethanschoonover.com/solarized/");
+text.AppendLine();
+text.AppendLine("## Lucide");
+text.AppendLine();
+text.AppendLine("The icons of the toolbar, in src/Trifora.App/Assets/Icons. Copyright (c) Lucide Icons and Contributors, ISC License; the icons Lucide took from Feather, Copyright (c) Cole Bemis, MIT License. https://lucide.dev");
+text.AppendLine();
+text.AppendLine("```");
+text.AppendLine(File.ReadAllText(Path.Combine(root, "src", "Trifora.App", "Assets", "Icons", "LICENSE")).Trim());
+text.AppendLine("```");
 text.AppendLine();
 var shownNotices = new Dictionary<string, string>(StringComparer.Ordinal);
 foreach (var group in groups.Values.OrderBy(g => g.Packages[0], StringComparer.OrdinalIgnoreCase))

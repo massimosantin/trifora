@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- The icon of the windows, from the drawing in Packaging/ (Scripts/make-icons.sh). -->
     <AvaloniaResource Include="..\..\Packaging\AppIcon.png" Link="Assets\AppIcon.png" />
+    <!-- The icons of the toolbar: Lucide's (ISC), with its licence (Views/Icons.cs). -->
+    <AvaloniaResource Include="Assets\Icons\*.svg" />
   </ItemGroup>
 
   <ItemGroup>
