@@ -117,7 +117,9 @@ Shift+↓, which marks too.
 
 - **The shell.** macOS and Linux: the shell of `$SHELL` (zsh, bash or fish)
   with the user's configuration, as Bifora runs zsh. Windows: PowerShell 7
-  when installed, otherwise Windows PowerShell; cmd.exe can be chosen in
+  when installed (in Program Files, a preview included, or from the
+  Microsoft Store, winget, Scoop or as a .NET tool, found on the PATH or
+  among the app aliases), otherwise Windows PowerShell; cmd.exe can be chosen in
   Settings → Terminal. Errors arrive in order with the output on macOS and
   Linux; on Windows they may arrive a little out of order.
 - **Stopping a command** ends it and everything it started at once, rather

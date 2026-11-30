@@ -12,6 +12,22 @@ public sealed record ShellInfo(string Executable, IReadOnlyList<string> CommandA
     public string Name => Path.GetFileNameWithoutExtension(Executable);
 }
 
+/// <summary>The shells of Windows.</summary>
+public static class WindowsShells
+{
+    /// <summary>
+    /// PowerShell 7 wherever it was installed: by its own installer in Program
+    /// Files (the stable version before a preview), or from the Microsoft
+    /// Store, winget, Scoop or as a .NET tool, which put pwsh on the PATH or
+    /// among the app aliases; null when there is none.
+    /// </summary>
+    public static string? PowerShell7(ProgramLocator locator) =>
+        locator.Expand(@"%ProgramFiles%\PowerShell\7\pwsh.exe")
+        ?? locator.Expand(@"%ProgramFiles%\PowerShell\*\pwsh.exe")
+        ?? locator.OnPath("pwsh")
+        ?? locator.Expand(@"%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe");
+}
+
 /// <summary>Quoting of file names typed into the command line.</summary>
 /// <remarks>Ported from Bifora's <c>ShellCommand.swift</c>, with PowerShell and cmd added.</remarks>
 public static class ShellQuote

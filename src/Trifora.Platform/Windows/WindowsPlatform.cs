@@ -20,15 +20,13 @@ internal sealed partial class WindowsPlatform : IPlatform
     public string FileManagerName => L("Esplora file");
 
     /// <summary>
-    /// PowerShell 7 (pwsh) when installed, otherwise the Windows PowerShell
-    /// that ships with every Windows 10 and 11.
+    /// PowerShell 7 (pwsh) when installed, wherever it is, otherwise the
+    /// Windows PowerShell that ships with every Windows 10 and 11.
     /// </summary>
     internal static ShellInfo FindShell()
     {
         string[] arguments = ["-NoLogo", "-NoProfile", "-Command"];
-        var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        var pwsh = Path.Combine(programFiles, "PowerShell", "7", "pwsh.exe");
-        if (File.Exists(pwsh))
+        if (WindowsShells.PowerShell7(ProgramLocator.ForThisComputer()) is { } pwsh)
         {
             return new ShellInfo(pwsh, arguments, ShellFamily.PowerShell);
         }

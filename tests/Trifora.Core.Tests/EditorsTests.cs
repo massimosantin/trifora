@@ -196,4 +196,22 @@ public class TerminalAppsTests
         Assert.Equal("#!/bin/sh\nrm -f -- \"$0\"\ncd -- '/w/my dir' || exit 1\nexec /bin/zsh -l -i -c 'echo it'\\''s\nexec /bin/zsh -l'\n", script);
         Assert.EndsWith("exec /bin/zsh -l\n", TerminalScript.Make(null, "/w", "/bin/zsh"), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Finds_PowerShell_7_wherever_it_was_installed()
+    {
+        const string installed = @"C:\Program Files\PowerShell\7\pwsh.exe";
+        const string preview = @"C:\Program Files\PowerShell\7-preview\pwsh.exe";
+        const string alias = @"C:\Users\me\AppData\Local\Microsoft\WindowsApps\pwsh.exe";
+        const string scoop = @"C:\Users\me\scoop\shims\pwsh.exe";
+        string? Find(string path, params string[] files) => WindowsShells.PowerShell7(new FakeComputer(HostSystem.Windows, path, files).Locator);
+
+        Assert.Equal(installed, Find(@"C:\Windows", installed, preview, alias));
+        Assert.Equal(preview, Find(@"C:\Windows", preview));
+        // The Microsoft Store and winget: an app alias, on the PATH or not.
+        Assert.Equal(alias, Find(@"C:\Windows;C:\Users\me\AppData\Local\Microsoft\WindowsApps", alias));
+        Assert.Equal(alias, Find(@"C:\Windows", alias));
+        Assert.Equal(scoop, Find(@"C:\Windows;C:\Users\me\scoop\shims", scoop, alias));
+        Assert.Null(Find(@"C:\Windows", @"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"));
+    }
 }

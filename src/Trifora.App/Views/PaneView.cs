@@ -588,7 +588,12 @@ public sealed partial class PaneView : DockPanel
         items.Add(new Separator());
         items.Add(Item(L("Copia percorso della cartella"), () => _workspace.ClipboardText = _panel.Directory));
         items.Add(Item(L("Apri nell'altro pannello"), () => _workspace.Panel(Side == Side.Left ? Side.Right : Side.Left).Navigate(_panel.Directory)));
-        items.Add(Item(Commands.Info(CommandId.OpenTerminalHere).Title, () => _workspace.Platform.OpenTerminal(_panel.Directory, null)));
+        items.Add(Item(Commands.Info(CommandId.OpenTerminalHere).Title, () =>
+        {
+            // As the command does: the terminal and the shell of the settings, a server's own shell.
+            _workspace.SetActive(Side);
+            _ = _workspace.Execute(CommandId.OpenTerminalHere);
+        }));
         items.Add(Item(L("Aggiungi ai segnalibri"), () => _ = _workspace.Execute(CommandId.AddBookmark)));
         Open(new ContextMenu { ItemsSource = items }, _header);
     }
