@@ -4,6 +4,24 @@
              Name="Trifora"
              RequestedThemeVariant="Default">
   <!-- "Default" follows the system's light or dark appearance. -->
+  <Application.Resources>
+    <ResourceDictionary>
+      <!-- The areas of the main window (Views/MainWindow.Areas.cs): the controls on a grey a shade off the
+           file lists, the toolbar on a deeper one, thin lines where two of them meet. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="TriforaChromeBackground" Color="#F3F3F3" />
+          <SolidColorBrush x:Key="TriforaToolbarBackground" Color="#E4E4E4" />
+          <SolidColorBrush x:Key="TriforaDivider" Color="#D2D2D2" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="TriforaChromeBackground" Color="#2B2B2B" />
+          <SolidColorBrush x:Key="TriforaToolbarBackground" Color="#383838" />
+          <SolidColorBrush x:Key="TriforaDivider" Color="#474747" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme DensityStyle="Compact" />
     <!-- The viewer's and the comparison's text. -->

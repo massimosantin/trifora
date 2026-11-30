@@ -63,6 +63,10 @@ public sealed partial class PaneView : DockPanel
         SetDock(_header, Dock.Top);
         SetDock(_filter, Dock.Top);
         _statusHolder.Child = _status;
+        // The status line on the grey of the window's controls, a line above it (MainWindow.Areas.cs).
+        _statusHolder.BorderThickness = new Thickness(0, 1, 0, 0);
+        _statusHolder.UseResource(Border.BorderBrushProperty, MainWindow.Divider);
+        _statusHolder.UseResource(Border.BackgroundProperty, MainWindow.ChromeBackground);
         SetDock(_statusHolder, Dock.Bottom);
         Children.Add(bar);
         Children.Add(_header);

@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Trifora.App.Model;
 using static Trifora.Core.Texts;
 
@@ -27,9 +29,21 @@ public sealed class ToolbarView : Grid
     {
         _workspace = workspace;
         _run = run;
-        Margin = new Thickness(4, 2);
+        Margin = new Thickness(4, 3);
         // Transparent rather than nothing: a right click between the buttons opens the menu too.
         Background = Brushes.Transparent;
+        // Flat buttons, of the toolbar's own grey: only the one under the pointer, pressed or on stands out.
+        foreach (var type in new[] { typeof(Button), typeof(ToggleButton) })
+        {
+            Styles.Add(new Style(x => x.OfType(type))
+            {
+                Setters = { new Setter(BackgroundProperty, Brushes.Transparent), new Setter(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, Brushes.Transparent) },
+            });
+            Styles.Add(new Style(x => x.OfType(type).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+            {
+                Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent), new Setter(ContentPresenter.BorderBrushProperty, Brushes.Transparent) },
+            });
+        }
         var menu = new ContextMenu { ItemsSource = MenuItems() };
         menu.Opening += (_, _) => menu.ItemsSource = MenuItems();
         ContextMenu = menu;

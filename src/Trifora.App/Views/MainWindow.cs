@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
         root.Children.Add(_commandLine);
         root.Children.Add(_center);
         Content = root;
+        SetAreasApart(root, splitter);
         BuildMenus();
 
         foreach (var pane in new[] { _left, _right })

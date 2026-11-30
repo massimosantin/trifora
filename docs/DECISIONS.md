@@ -149,6 +149,14 @@ Shift+↓, which marks too.
   of icons, the way of macOS's own Settings windows; in Trifora eleven
   tabs fell off the edge of the window, and a side list has room for all
   of them on every system and in every language.
+- **The areas of the main window** are told apart as modern applications
+  do, where Bifora has macOS's own window chrome: the file lists on their
+  own background, the controls around them (panel headers, status lines,
+  command line, function keys) on a grey a shade off it, the toolbar on a
+  deeper grey with flat buttons of its colour, which show only under the
+  pointer, pressed or on, and a thin line where two areas meet. Chosen by
+  the user over lines alone and over panels drawn as cards; the colours,
+  for the light and the dark theme, are in `App.axaml`.
 - **F3** opens Trifora's viewer for every file, pictures included (in
   its Formatted mode): Quick Look is macOS only, so there is no choice
   between the two as in Bifora's settings. F4 in the viewer, in Compare
