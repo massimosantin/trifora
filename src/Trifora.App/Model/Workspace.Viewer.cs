@@ -5,7 +5,9 @@ namespace Trifora.App.Model;
 
 /// <summary>A file to show in the viewer: where it is read from, and where it is shown to be (a file in an archive is read from a copy).</summary>
 /// <param name="Formatted">Opens laid out (Markdown as it reads), as Bifora's Acknowledgements.</param>
-public sealed record ViewRequest(string Path, string DisplayPath, int? Line = null, bool Formatted = false);
+/// <param name="Follow">The viewer follows the end of the file as it grows (a log written meanwhile).</param>
+/// <param name="OnClose">Runs when the viewer's window closes.</param>
+public sealed record ViewRequest(string Path, string DisplayPath, int? Line = null, bool Formatted = false, bool Follow = false, Action? OnClose = null);
 
 /// <summary>Two files to compare side by side, read from <see cref="Left"/> and <see cref="Right"/>.</summary>
 public sealed record CompareRequest(string Left, string Right, string LeftPath, string RightPath);

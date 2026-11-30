@@ -59,7 +59,7 @@ public static class DockerTool
         return null;
     }
 
-    private static bool IsExecutable(string path)
+    internal static bool IsExecutable(string path)
     {
         try
         {

@@ -208,6 +208,7 @@ public sealed partial class Workspace : IDisposable
         CommandId.OpenFolderInEditor or CommandId.GoToFile or CommandId.RepeatProjectCommand or (>= CommandId.UserCommand1 and <= CommandId.UserCommand9) => CanExecuteCommands(id),
         CommandId git when IsGitCommand(git) => CanExecuteGit(git),
         CommandId.CheckForUpdates or CommandId.Manual or CommandId.WhatsNew or CommandId.Repository or CommandId.ReportProblem or CommandId.Acknowledgements => CanExecuteHelp(id),
+        CommandId kubernetes when IsKubernetesCommand(kubernetes) => CanExecuteKubernetes(kubernetes),
         _ => CanExecuteTool(id),
     };
 
@@ -1348,6 +1349,7 @@ public sealed partial class Workspace : IDisposable
 
     public void Dispose()
     {
+        StopKubernetes();
         _nested.DeleteAll();
         DisposeGit();
         Left.Dispose();

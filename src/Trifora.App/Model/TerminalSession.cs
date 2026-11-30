@@ -118,6 +118,36 @@ public sealed class ContainerShellBackend(string tool, string container) : ITerm
 }
 
 /// <summary>
+/// A shell started by a program of this computer in a pseudo-terminal, as
+/// <paramref name="launch"/> says for a folder: <c>kubectl exec -it</c> in a
+/// container of a pod.
+/// </summary>
+public sealed class LaunchShellBackend(string title, Func<string, RemoteLaunch> launch) : ITerminalBackend
+{
+    public bool FollowsPanel => false;
+
+    public ShellFamily Family => ShellFamily.Posix;
+
+    public string Title(string? folder) => title;
+
+    public async Task<IPtyConnection> OpenAsync(string folder, int columns, int rows, CancellationToken cancel)
+    {
+        // Finding kubectl may read the login shell: not on the UI thread.
+        var program = await Task.Run(() => launch(folder), cancel).ConfigureAwait(false);
+        return await PtyProvider.SpawnAsync(new PtyOptions
+        {
+            Name = "Trifora",
+            App = program.Executable,
+            CommandLine = [.. program.Arguments],
+            Cwd = Paths.Home,
+            Cols = columns,
+            Rows = rows,
+            Environment = new Dictionary<string, string>(program.Environment),
+        }, cancel).ConfigureAwait(false);
+    }
+}
+
+/// <summary>
 /// A shell on an SSH server: a shell stream with a terminal (SSH.NET), opened
 /// over the connection of the panel by <paramref name="open"/>.
 /// </summary>

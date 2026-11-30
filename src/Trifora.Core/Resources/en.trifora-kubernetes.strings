@@ -1,0 +1,8 @@
+/* English texts of Kubernetes used only by Trifora: this computer rather than this Mac, and the tools of Windows and Linux. */
+
+"Il render di un chart usa helm: si installa con il gestore di pacchetti del sistema o dal sito di Helm." = "Rendering a chart uses helm: it comes with the system's package manager or from Helm's website.";
+"Nel menu dei luoghi e in Vai: i pod del contesto attuale di kubectl, i cui file si aprono in un pannello come quelli di un server. Usa kubectl e ~/.kube/config come in un terminale." = "In the locations dropdown and in Go: the pods of kubectl's current context, whose files open in a panel like those of a server. It uses kubectl and ~/.kube/config as a terminal does.";
+"Non trovo kubectl su questo computer." = "kubectl is not on this computer.";
+"Porta di questo computer e porta del pod, per esempio 8080:80:" = "Port of this computer and port of the pod, for example 8080:80:";
+"Su questo computer kubectl non c'è: si installa con Docker Desktop, il gestore di pacchetti del sistema o dal sito di Kubernetes." = "kubectl is not on this computer: it comes with Docker Desktop, the system's package manager or from Kubernetes' website.";
+"kubectl non trovato" = "kubectl not found";

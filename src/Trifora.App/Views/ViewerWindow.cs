@@ -85,6 +85,9 @@ public sealed class ViewerWindow : Window
 
     private DispatcherTimer? _followTimer;
 
+    /// <summary>Runs when the window closes: stops what writes the file (kubectl logs).</summary>
+    private Action? _onClose;
+
     private readonly ToggleButton[] _modeButtons;
     private readonly ComboBox _encodings = new() { MinWidth = 150 };
     private readonly CheckBox _colours = new() { Content = L("Colori") };
@@ -106,10 +109,24 @@ public sealed class ViewerWindow : Window
         {
             viewer.Reload();
             viewer.Activate();
+            if (request.OnClose is { } more)
+            {
+                var before = viewer._onClose;
+                viewer._onClose = () =>
+                {
+                    before?.Invoke();
+                    more();
+                };
+            }
         }
         else
         {
-            viewer = new ViewerWindow(workspace, request.Path, request.DisplayPath);
+            viewer = new ViewerWindow(workspace, request.Path, request.DisplayPath) { _onClose = request.OnClose };
+            if (request.Follow)
+            {
+                viewer._follow.IsChecked = true;
+                viewer.SetFollowing(true);
+            }
             OpenViewers.Add(viewer);
             if (owner is not null)
             {
@@ -1221,6 +1238,8 @@ public sealed class ViewerWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _onClose?.Invoke();
+        _onClose = null;
         SetFollowing(false);
         _indexing?.Cancel();
         _searching?.Cancel();

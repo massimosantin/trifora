@@ -7,6 +7,7 @@
   <ItemGroup>
     <!-- The private sshd of the SFTP tests, shared with the core's tests. -->
     <Compile Include="..\Trifora.Core.Tests\TestServer.cs" Link="TestServer.cs" />
+    <Compile Include="..\Trifora.Core.Tests\FakeKubectl.cs" Link="FakeKubectl.cs" />
   </ItemGroup>
 
   <ItemGroup>

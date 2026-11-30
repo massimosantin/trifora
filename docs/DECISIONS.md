@@ -77,6 +77,7 @@ Help → Keyboard Shortcuts (F1) lists the keys of the system it runs on.
 | Go to File | ⌘P | Ctrl+Shift+P | Ctrl+P inserts the folder in the command line, as in Total Commander |
 | Connect to SFTP Server | ⌃⌘K | Ctrl+N | Total Commander's New FTP Connection |
 | Open Docker Container | — | — | As in Bifora |
+| Open a Kubernetes Pod, and Commands → Kubernetes | — | — | As in Bifora |
 | Disconnect from Server | — | — | Trifora's own; Total Commander's Ctrl+Shift+F is Search in Files here |
 | Recent Folders | ⌥↓ | Alt+↓ | Total Commander's folder history |
 | Bookmarks | ⌃D | Ctrl+D | Total Commander's hotlist |
@@ -194,7 +195,22 @@ Shift+↓, which marks too.
   folder, as in Bifora; unlike Bifora, leaving the copy goes back into the
   outer archive rather than to the temporary folder, and the copy is
   deleted once no tab shows it (`NestedArchives`). Such a copy is never
-  changed: changing it would change nothing.
+  changed: changing it would change nothing. An archive of a server or a
+  container is entered the same way, as in Bifora (0.6.9): `..` goes back
+  to the server's folder.
+- **Kubernetes** (decided 2026-11-30, wave 7) as in Bifora 0.7.0, with
+  these differences. kubectl and helm are looked for in the PATH of the
+  login shell on macOS and Linux (read once, off the UI thread, as Bifora
+  does), and also where snap, `~/.local/bin`, winget, Chocolatey and Scoop
+  put them; on Windows programs get the user's own PATH and KUBECONFIG.
+  An address keeps the pod's context, namespace and container in a query
+  after the path, its values encoded, so that an EKS ARN with `:` and `/`
+  comes back as it was. Bifora lists the port-forwards in the Dock menu;
+  Trifora, which has none, in Commands → Kubernetes → Running
+  Port-forwards. Logs and the outputs of kustomize, helm and diff go to
+  `Trifora/k8s-logs` and `Trifora/k8s` in the system's temporary folder
+  (Bifora: its Caches folder). The production bar is the red of macOS's
+  system red on the three systems.
 - **The system beep** is the system's on macOS and Windows; on Linux it
   plays the desktop's bell sound when `canberra-gtk-play` is there.
 - **Themes and colours** are edited on Bifora's four pages of Appearance

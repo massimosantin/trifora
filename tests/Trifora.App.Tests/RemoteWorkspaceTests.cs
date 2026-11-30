@@ -52,6 +52,26 @@ internal sealed class ScriptedRemoteDialogs : IRemoteDialogs
         Offered.Add(containers);
         return Task.FromResult(Answer);
     }
+
+    /// <summary>The pod Open a Kubernetes Pod chooses; what it was offered.</summary>
+    public RemoteLocation? Pod { get; set; }
+    public List<(IReadOnlyList<string> Contexts, string? Current, IReadOnlyList<KubePod> Pods)> PodsOffered { get; } = [];
+
+    public Task<RemoteLocation?> AskPod(IReadOnlyList<string> contexts, string? current, IReadOnlyList<KubePod> pods, Func<string, Task<IReadOnlyList<KubePod>>> podsOf)
+    {
+        PodsOffered.Add((contexts, current, pods));
+        return Task.FromResult(Pod);
+    }
+
+    /// <summary>The item of a list chosen, by its title; the lists offered.</summary>
+    public string? Choice { get; set; }
+    public List<IReadOnlyList<string>> Lists { get; } = [];
+
+    public Task<int> AskFromList(string title, string message, IReadOnlyList<string> items)
+    {
+        Lists.Add(items);
+        return Task.FromResult(Choice is null ? -1 : items.ToList().IndexOf(Choice));
+    }
 }
 
 /// <summary>A workspace with a local folder in each panel and a private ssh server, whose files are in <see cref="Server"/>.</summary>
@@ -75,6 +95,7 @@ internal sealed class RemoteBench : IDisposable
         Workspace = new Workspace(Settings, Dialogs, Platform, action => Dispatcher.UIThread.Post(action));
         Workspace.Remote.Options = server.Options(key);
         Workspace.Remote.DockerTool = null;
+        Workspace.Remote.Kubectl = (null, new Dictionary<string, string>());
         Workspace.RemoteDialogs = RemoteDialogs;
         Workspace.Start();
     }

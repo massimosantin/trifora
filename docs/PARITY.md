@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `a01620b` (after 0.6.7, 2026-11-30). When a feature lands in
+**Reference:** Bifora `5fbff10` (0.7.0 and its specification, 2026-11-30). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -43,6 +43,9 @@ Decided on 2026-11-29:
   listed in "Bifora 0.6.7 and archives that change" below, with a fix of
   Trifora's own asked for by the user: leaving an archive found inside
   another goes back into that one, and its temporary copy is deleted.
+- **Wave 7, done (2026-11-30):** Bifora from `a01620b` to `5fbff10`
+  (0.6.8, 0.6.9 and 0.7.0), as listed in "Bifora 0.6.8 – 0.7.0:
+  Kubernetes" below. `5fbff10` only adds Bifora's `docs/spec`.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -169,6 +172,31 @@ Bifora `769b777..a01620b`, read and built on 2026-11-30.
 | A folder named like an application is a folder unless it is a bundle (`FileItem.swift` `PackageCheck`) | 2 N-07 | n/a | Trifora has no packages: such folders were always folders. On macOS its icon is the Finder's folder unless the folder has a bundle's layout (`MacFileIcons`) |
 | Leaving an archive found in an archive (Trifora's own) | 10 A-09 (the old one) | done | Bifora too shows the copy and leaves it to its temporary folder. In Trifora `NestedArchives` remembers where each copy was found: going up from it goes back into the outer archive with the cursor on it, Back to a copy deleted since does too, a tab saved there is saved as the outer archive, and the copy is deleted as soon as no tab shows it (all of them when Trifora closes) |
 
+## Bifora 0.6.8 – 0.7.0: Kubernetes (wave 7)
+
+Bifora `a01620b..5fbff10`, read on 2026-11-30. Tested on macOS, Windows
+and Linux with a `kubectl` played by a shell script (`FakeKubectl`): its
+`exec` runs the command on the files of the test, so listings, copies
+with `cat`, renames and deletes are real; contexts, pods, logs,
+kustomize, diff, apply and port-forward answer as kubectl does. Not on
+Windows, which has no `sh` for the script. No real cluster was used.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| Return on an archive of a server enters a copy; `..` goes back to the server folder (`3160c09`) | 10 A-10 | done | `NestedArchives` keeps the server folder as the origin of the copy: up from its top, Back into it once deleted and a tab saved there all go back to the server with the cursor on the archive; the header shows the archive's address on the server; the copy can only be read and is deleted once no tab shows it. Tested with a pod as the server |
+| Settings → Containers: Docker and Podman (on), Kubernetes pods (off), production contexts `*prod*` (`6f341af`) | 12l5 K-01 | done | What is off is not in the locations dropdown nor in Go |
+| The pods of kubectl's current context in the locations dropdown, one item per container; Go → Open a Kubernetes Pod (`6f341af`) | 12l5 K-02, K-07 | done | A dialog with context, pod, container and folder; the pods are read again when the context changes |
+| A pod as a remote file system: `ls` in UTC, `cat` both ways with dates and permissions, `mkdir`, `mv`, `rm` through `kubectl exec` (`6f341af`) | Core "Kubernetes"; 12l5 K-03, K-06 | done | `KubernetesConnection` in Trifora.Core. Addresses as Bifora's `k8s://pod/path?context=…&namespace=…&container=…`, the query after the path; the header shows `k8s://context/namespace/pod/container:path`. kubectl is found in the PATH of the login shell (macOS and Linux) and where Homebrew, Docker Desktop, Rancher Desktop, OrbStack, snap, winget, Chocolatey and Scoop put it, looked for off the UI thread |
+| Terminal, command line and Open Terminal Here as `kubectl exec -it` (`6f341af`) | 12l5 K-05 | done | The built-in terminal runs it in a pseudo-terminal, as `docker exec`. Not tried on a real cluster |
+| Production contexts: the panel's bar red, every write asks first (`6f341af`) | 12l5 K-04 | done | Copy or move in, move out, New Folder, Rename, Delete, F4 |
+| Remote rows take their icons from the name, not this disk (`6f341af`) | — | done | Trifora already did |
+| Commands → Kubernetes: Container Log followed in the viewer, Previous Container Log (`56ed52b`) | Core "Kubernetes tools"; 12l5 K-08, K-09 | done | Closing the viewer, or Trifora, stops kubectl |
+| ConfigMaps and Secrets as read-only folders, a Secret's values decoded (`56ed52b`) | 12l5 K-10 | done | `KubeConfigDataConnection`; the status line says Read only, the command line is dimmed |
+| Render with Kustomize and Helm, Compare with the Cluster, Apply to the Cluster (`56ed52b`) | 12l5 K-11 | done | Apply asks naming the context, again in production, and runs in the output pane |
+| Port-forwards, until stopped or until Bifora quits (`56ed52b`) | 12l5 K-12 | done | Listed in Commands → Kubernetes → Running Port-forwards, each with an item that stops it: Trifora has no Dock menu |
+| Recent folders show remote ones by their readable address (`56ed52b`) | — | done | |
+| A specification of Bifora in `docs/spec` (`5fbff10`) | — | n/a | Documentation of Bifora's |
+
 ## Core, by file of BiforaCore
 
 | Bifora file | Trifora | Wave | Status | Notes |
@@ -193,6 +221,7 @@ Bifora `769b777..a01620b`, read and built on 2026-11-30.
 | `FuzzyMatch.swift` | `Trifora.Core/FuzzyMatch.cs`, `ProjectFiles.cs` | 3 | done | Go to File |
 | `Git.swift`, `MergeConflicts.swift`, `RecentChanges.swift` | `Trifora.Core/Git.cs`, `MergeConflicts.cs`, `RecentChanges.cs` | 3 | done | The `git` of the PATH; Bifora's places of git on macOS |
 | `SFTP.swift`, `RemoteFileSystem.swift`, `Docker.swift` | `Trifora.Core/RemoteLocation.cs`, `RemoteFileSystem.cs`, `SshConfig.cs`, `Sftp.cs`, `Docker.cs` | 3 | done | SSH.NET instead of macOS's ssh and sftp: see DECISIONS.md |
+| `Kubernetes.swift`, `KubernetesTools.swift` | `Trifora.Core/Kubernetes.cs`, `KubernetesTools.cs` | 7 | done | |
 | `MCP.swift`, `Agents.swift`, `ContextExport.swift` | `Trifora.Core/MCP.cs`, `McpSocket.cs`, `Agents.cs`, `ContextExport.cs` | 3 | done | A Unix domain socket on the three systems |
 | `ProjectCommands.swift`, `UserCommands.swift`, `Editors.swift` | `Trifora.Core/ProjectCommands.cs`, `UserCommands.cs`, `Editors.cs`, `TerminalApps.cs`, `Programs.cs` | 3 | done | Editors and terminals of each system |
 | `Secrets.swift` | `Trifora.Core/SecretNames.cs`, `Secrets.cs` | 1, 3 | done | |

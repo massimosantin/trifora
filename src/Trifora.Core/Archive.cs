@@ -67,7 +67,7 @@ public sealed class ArchiveException : IOException
         Reason.NotFound => L("«%@» non esiste nell'archivio.", detail),
         Reason.Failed => detail.Length == 0 ? L("L'operazione sull'archivio non è riuscita.") : detail,
         Reason.Cancelled => L("Operazione annullata."),
-        Reason.ReadOnly => L("Questo archivio si può solo leggere. Trifora cambia il contenuto degli archivi .zip, .tar, .tar.gz, .tar.bz2, .tar.lz e .tar.zst, ma non rinomina né crea cartelle al loro interno, e non cambia un archivio contenuto in un altro. Per farlo estrailo, modificalo e comprimilo di nuovo."),
+        Reason.ReadOnly => L("Questo archivio si può solo leggere. Trifora cambia il contenuto degli archivi .zip, .tar, .tar.gz, .tar.bz2, .tar.lz e .tar.zst, ma non rinomina né crea cartelle al loro interno, e non cambia un archivio contenuto in un altro o preso da un server. Per farlo estrailo, modificalo e comprimilo di nuovo."),
         Reason.UnsupportedFormat => L("«%@»: formato non supportato. Usa .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz o .tar.zst.", detail),
         Reason.NeedsPassphrase => L("L'archivio è protetto da password."),
         _ => L("«%@»: solo gli archivi .zip si possono proteggere con una password.", detail),

@@ -10,6 +10,8 @@ public enum DynamicMenu
     UserCommands,
     /// <summary>Commands → Project Commands: the scripts and targets of the project files.</summary>
     ProjectCommands,
+    /// <summary>Commands → Kubernetes → Running Port-forwards: each one, with an item that stops it.</summary>
+    PortForwards,
 }
 
 /// <summary>An entry of a menu whose items are made when it opens.</summary>

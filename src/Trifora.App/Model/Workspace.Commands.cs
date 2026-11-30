@@ -477,6 +477,7 @@ public sealed partial class Workspace
     public IReadOnlyList<MenuAction> MenuItems(DynamicMenu menu) => menu switch
     {
         DynamicMenu.UserCommands => UserCommandItems(),
+        DynamicMenu.PortForwards => PortForwardItems(),
         _ => ProjectCommandItems(),
     };
 

@@ -143,6 +143,14 @@ public sealed partial class Workspace
     {
         if (RemoteLocation.IsAddress(panel.Directory) && RemoteLocation.Parse(panel.Directory) is { } remote)
         {
+            if (remote.IsKubernetesConfig)
+            {
+                return (TerminalPlace.Local, Paths.Home, LocalTerminalBackend);
+            }
+            if (remote.IsKubernetes && Remote.Connection(remote) is KubernetesConnection pod)
+            {
+                return (new TerminalPlace(remote.Server), remote.Path, () => new LaunchShellBackend("kubectl exec " + remote.Title, folder => pod.TerminalLaunch(folder, "")));
+            }
             if (remote.IsContainer && Remote.DockerTool is { } tool)
             {
                 return (new TerminalPlace(remote.Server), remote.Path, () => new ContainerShellBackend(tool, remote.Host));

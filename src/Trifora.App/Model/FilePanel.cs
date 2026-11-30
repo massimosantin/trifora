@@ -242,7 +242,11 @@ public sealed class FilePanel : IDisposable
         var target = Paths.Standardize(directory);
         if (Nested?.Redirect(target) is { } found)
         {
-            // Up out of an archive found inside another: back into that one, on it.
+            // Up out of an archive found inside another, or taken from a server: back where it was, on it.
+            if (RemoteLocation.IsAddress(found.Directory))
+            {
+                return NavigateRemote(found.Directory, found.Name, recordHistory, quiet: false);
+            }
             target = found.Directory;
             cursorName = found.Name;
         }
@@ -362,6 +366,11 @@ public sealed class FilePanel : IDisposable
     public void ShowSelectedTab()
     {
         var tab = Tab;
+        if (tab.Results is null && Nested?.Redirect(tab.Directory) is { } found)
+        {
+            tab.Directory = found.Directory;
+            tab.CursorName = found.Name;
+        }
         if (RemoteLocation.IsAddress(tab.Directory) && tab.Results is null)
         {
             // A folder of a server: an empty list until it comes.
@@ -375,11 +384,6 @@ public sealed class FilePanel : IDisposable
             return;
         }
         LeaveRemote();
-        if (tab.Results is null && Nested?.Redirect(tab.Directory) is { } found)
-        {
-            tab.Directory = found.Directory;
-            tab.CursorName = found.Name;
-        }
         if (tab.Results is not null)
         {
             Archive = null;

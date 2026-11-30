@@ -130,7 +130,21 @@ those of the system Trifora runs on.
   of Docker or Podman, `docker://container/folder` (Go → Open Docker
   Container, or the Containers section of the locations dropdown). It works
   like an SFTP panel: F5 and F6 both ways, F3, F4 with each save sent back,
-  F7, Shift+F6, F8.
+  F7, Shift+F6, F8. Return on an archive of a server or a container enters
+  a copy of it, and `..` goes back to the server's folder.
+- **Kubernetes pods** (Settings → Containers, off unless turned on). The
+  files of a container of a running pod open in a panel,
+  `k8s://context/namespace/pod/container`, from the Kubernetes section of
+  the locations dropdown or Go → Open a Kubernetes Pod: copies both ways
+  with `cat` through `kubectl exec` (no `tar` needed), F3, F4, F7,
+  Shift+F6, F8, and the terminal under the panels as `kubectl exec -it` in
+  the container. It uses your `kubectl` and `~/.kube/config`. On a context
+  named as production (`*prod*` unless changed) the panel's bar is red and
+  every write asks first. Commands → Kubernetes shows a container's log in
+  the viewer as it grows (or the previous one, of a crash), the ConfigMaps
+  and Secrets of a namespace as read-only folders, renders Kustomize and
+  Helm, compares manifests with the cluster, applies them after a
+  question, and runs port-forwards until stopped.
 - **Quick filter** (Ctrl+S, as in Total Commander). A field above the list:
   what you type keeps only the names that contain it (or match it, with `*`
   and `?`), and the status line says how many are hidden.

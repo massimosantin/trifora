@@ -191,9 +191,12 @@ public sealed partial class PaneView : DockPanel
         var active = _workspace.ActiveSide == Side;
         List.IsActivePanel = active;
         List.Formatter = _workspace.Formatter;
-        _header.Background = Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
-        _path.Foreground = active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
-        _path.Text = _workspace.GitHeaderPath(_panel) ?? (_panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _panel.Directory);
+        // A pod of a production context: the header is red, as in Bifora.
+        var production = _workspace.ShowsProduction(_panel);
+        _header.Background = production ? new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x30), active ? 1 : 0.55)
+            : Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
+        _path.Foreground = production ? Brushes.White : active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
+        _path.Text = _workspace.GitHeaderPath(_panel) ?? (_panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _workspace.HeaderPath(_panel));
         ToolTip.SetTip(_header, _panel.Directory);
         if (_shownDirectory != _panel.Directory)
         {
@@ -553,7 +556,9 @@ public sealed partial class PaneView : DockPanel
         var side = inOther ? (Side == Side.Left ? Side.Right : Side.Left) : Side;
         foreach (var entry in _workspace.Recent.Entries.Take(30))
         {
-            items.Add(Item(entry, () =>
+            // A folder of a server or a pod by its readable address.
+            var title = RemoteLocation.IsAddress(entry) && RemoteLocation.Parse(entry) is { } remote ? remote.DisplayAddress : entry;
+            items.Add(Item(title, () =>
             {
                 _workspace.SetActive(side);
                 _ = _workspace.GoTo(entry, side);

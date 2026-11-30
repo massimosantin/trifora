@@ -121,6 +121,10 @@ public sealed partial class Workspace
     /// <summary>The commands that work otherwise on a server; false when the command is not one of them.</summary>
     private async Task<bool> ExecuteRemote(CommandId id)
     {
+        if (IsKubernetesCommand(id))
+        {
+            return await ExecuteKubernetes(id);
+        }
         switch (id)
         {
             case CommandId.ConnectSftp:
@@ -409,6 +413,12 @@ public sealed partial class Workspace
         {
             return;
         }
+        // Into a pod of production, or out of one with a move.
+        if (!await ConfirmProduction(move ? L("spostare %@", described) : L("copiare %@", described), to)
+            || (move && !await ConfirmProduction(L("togliere %@ da lì", described), from)))
+        {
+            return;
+        }
         var picked = items.Select(i => new RemoteTreeEntry(RemotePath(i), i.Name, i.IsDirectory, i.Size, i.Modified)).ToList();
         var localSources = items.Select(i => i.Path).ToList();
         var localDestination = target.Directory;
@@ -577,15 +587,15 @@ public sealed partial class Workspace
 
     // Files on the server
 
-    /// <summary>Copies a file of the server under the temporary folder: what F3 views and Return opens.</summary>
-    private async Task<string?> Fetch(FileItem item, FilePanel panel)
+    /// <summary>Copies a file of the server under the temporary folder (or to <paramref name="place"/>): what F3 views and Return opens.</summary>
+    private async Task<string?> Fetch(FileItem item, FilePanel panel, string? place = null)
     {
         if (panel.Remote is not { } shown || item.IsParentEntry || item.IsDirectory || RemoteLocation.Parse(item.Path) is not { } location)
         {
             _dialogs.Beep();
             return null;
         }
-        var local = RemoteEdits.CacheFile(location, "Trifora-remote");
+        var local = place ?? RemoteEdits.CacheFile(location, "Trifora-remote");
         var step = new TransferStep(TransferStep.StepKind.Download, location.Path, local, item.Size, item.Modified);
         var error = await RunRemote(L("Lettura dal server"), null, (control, report) =>
         {
@@ -632,6 +642,11 @@ public sealed partial class Workspace
                 return;
             }
         }
+        if (Archive.IsArchiveName(item.Name))
+        {
+            await EnterRemoteArchive(item, panel);
+            return;
+        }
         if (await Fetch(item, panel) is not { } local)
         {
             return;
@@ -646,6 +661,57 @@ public sealed partial class Workspace
         }
     }
 
+    /// <summary>
+    /// Return on an archive of a server or a container: a copy is taken to
+    /// this computer and entered. ".." at its top goes back to the server's
+    /// folder, with the cursor on the archive, and the copy is deleted once no
+    /// tab shows it. The copy can only be read: changing it would not change
+    /// the server.
+    /// </summary>
+    private async Task EnterRemoteArchive(FileItem item, FilePanel panel)
+    {
+        var origin = panel.Directory;
+        var folder = Path.Combine(NestedArchives.Root, "server-" + Guid.NewGuid().ToString("N")[..8]);
+        var copy = Path.Combine(folder, item.Name);
+        if (await Fetch(item, panel, copy) is not { } local)
+        {
+            DeleteQuietly(folder);
+            return;
+        }
+        if (!Archive.CanBrowse(local))
+        {
+            DeleteQuietly(folder);
+            try
+            {
+                Platform.Open(local);
+            }
+            catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                await _dialogs.ShowError(e.Message);
+            }
+            return;
+        }
+        _nested.Add(folder, local, origin, item.Name);
+        if (!panel.Navigate(local))
+        {
+            await _dialogs.ShowError(panel.Error ?? L("Non è possibile leggere l'archivio."));
+        }
+    }
+
+    private static void DeleteQuietly(string folder)
+    {
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                FileOperation.DeleteItem(folder);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
     /// <summary>F4 on a server: the files are copied here and opened in the editor; each save goes back to the server.</summary>
     private async Task RemoteEdit()
     {
@@ -655,6 +721,11 @@ public sealed partial class Workspace
         if (panel.Remote is not { } shown || items.Count == 0)
         {
             _dialogs.Beep();
+            return;
+        }
+        // Each save goes back there: asked once, before editing.
+        if (!await ConfirmProduction(L("modificare %@, e rimandarlo a ogni salvataggio", items.Count == 1 ? $"«{items[0].Name}»" : L("%d elementi", items.Count)), shown))
+        {
             return;
         }
         var shared = Remote.Connection(shown);
@@ -714,6 +785,10 @@ public sealed partial class Workspace
             _dialogs.Beep();
             return;
         }
+        if (!await ConfirmProduction(L("creare una cartella"), location))
+        {
+            return;
+        }
         var name = (await _dialogs.AskText(L("Nuova cartella"), L("Nome della cartella da creare in %@:", location.Name), "", L("Crea")))?.Trim();
         if (string.IsNullOrEmpty(name) || !await CheckRemoteName(name))
         {
@@ -732,6 +807,10 @@ public sealed partial class Workspace
         if (panel.Remote is not { } location || panel.CursorItem is not { IsParentEntry: false } item)
         {
             _dialogs.Beep();
+            return;
+        }
+        if (!await ConfirmProduction(L("rinominare «%@»", item.Name), location))
+        {
             return;
         }
         var name = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", item.Name), item.Name, L("Rinomina"), selectBaseName: !item.IsDirectory))?.Trim();
@@ -758,6 +837,10 @@ public sealed partial class Workspace
             return;
         }
         var described = items.Count == 1 ? $"«{items[0].Name}»" : L("%d elementi", items.Count);
+        if (!await ConfirmProduction(L("eliminare %@", described), location))
+        {
+            return;
+        }
         var confirmed = await _dialogs.Confirm(
             location.IsContainer ? L("Eliminare definitivamente %@ dal contenitore?", described) : L("Eliminare definitivamente %@ dal server?", described),
             (location.IsContainer ? L("In un contenitore non c'è il Cestino.") : L("Su un server non c'è il Cestino.")) + "\n\n" + L("L'operazione non può essere annullata."),

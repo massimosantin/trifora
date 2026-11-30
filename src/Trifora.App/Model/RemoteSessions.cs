@@ -8,6 +8,18 @@ public interface IRemoteDialogs
 {
     /// <summary>One of the running containers and a folder in it (empty: its working folder); null when cancelled.</summary>
     Task<(string Container, string Folder)?> AskContainer(IReadOnlyList<DockerContainer> containers);
+
+    /// <summary>
+    /// Go → Open a Kubernetes Pod: a context (<paramref name="current"/> first
+    /// chosen, whose pods are <paramref name="pods"/>), one of its running pods,
+    /// a container and a folder; <paramref name="podsOf"/> reads the pods of
+    /// another context. Where to go; null when cancelled.
+    /// </summary>
+    Task<RemoteLocation?> AskPod(IReadOnlyList<string> contexts, string? current, IReadOnlyList<KubePod> pods,
+        Func<string, Task<IReadOnlyList<KubePod>>> podsOf) => Task.FromResult<RemoteLocation?>(null);
+
+    /// <summary>One of <paramref name="items"/>, from a list: its index, -1 when cancelled.</summary>
+    Task<int> AskFromList(string title, string message, IReadOnlyList<string> items) => Task.FromResult(-1);
 }
 
 /// <summary>Prompts that can offer to keep a password: whether the user asked to keep the one just accepted.</summary>
@@ -67,6 +79,17 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
 
     public bool HasDocker => DockerTool is not null;
 
+    /// <summary>kubectl and what it runs with (null: found once in the background, with the login shell's PATH); the tests give their own.</summary>
+    public (string? Tool, IReadOnlyDictionary<string, string>? Environment)? Kubectl { get; set; }
+
+    /// <summary>kubectl, looking for it the first time (it reads the login shell: not on the UI thread).</summary>
+    public string? KubectlTool => Kubectl is { } given ? given.Tool : KubeTool.Executable;
+
+    private IReadOnlyDictionary<string, string>? KubectlEnvironment => Kubectl?.Environment;
+
+    /// <summary>What a kubectl or helm started by Trifora gets over its own environment.</summary>
+    public IReadOnlyDictionary<string, string> KubectlVariables => KubectlEnvironment ?? KubeTool.Environment;
+
     /// <summary>The connection to the server (or container) of <paramref name="location"/>, made the first time.</summary>
     public IRemoteFileSystem Connection(RemoteLocation location)
     {
@@ -76,6 +99,14 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
             if (_connections.TryGetValue(key, out var known))
             {
                 return known;
+            }
+            if (location.IsKubernetesConfig)
+            {
+                return _connections[key] = new KubeConfigDataConnection(location.Server, () => KubectlTool, KubectlEnvironment);
+            }
+            if (location.IsKubernetes)
+            {
+                return _connections[key] = new KubernetesConnection(location.Server, () => KubectlTool, KubectlEnvironment);
             }
             if (location.IsContainer)
             {
@@ -251,6 +282,89 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
             ContainersRead = true;
         }
         ContainersChanged?.Invoke();
+    }
+
+    // Kubernetes
+
+    /// <summary>The contexts of <c>~/.kube/config</c>, as last read.</summary>
+    public IReadOnlyList<string> Contexts { get; private set; } = [];
+
+    /// <summary>kubectl's current context, as last read.</summary>
+    public string? CurrentContext { get; private set; }
+
+    /// <summary>The pods of every namespace of the current context, as last read.</summary>
+    public IReadOnlyList<KubePod> Pods { get; private set; } = [];
+
+    public bool ReadingPods { get; private set; }
+
+    /// <summary>Whether the cluster has answered once (or kubectl was found missing).</summary>
+    public bool PodsRead { get; private set; }
+
+    /// <summary>Why the last reading failed (no config, the cluster down, no kubectl).</summary>
+    public string? PodsProblem { get; private set; }
+
+    /// <summary>Whether kubectl is there; null until looked for.</summary>
+    public bool? HasKubectl { get; private set; }
+
+    public event Action? PodsChanged;
+
+    /// <summary>Reads the contexts and the pods of the current one again, in the background; called from the UI thread.</summary>
+    public async Task RefreshPods()
+    {
+        if (ReadingPods)
+        {
+            return;
+        }
+        ReadingPods = true;
+        var environment = KubectlEnvironment;
+        try
+        {
+            // Finding kubectl reads the login shell: never on the UI thread.
+            var tool = await Task.Run(() => KubectlTool);
+            HasKubectl = tool is not null;
+            if (tool is null)
+            {
+                Contexts = [];
+                CurrentContext = null;
+                Pods = [];
+                PodsProblem = Texts.L("Non trovo kubectl su questo computer.");
+                return;
+            }
+            try
+            {
+                var (all, current) = await Task.Run(() => KubernetesConnection.Contexts(tool, environment));
+                Contexts = all;
+                CurrentContext = current;
+            }
+            catch (RemoteException)
+            {
+                Contexts = [];
+                CurrentContext = null;
+            }
+            try
+            {
+                Pods = await Task.Run(() => KubernetesConnection.Pods(CurrentContext ?? "", tool, environment));
+                PodsProblem = null;
+            }
+            catch (RemoteException e)
+            {
+                Pods = [];
+                PodsProblem = e.Message;
+            }
+        }
+        finally
+        {
+            ReadingPods = false;
+            PodsRead = true;
+            PodsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The pods of a context, for Open a Kubernetes Pod.</summary>
+    public Task<IReadOnlyList<KubePod>> PodsOf(string context)
+    {
+        var environment = KubectlEnvironment;
+        return Task.Run(() => KubernetesConnection.Pods(context, KubectlTool, environment));
     }
 
     public void Dispose()

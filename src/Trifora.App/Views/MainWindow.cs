@@ -702,7 +702,7 @@ public sealed partial class MainWindow : Window
     {
         // Made again when the keys change (the place of the command line): the items of before are let go.
         _menuItems.Clear();
-        var menus = Commands.Menus();
+        var menus = Commands.Menus(_workspace.Settings.ShowsDocker, _workspace.Settings.ShowsKubernetes);
         if (OperatingSystem.IsMacOS())
         {
             _nativeMenu = new NativeMenu();

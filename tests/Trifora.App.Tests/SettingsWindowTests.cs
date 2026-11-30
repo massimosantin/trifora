@@ -20,7 +20,7 @@ public class SettingsWindowTests
         // All the sections are there at once, however narrow the window: tabs used to fall off its edge.
         var list = window.GetVisualDescendants().OfType<ListBox>().First();
         var titles = list.Items.Cast<StackPanel>().Select(row => row.Children.OfType<TextBlock>().Single().Text!).ToList();
-        Assert.Equal(11, titles.Count);
+        Assert.Equal(12, titles.Count);
         Assert.Equal(titles.Order(StringComparer.CurrentCulture), titles);
         Assert.All(list.Items.Cast<StackPanel>(), row => Assert.IsType<Viewbox>(row.Children[0]));
 
@@ -37,5 +37,31 @@ public class SettingsWindowTests
         var again = new SettingsWindow(bench.Workspace, () => { });
         Assert.Equal("terminal", again.CurrentPage);
         again.Close();
+    }
+
+    /// <summary>K-01: Settings → Containers turns the pods on, and the menus are made again with them.</summary>
+    [AvaloniaFact]
+    public void Containers_turn_the_pods_on_and_name_the_production_contexts()
+    {
+        using var bench = new Bench();
+        bench.Workspace.Remote.Kubectl = (null, new Dictionary<string, string>());
+        var rebuilt = 0;
+        bench.Workspace.CommandKeysChanged += () => rebuilt++;
+        var window = new SettingsWindow(bench.Workspace, () => { });
+        window.Show();
+        window.ShowPage("containers");
+        Dispatcher.UIThread.RunJobs();
+        var boxes = window.GetVisualDescendants().OfType<CheckBox>().ToList();
+        var docker = boxes.Single(b => b.Content as string == L("Contenitori Docker e Podman"));
+        var pods = boxes.Single(b => b.Content as string == L("Pod di Kubernetes"));
+        Assert.True(docker.IsChecked);
+        Assert.False(pods.IsChecked);
+        pods.IsChecked = true;
+        Assert.True(bench.Workspace.Settings.ShowsKubernetes);
+        Assert.Equal(1, rebuilt);
+        var production = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Text == "*prod*");
+        production.Text = "*prod*; live-*";
+        window.Close();
+        Assert.Equal("*prod*; live-*", bench.Workspace.Settings.ProductionContexts);
     }
 }

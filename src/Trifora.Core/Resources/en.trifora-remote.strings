@@ -19,3 +19,8 @@
 "La password non è stata accettata. Riprova." = "The password was not accepted. Try again.";
 "La sua chiave %1$@ ha l'impronta %2$@." = "Its %1$@ key has the fingerprint %2$@.";
 "Trifora usa il comando docker, o podman, di Docker Desktop, OrbStack, Rancher Desktop o Podman, o quello del sistema." = "Trifora uses the docker command, or podman, of Docker Desktop, OrbStack, Rancher Desktop or Podman, or the system's own.";
+
+/* Texts Bifora no longer has, since its SFTP Servers window and its terminal settings changed. */
+"Connetti a un server SFTP" = "Connect to SFTP Server";
+"Indirizzo, per esempio utente@server:/cartella o sftp://utente@server:2222/cartella. Valgono anche gli host di ~/.ssh/config." = "Address, for example user@server:/folder or sftp://user@server:2222/folder. The hosts of ~/.ssh/config work too.";
+"Terminale:" = "Terminal:";

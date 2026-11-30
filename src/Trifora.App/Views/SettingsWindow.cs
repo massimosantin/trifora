@@ -49,6 +49,7 @@ public sealed partial class SettingsWindow : Window
             ("developers", L("Per sviluppatori"), "code", DevelopersPage()),
             ("git", "Git", "git-branch", GitPage()),
             ("updates", L("Aggiornamenti"), "circle-arrow-down", UpdatesPage()),
+            ("containers", L("Contenitori"), "package", ContainersPage()),
         };
         var items = new List<Control>();
         foreach (var (id, title, icon, content) in pages.OrderBy(p => p.Title, StringComparer.CurrentCulture))

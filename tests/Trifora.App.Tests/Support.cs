@@ -121,6 +121,8 @@ internal sealed class Bench : IDisposable
         Workspace = new Workspace(settings, Dialogs, platform ?? Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
         // A test never opens the browser: in an SSH session with no display xdg-open waits for good.
         Workspace.OpenAddress = OpenedAddresses.Add;
+        // Nor reads the user's login shell to find kubectl: none, unless a test gives one.
+        Workspace.Remote.Kubectl = (null, new Dictionary<string, string>());
         Workspace.Start();
     }
 

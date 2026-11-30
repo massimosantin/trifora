@@ -17,9 +17,21 @@ public sealed partial class Workspace
 {
     /// <summary>What a panel's status line adds about how its server is reached ("No SFTP, through the shell"), if anything.</summary>
     public string? RemoteNote(FilePanel panel) =>
-        panel.Remote is { IsContainer: false } location && Remote.IsOpen(location) && Remote.Connection(location) is SftpConnection { Note: { } note }
+        panel.Remote is { IsKubernetesConfig: true } ? L("Sola lettura")
+        : panel.Remote is { IsContainer: false } location && Remote.IsOpen(location) && Remote.Connection(location) is SftpConnection { Note: { } note }
             ? note
             : null;
+
+    /// <summary>
+    /// What the header of a panel shows: its folder; on a server its address,
+    /// a pod as <c>k8s://context/namespace/pod/container:folder</c>; inside the
+    /// copy of an archive taken from a server, the archive's address there.
+    /// </summary>
+    public string HeaderPath(FilePanel panel) =>
+        RemotePlace(panel) is { } remote ? remote.DisplayAddress : _nested.Shown(panel.Directory) ?? panel.Directory;
+
+    /// <summary>Whether the header of a panel is red: it shows a pod of a production context.</summary>
+    public bool ShowsProduction(FilePanel panel) => IsProduction(RemotePlace(panel));
 
     /// <summary>The server or container of a panel (with the folder it shows), or null on this computer.</summary>
     private static RemoteLocation? RemotePlace(FilePanel panel) =>
@@ -35,7 +47,8 @@ public sealed partial class Workspace
 
     /// <summary>Why the command line takes no commands now (a server that offers only SFTP); null when it does.</summary>
     public string? CommandLineUnavailable =>
-        RemotePlace(Active) is { IsContainer: false } location && Remote.IsOpen(location) && Remote.Connection(location) is IRemoteCommands { AcceptsCommands: false }
+        RemotePlace(Active) is { IsKubernetesConfig: true } ? L("Qui non si eseguono comandi")
+        : RemotePlace(Active) is { IsContainer: false } location && Remote.IsOpen(location) && Remote.Connection(location) is IRemoteCommands { AcceptsCommands: false }
             ? L("Questo server offre solo SFTP: niente comandi")
             : null;
 

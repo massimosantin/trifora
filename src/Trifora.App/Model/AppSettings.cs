@@ -87,6 +87,14 @@ public sealed class AppSettings
     /// <summary>The address typed last in Connect to Server (SMB and the others the system mounts).</summary>
     public string? LastServerAddress { get; set; }
 
+    // Containers (Settings → Containers)
+    /// <summary>Docker and Podman containers in the menus, where docker or podman is installed. On unless turned off.</summary>
+    public bool ShowsDocker { get; set; } = true;
+    /// <summary>The pods of Kubernetes in the menus, and Commands → Kubernetes. Off unless turned on.</summary>
+    public bool ShowsKubernetes { get; set; }
+    /// <summary>The contexts where writing into a pod asks first, as patterns: <c>*prod*;live-*</c>.</summary>
+    public string ProductionContexts { get; set; } = "*prod*";
+
     // Shell (Windows: "powershell" or "cmd")
     public string WindowsShell { get; set; } = "powershell";
     /// <summary>Where the command line runs: the terminal under the panels (the default, as in Bifora) or the output.</summary>

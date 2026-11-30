@@ -5,19 +5,29 @@ namespace Trifora.Core;
 
 /// <summary>
 /// A folder on a server reached with SFTP, <c>sftp://user@host:port/path</c>,
-/// or in a container of Docker or Podman, <c>docker://container/path</c>.
+/// in a container of Docker or Podman, <c>docker://container/path</c>, or in a
+/// container of a Kubernetes pod,
+/// <c>k8s://pod/path?context=…&amp;namespace=…&amp;container=…</c>.
 /// </summary>
 /// <remarks>
 /// Ported from Bifora's <c>SFTP.swift</c>. A panel keeps the <see cref="Address"/>,
 /// with the path as it is (not percent-encoded), so that it reads as typed;
-/// <see cref="Uri"/> gives the encoded form Bifora keeps.
+/// <see cref="Uri"/> gives the encoded form Bifora keeps. The query of a pod
+/// comes after the path, its values encoded, so that a context such as an
+/// EKS ARN (with <c>:</c> and <c>/</c>) is read back as it was.
 /// </remarks>
 public sealed record RemoteLocation
 {
     public const string SftpScheme = "sftp";
     public const string DockerScheme = "docker";
+    public const string KubernetesScheme = "k8s";
 
-    /// <summary><c>sftp</c> or <c>docker</c>.</summary>
+    /// <summary>The ConfigMaps and Secrets of a namespace, read only.</summary>
+    public const string KubernetesConfigScheme = "k8scfg";
+
+    private static readonly string[] Schemes = [SftpScheme, DockerScheme, KubernetesScheme, KubernetesConfigScheme];
+
+    /// <summary><c>sftp</c>, <c>docker</c>, <c>k8s</c> or <c>k8scfg</c>.</summary>
     public string Scheme { get; init; } = SftpScheme;
 
     public string? User
@@ -32,16 +42,27 @@ public sealed record RemoteLocation
     /// <summary>Absolute; empty for the home folder of the user (the working one of a container), until it is known.</summary>
     public string Path { get; init; } = "";
 
-    public bool IsContainer => Scheme == DockerScheme;
+    /// <summary>For a pod: its cluster, namespace and container.</summary>
+    public KubeTarget? Kube { get; init; }
+
+    /// <summary>A container of Docker, Podman or Kubernetes: no user, no port.</summary>
+    public bool IsContainer => Scheme == DockerScheme || IsKubernetes;
+
+    /// <summary>A pod, or the configuration of a namespace.</summary>
+    public bool IsKubernetes => Scheme is KubernetesScheme or KubernetesConfigScheme;
+
+    public bool IsKubernetesConfig => Scheme == KubernetesConfigScheme;
 
     /// <summary>Whether a typed text is the address of a server or of a container.</summary>
     public static bool IsAddress(string? text) =>
-        text is not null
-        && (text.StartsWith(SftpScheme + "://", StringComparison.OrdinalIgnoreCase)
-            || text.StartsWith(DockerScheme + "://", StringComparison.OrdinalIgnoreCase));
+        text is not null && Schemes.Any(s => text.StartsWith(s + "://", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>A container, by its name, with no folder yet.</summary>
     public static RemoteLocation Container(string name, string path = "") => new() { Scheme = DockerScheme, Host = name, Path = path };
+
+    /// <summary>The ConfigMaps and Secrets of the namespace of <paramref name="context"/>.</summary>
+    public static RemoteLocation KubernetesConfig(string context, string @namespace) =>
+        new() { Scheme = KubernetesConfigScheme, Host = @namespace, Kube = new KubeTarget(context, @namespace) };
 
     /// <summary>
     /// What was typed to reach a server: <c>sftp://user@host:22/path</c>,
@@ -106,6 +127,11 @@ public sealed record RemoteLocation
         var separator = text.IndexOf("://", StringComparison.Ordinal);
         var scheme = text[..separator].ToLowerInvariant();
         var rest = text[(separator + 3)..];
+        KubeTarget? kube = null;
+        if (scheme is KubernetesScheme or KubernetesConfigScheme)
+        {
+            (rest, kube) = SplitQuery(rest);
+        }
         var slash = rest.IndexOf('/', StringComparison.Ordinal);
         var authority = slash < 0 ? rest : rest[..slash];
         var path = slash < 0 ? "" : rest[slash..];
@@ -133,7 +159,7 @@ public sealed record RemoteLocation
         {
             return null;
         }
-        var container = scheme == DockerScheme;
+        var container = scheme != SftpScheme;
         return new RemoteLocation
         {
             Scheme = scheme,
@@ -141,8 +167,40 @@ public sealed record RemoteLocation
             Host = host,
             Port = container ? null : port,
             Path = Clean(path),
+            Kube = kube,
         };
     }
+
+    /// <summary>
+    /// The address of a pod without its query, and what the query says. The
+    /// values are encoded, so the last <c>?</c> starts it; a name of a file
+    /// may hold a <c>?</c> too, so only a query that is one of a pod counts.
+    /// </summary>
+    private static (string Before, KubeTarget Kube) SplitQuery(string rest)
+    {
+        var mark = rest.LastIndexOf('?');
+        if (mark < 0)
+        {
+            return (rest, new KubeTarget("", ""));
+        }
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var pair in rest[(mark + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var equals = pair.IndexOf('=', StringComparison.Ordinal);
+            var name = equals < 0 ? pair : pair[..equals];
+            if (name is not ("context" or "namespace" or "container"))
+            {
+                return (rest, new KubeTarget("", ""));
+            }
+            fields[name] = equals < 0 ? "" : Uri.UnescapeDataString(pair[(equals + 1)..]);
+        }
+        return (rest[..mark], new KubeTarget(fields.GetValueOrDefault("context", ""), fields.GetValueOrDefault("namespace", ""), fields.GetValueOrDefault("container", "")));
+    }
+
+    /// <summary>The query of a pod as an address ends with it: all three, in order, encoded.</summary>
+    private string Query => Kube is { } kube
+        ? "?context=" + Uri.EscapeDataString(kube.Context) + "&namespace=" + Uri.EscapeDataString(kube.Namespace) + "&container=" + Uri.EscapeDataString(kube.Container)
+        : "";
 
     /// <summary>The location of an encoded URI, as Bifora keeps it.</summary>
     public static RemoteLocation? FromUri(Uri uri)
@@ -151,20 +209,29 @@ public sealed record RemoteLocation
         {
             return null;
         }
-        var container = uri.Scheme.Equals(DockerScheme, StringComparison.OrdinalIgnoreCase);
+        var scheme = uri.Scheme.ToLowerInvariant();
+        var container = scheme != SftpScheme;
         var path = Uri.UnescapeDataString(uri.AbsolutePath);
+        KubeTarget? kube = null;
+        if (scheme is KubernetesScheme or KubernetesConfigScheme)
+        {
+            kube = SplitQuery(uri.Query.Length > 0 ? "x" + uri.Query : "x").Kube;
+        }
         // "sftp://host" and "sftp://host/" are told apart: the first is the home folder.
-        if (path == "/" && !uri.OriginalString.TrimEnd().EndsWith('/'))
+        var original = uri.OriginalString.TrimEnd();
+        var beforeQuery = original.Contains('?', StringComparison.Ordinal) ? original[..original.IndexOf('?', StringComparison.Ordinal)] : original;
+        if (path == "/" && !beforeQuery.EndsWith('/'))
         {
             path = "";
         }
         return new RemoteLocation
         {
-            Scheme = uri.Scheme.ToLowerInvariant(),
+            Scheme = scheme,
             User = container ? null : Uri.UnescapeDataString(uri.UserInfo),
             Host = uri.Host.Trim('[', ']'),
             Port = container || uri.IsDefaultPort || uri.Port < 0 ? null : uri.Port,
             Path = Clean(path),
+            Kube = kube,
         };
     }
 
@@ -195,12 +262,14 @@ public sealed record RemoteLocation
 
     private string HostPart => Host.Contains(':', StringComparison.Ordinal) ? "[" + Host + "]" : Host;
 
-    /// <summary>The server or container with no folder: <c>sftp://me@host:2222</c>.</summary>
-    public string ServerAddress =>
+    private string Authority =>
         Scheme + "://" + (User is null ? "" : User + "@") + HostPart + (Port is { } port ? ":" + port.ToString(CultureInfo.InvariantCulture) : "");
 
-    /// <summary>What a panel and its tabs keep: <c>sftp://me@host:2222/a dir/b</c>.</summary>
-    public string Address => ServerAddress + Path;
+    /// <summary>The server or container with no folder: <c>sftp://me@host:2222</c>; a pod with its query.</summary>
+    public string ServerAddress => Authority + Query;
+
+    /// <summary>What a panel and its tabs keep: <c>sftp://me@host:2222/a dir/b</c>, a pod's query at the end.</summary>
+    public string Address => Authority + Path + Query;
 
     /// <summary>The address encoded as a URI: <c>sftp://me@host:2222/a%20dir/b</c>.</summary>
     public Uri Uri
@@ -217,16 +286,50 @@ public sealed record RemoteLocation
                 builder.Port = port;
             }
             builder.Path = string.Join('/', Path.Split('/').Select(Uri.EscapeDataString));
-            var text = builder.Uri.AbsoluteUri;
-            return new Uri(Path.Length == 0 ? text.TrimEnd('/') : text);
+            var text = builder.Uri.GetLeftPart(UriPartial.Path);
+            return new Uri((Path.Length == 0 ? text.TrimEnd('/') : text) + Query);
         }
     }
 
     /// <summary><c>user@host</c>, as ssh takes it.</summary>
     public string Destination => User is null ? Host : User + "@" + Host;
 
-    /// <summary>The server as a person reads it: <c>user@host</c> or <c>user@host:2222</c>.</summary>
-    public string Title => Destination + (Port is { } port ? ":" + port.ToString(CultureInfo.InvariantCulture) : "");
+    /// <summary>
+    /// The server as a person reads it: <c>user@host</c> or <c>user@host:2222</c>;
+    /// a pod as <c>namespace/pod</c>, with its container when one is named.
+    /// </summary>
+    public string Title
+    {
+        get
+        {
+            if (IsKubernetesConfig)
+            {
+                return Host + " — ConfigMap, Secret";
+            }
+            if (Kube is { } kube)
+            {
+                return (kube.Namespace.Length == 0 ? "" : kube.Namespace + "/") + Host + (kube.Container.Length == 0 ? "" : " › " + kube.Container);
+            }
+            return Destination + (Port is { } port ? ":" + port.ToString(CultureInfo.InvariantCulture) : "");
+        }
+    }
+
+    /// <summary>The address as the header of a panel shows it: <see cref="Address"/>, but a pod as <c>k8s://context/namespace/pod/container:folder</c>.</summary>
+    public string DisplayAddress
+    {
+        get
+        {
+            if (Kube is not { } kube)
+            {
+                return Address;
+            }
+            if (IsKubernetesConfig)
+            {
+                return "k8s://" + string.Join('/', new[] { kube.Context, kube.Namespace }.Where(p => p.Length > 0)) + " (ConfigMap, Secret):" + (Path.Length == 0 ? "/" : Path);
+            }
+            return "k8s://" + string.Join('/', new[] { kube.Context, kube.Namespace, Host, kube.Container }.Where(p => p.Length > 0)) + ":" + (Path.Length == 0 ? "~" : Path);
+        }
+    }
 
     /// <summary>The same server, with no folder.</summary>
     public RemoteLocation Server => this with { Path = "" };

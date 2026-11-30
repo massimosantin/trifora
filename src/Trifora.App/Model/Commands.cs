@@ -32,6 +32,8 @@ public enum CommandId
     GoToFile,
     // Go: servers and containers
     ConnectSftp, OpenContainer, Disconnect,
+    // Go → Open a Kubernetes Pod, and Commands → Kubernetes
+    OpenPod, PodLog, PreviousPodLog, ConfigMapsAndSecrets, RenderKustomize, RenderHelm, DiffWithCluster, ApplyToCluster, PortForward,
     // App
     Settings, Quit, About, Shortcuts, Operations,
     // Help and updates
@@ -207,7 +209,17 @@ public static class Commands
         yield return new(CommandId.GoToFile, L("Vai al file…"), G(Key.P, Cmd), G(Key.P, Ctrl | Shift));
         yield return new(CommandId.ConnectSftp, L("Connetti a un server SFTP…"), G(Key.K, Cmd | Ctrl), G(Key.N, Ctrl));
         yield return new(CommandId.OpenContainer, L("Apri un contenitore Docker…"), null, null);
+        yield return new(CommandId.OpenPod, L("Apri un pod Kubernetes…"), null, null);
         yield return new(CommandId.Disconnect, L("Disconnetti dal server"), null, null);
+        // Commands → Kubernetes
+        yield return new(CommandId.PodLog, L("Log del contenitore"), null, null);
+        yield return new(CommandId.PreviousPodLog, L("Log del contenitore precedente"), null, null);
+        yield return new(CommandId.ConfigMapsAndSecrets, L("ConfigMap e Secret…"), null, null);
+        yield return new(CommandId.RenderKustomize, L("Render con Kustomize"), null, null);
+        yield return new(CommandId.RenderHelm, L("Render con Helm"), null, null);
+        yield return new(CommandId.DiffWithCluster, L("Confronta col cluster"), null, null);
+        yield return new(CommandId.ApplyToCluster, L("Applica al cluster…"), null, null);
+        yield return new(CommandId.PortForward, L("Port-forward…"), null, null);
         // App
         yield return new(CommandId.Settings, L("Impostazioni…"), G(Key.OemComma, Cmd), G(Key.OemComma, Ctrl));
         yield return new(CommandId.Quit, L("Esci da Trifora"), G(Key.Q, Cmd), G(Key.Q, Ctrl));
@@ -257,8 +269,13 @@ public static class Commands
 
     private static string OpenTerminalTitle => OperatingSystem.IsMacOS() ? L("Apri il Terminale qui") : L("Apri un terminale qui");
 
-    /// <summary>The menu bar, with only the commands Trifora has so far.</summary>
-    public static IReadOnlyList<MenuDefinition> Menus()
+    /// <summary>
+    /// The menu bar, with only the commands Trifora has so far. What Settings →
+    /// Containers turns off is not there: Open a Docker Container without
+    /// <paramref name="docker"/>, Open a Kubernetes Pod and Commands →
+    /// Kubernetes without <paramref name="kubernetes"/>.
+    /// </summary>
+    public static IReadOnlyList<MenuDefinition> Menus(bool docker = true, bool kubernetes = false)
     {
         static CommandEntry C(CommandId id) => new(id);
         var separator = new SeparatorEntry();
@@ -307,6 +324,17 @@ public static class Commands
                 C(CommandId.RunCommand), C(CommandId.RunInTerminal), C(CommandId.StopCommand), separator,
                 C(CommandId.ToggleTerminal), C(CommandId.TerminalOrPanels), C(CommandId.TerminalFullWindow), C(CommandId.DetachTerminal),
                 C(CommandId.ToggleOutput), C(CommandId.ClearOutput), separator,
+                .. kubernetes
+                    ? new MenuEntry[]
+                    {
+                        new SubmenuEntry("Kubernetes",
+                        [
+                            C(CommandId.PodLog), C(CommandId.PreviousPodLog), C(CommandId.ConfigMapsAndSecrets), separator,
+                            C(CommandId.RenderKustomize), C(CommandId.RenderHelm), C(CommandId.DiffWithCluster), C(CommandId.ApplyToCluster), separator,
+                            C(CommandId.PortForward), new DynamicSubmenuEntry(L("Port-forward attivi"), DynamicMenu.PortForwards),
+                        ]),
+                    }
+                    : [],
                 new DynamicSubmenuEntry(L("Comandi personali"), DynamicMenu.UserCommands),
                 new DynamicSubmenuEntry(L("Comandi del progetto"), DynamicMenu.ProjectCommands), C(CommandId.RepeatProjectCommand), separator,
                 C(CommandId.OpenTerminalHere), C(CommandId.LaunchAgent), separator, C(CommandId.ToggleTypeIntoCommandLine),
@@ -330,7 +358,10 @@ public static class Commands
                 .. OperatingSystem.IsMacOS() ? new MenuEntry[] { C(CommandId.GoApplications) } : [],
                 C(CommandId.GoRoot), separator,
                 C(CommandId.GoToFolder), C(CommandId.GoToFile), C(CommandId.RecentFolders), separator,
-                C(CommandId.ConnectSftp), C(CommandId.OpenContainer), C(CommandId.Disconnect), separator,
+                C(CommandId.ConnectSftp),
+                .. docker ? new MenuEntry[] { C(CommandId.OpenContainer) } : [],
+                .. kubernetes ? new MenuEntry[] { C(CommandId.OpenPod) } : [],
+                C(CommandId.Disconnect), separator,
                 C(CommandId.Bookmarks), C(CommandId.AddBookmark),
             ]),
             new(L("Finestra"), [C(CommandId.Operations)]),
