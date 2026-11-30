@@ -32,8 +32,9 @@ internal sealed unsafe partial class WindowsFileIcons : IFileIcons
                 _ownIconFolders.Add(Path.TrimEndingDirectorySeparator(path));
             }
         }
+        // The home's own folders too: when OneDrive keeps Documents, the system names its copy, not these.
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        foreach (var name in new[] { "Downloads", "Contacts", "Links", "Saved Games", "Searches", "OneDrive" })
+        foreach (var name in new[] { "Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "Favorites", "Contacts", "Links", "Saved Games", "Searches", "OneDrive" })
         {
             _ownIconFolders.Add(Path.Combine(home, name));
         }
