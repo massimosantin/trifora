@@ -15,6 +15,8 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        // A text cut short by its column shows whole under the mouse.
+        CutText.Install();
         // Every window of Trifora, of whatever class, wears the trifora.
         Styles.Add(new Style(x => x.Is<Window>())
         {

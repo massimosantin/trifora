@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Trifora.App.Model;
 using Trifora.Core;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Views;
 
@@ -86,8 +87,24 @@ public sealed partial class FileListControl
         }
     }
 
-    /// <summary>Over a mark: what it means; over the name of a secret: why; over a row changed lately: when.</summary>
+    /// <summary>The tooltip follows the mouse over the rows.</summary>
     private void UpdateGitToolTip(Point point)
+    {
+        var tip = ToolTipAt(point);
+        if (!Equals(ToolTip.GetTip(this), tip))
+        {
+            ToolTip.SetTip(this, tip);
+        }
+    }
+
+    /// <summary>
+    /// The tooltip at <paramref name="point"/>, in the coordinates of the list.
+    /// Over a mark: what it means; over the name of a secret: why; over a row
+    /// changed lately: when. A value cut short by its column shows whole, and
+    /// a broken link says so (Bifora's <c>allowsExpansionToolTips</c>); null
+    /// where there is nothing to say.
+    /// </summary>
+    internal string? ToolTipAt(Point point)
     {
         string? tip = null;
         var row = RowAt(point);
@@ -99,18 +116,20 @@ public sealed partial class FileListControl
             {
                 tip = GitTexts.Description(state);
             }
-            else if (point.X < nameWidth && SecretToolTip(item) is { } secret)
+            else if (point.X < nameWidth)
             {
-                tip = secret;
+                var about = SecretToolTip(item) ?? (IsRecent?.Invoke(item) == true ? RecentDescription?.Invoke(item) : null);
+                tip = CutCell(item, point) is { } whole ? (about is null ? whole : whole + "\n" + about) : about;
             }
-            else if (point.X < nameWidth && IsRecent?.Invoke(item) == true)
+            else
             {
-                tip = RecentDescription?.Invoke(item);
+                tip = CutCell(item, point);
+                if (CellAt(point) == SortKey.LinkTarget && item.Details is { LinkIsBroken: true, LinkTarget: { Length: > 0 } target })
+                {
+                    tip = L("Link interrotto: %@", target);
+                }
             }
         }
-        if (!Equals(ToolTip.GetTip(this), tip))
-        {
-            ToolTip.SetTip(this, tip);
-        }
+        return tip;
     }
 }

@@ -437,6 +437,11 @@ Shift+↓, which marks too.
   have no keys of their own. Saved servers are kept in `servers.json` in
   Trifora's settings folder, in Bifora's JSON; a server's own key is tried
   before the others.
+- **A value cut short** by its column shows whole in a tooltip while the
+  mouse rests on it. Bifora, through AppKit, draws it over the cell in the
+  same colour, as the Finder does; Avalonia has no such thing on the three
+  systems. In the panels a cut name keeps the secret or recent note on the
+  line below it.
 
 ## The terminal under the panels
 

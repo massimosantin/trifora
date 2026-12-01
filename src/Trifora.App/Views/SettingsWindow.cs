@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -279,7 +280,12 @@ public sealed partial class SettingsWindow : Window
     private Control BookmarksPage()
     {
         var bookmarks = _workspace.Bookmarks;
-        var list = new ListBox { Height = 260 };
+        var list = new ListBox
+        {
+            Height = 260,
+            // A long path is cut, and shows whole under the mouse.
+            ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis }),
+        };
         var title = new TextBox { PlaceholderText = L("Nome") };
         var path = new TextBox { PlaceholderText = L("Percorso") };
         var updating = false;
@@ -401,7 +407,7 @@ public sealed class ShortcutsWindow : Window
                     Children =
                     {
                         new TextBlock { Text = r.Keys, FontFamily = new FontFamily(MainWindow.DefaultMonospace()), [DockPanel.DockProperty] = Dock.Right },
-                        new TextBlock { Text = r.Title },
+                        new TextBlock { Text = r.Title, TextTrimming = TextTrimming.CharacterEllipsis },
                     },
                 })
                 .ToList();

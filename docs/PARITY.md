@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `05d756b` (after 0.7.2, 2026-12-01). When a feature lands in
+**Reference:** Bifora `b9abea3` (after 0.7.3, 2026-12-01). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -48,6 +48,8 @@ Decided on 2026-11-29:
   Kubernetes" below. `5fbff10` only adds Bifora's `docs/spec`.
 - **Wave 8, done (2026-12-01):** Bifora from `5fbff10` to `05d756b`
   (0.7.1 and 0.7.2), as listed in "Bifora 0.7.1 and 0.7.2" below.
+- **Wave 9, done (2026-12-01):** Bifora from `05d756b` to `b9abea3`
+  (0.7.3), as listed in "Bifora 0.7.3" below.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -215,6 +217,15 @@ above are those of before.
 | `--help` names `k8s://` (`11ad378`) | — | done | And `trifora k8s://…` now passes the address on, which it did not |
 | Synchronize Folders: Return shows the row, Cmd+Return synchronizes (`428d07b`) | 12b Y-06, Y-09 | done | Return already showed the row in Trifora; Cmd+Return (Ctrl+Enter on Windows and Linux) now synchronizes after the question, with a tooltip. Tested |
 | Comments, specification, manuals, test plan (`cb85725`, `11ad378`, `92e55ed`, `05d756b`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.3 (wave 9)
+
+Bifora `05d756b..b9abea3`, read on 2026-12-01.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| A value cut short by its column shows whole under the mouse, in the panels and the other lists; the fixed tooltips of kind, tags and link target are gone, a broken link still says so (`33ea628`) | 4 V-10 | done | A tooltip, not text drawn over the cell (see DECISIONS.md). In the panels the list measures the cell under the mouse; elsewhere every text cut with an ellipsis gets it, and a transparent background so that Avalonia finds it under the mouse (the tooltips cells already had, such as a name's path in Checksums, now show too). A cut name keeps the secret or recent note below it. Shortcuts and bookmarks now cut long lines too. Trifora never had the fixed tooltips. Tested |
+| Manuals, version, appcast (`38a5db5`, `08bc4d9`, `b9abea3`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

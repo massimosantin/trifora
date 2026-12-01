@@ -218,6 +218,9 @@ public sealed partial class FileListControl : Control
 
     public double RowHeight => _rowHeight;
     private double HeaderHeight => _rowHeight + 2;
+
+    /// <summary>The middle of a row in height, in the coordinates of the list.</summary>
+    internal double RowMiddle(int row) => HeaderHeight + (row - _topRow + 0.5) * _rowHeight;
     private int VisibleRows => Math.Max(1, (int)((Bounds.Height - HeaderHeight) / _rowHeight));
 
     public int RowsPerPage => Math.Max(1, VisibleRows - 1);
@@ -581,6 +584,39 @@ public sealed partial class FileListControl : Control
 
     private double Measure(string text) =>
         new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, _typeface, _fontSize, Brushes.Black).WidthIncludingTrailingWhitespace;
+
+    /// <summary>The column under <paramref name="point"/>; null over the Git marks and past the last column.</summary>
+    private SortKey? CellAt(Point point)
+    {
+        foreach (var (key, x, width) in Columns())
+        {
+            if (point.X >= x && point.X < x + width)
+            {
+                return key;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The whole value of the cell under <paramref name="point"/> when its
+    /// column is too narrow for it (it is drawn with an ellipsis); null when
+    /// it fits. As in the list of the Finder, and in Bifora.
+    /// </summary>
+    internal string? CutCell(FileItem item, Point point)
+    {
+        foreach (var (key, x, width) in Columns())
+        {
+            if (point.X < x || point.X >= x + width)
+            {
+                continue;
+            }
+            var text = CellText(key, item);
+            var room = key == SortKey.Name ? width - Padding * 2 - IconWidth : width - Padding * 2;
+            return text.Length > 0 && Measure(text) > room ? text : null;
+        }
+        return null;
+    }
 
     private void DrawText(DrawingContext context, string text, Point origin, IBrush brush, double width, TextAlignment alignment, bool middle = false, bool small = false)
     {
