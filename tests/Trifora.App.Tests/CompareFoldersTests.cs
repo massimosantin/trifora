@@ -4,6 +4,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Trifora.App.Model;
 using Trifora.App.Views;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
@@ -66,6 +67,37 @@ public class CompareFoldersTests
         Assert.Contains(rows, r => r.StartsWith("only-right.txt|", StringComparison.Ordinal) && r.Contains("|←|", StringComparison.Ordinal));
         Assert.Contains(rows, r => r.StartsWith("size.txt|", StringComparison.Ordinal) && r.Contains("|≠|", StringComparison.Ordinal));
         Assert.DoesNotContain(rows, r => r.StartsWith("same.txt|", StringComparison.Ordinal));
+        window.Close();
+        main.Close();
+    }
+
+    /// <summary>Y-06, Y-09 (Bifora 428d07b): Return shows the row in the panels and never synchronizes; Cmd+Return (Ctrl+Enter) does, after its question.</summary>
+    [AvaloniaFact]
+    public async Task Return_shows_the_row_and_Command_Return_synchronizes()
+    {
+        using var bench = Make();
+        var main = new MainWindow(bench.Workspace);
+        main.Show();
+        var window = new SyncWindow(bench.Workspace);
+        window.Show(main);
+        var list = window.GetVisualDescendants().OfType<ListBox>().Single();
+        await Bench.WaitFor(() => list.ItemCount > 0);
+        list.SelectedItem = list.Items.Cast<Grid>().First(g => g.Children.OfType<TextBlock>().Any(t => t.Text?.Trim() == "only-left.txt"));
+        // The keys as the list gets them, going up to the window.
+        void Press(Avalonia.Input.KeyModifiers modifiers) =>
+            list.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.Enter, KeyModifiers = modifiers });
+        Press(Avalonia.Input.KeyModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(bench.Dialogs.Asked);
+        Assert.Equal("only-left.txt", bench.Left.CursorItem?.Name);
+        // Cmd+Return asks first, in the window's own dialog; cancelled, nothing is copied.
+        Press(OperatingSystem.IsMacOS() ? Avalonia.Input.KeyModifiers.Meta : Avalonia.Input.KeyModifiers.Control);
+        await Bench.WaitFor(() => window.OwnedWindows.OfType<DialogWindow>().Any());
+        var question = window.OwnedWindows.OfType<DialogWindow>().Single();
+        Assert.Equal(L("Sincronizzare «%1$@» e «%2$@»?", "left", "right"), question.Title);
+        question.Close();
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(File.Exists(bench.PathOf("right/only-left.txt")));
         window.Close();
         main.Close();
     }

@@ -6,7 +6,7 @@ namespace Trifora.Core;
 
 public enum LaunchSide { Left, Right, Active }
 
-/// <summary>A folder (or a file: its folder, with the cursor on it) for a side; absolute, or an <c>sftp://</c> or <c>docker://</c> address.</summary>
+/// <summary>A folder (or a file: its folder, with the cursor on it) for a side; absolute, or an <c>sftp://</c>, <c>docker://</c> or <c>k8s://</c> address.</summary>
 public sealed record LaunchTarget(LaunchSide Side, string Path);
 
 /// <summary>
@@ -110,8 +110,7 @@ public abstract record LaunchCommand
 /// <summary>Addresses of remote places, which the command passes on as they are.</summary>
 public static class RemoteAddress
 {
-    public static bool IsAddress(string text) =>
-        text.StartsWith("sftp://", StringComparison.OrdinalIgnoreCase) || text.StartsWith("docker://", StringComparison.OrdinalIgnoreCase);
+    public static bool IsAddress(string text) => RemoteLocation.IsAddress(text);
 }
 
 /// <summary>The arguments <c>trifora</c> takes on the command line.</summary>
@@ -285,7 +284,7 @@ public static class LaunchArguments
             var lines = new List<string> { L("Uso: trifora [opzioni] [percorso…]"), "" };
             lines.AddRange(options.Select(o => "  " + o.Option.PadRight(width + 2) + o.Meaning));
             lines.Add("");
-            lines.Add(L("Un file si apre nella sua cartella, con il cursore sopra; valgono anche gli indirizzi sftp:// e docker://."));
+            lines.Add(L("Un file si apre nella sua cartella, con il cursore sopra; valgono anche gli indirizzi sftp://, docker:// e k8s://."));
             lines.Add(L("Il comando usa il Trifora attivo per ultimo, e lo apre se non è in esecuzione."));
             return string.Join('\n', lines);
         }

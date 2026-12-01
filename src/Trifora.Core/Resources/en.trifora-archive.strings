@@ -2,6 +2,6 @@
 
 "«%@»: formato non supportato. Usa .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz o .tar.zst." = "“%@”: unsupported format. Use .zip, .tar, .tar.gz, .tgz, .tar.bz2, .tar.lz or .tar.zst.";
 "Comprimi %@ nell'archivio (.zip, .tar.gz, .tar.zst…):" = "Pack %@ into the archive (.zip, .tar.gz, .tar.zst…):";
-"Entra nell'archivio" = "Enter the Archive";
 "I file di «%@» sono cifrati con AES-256: senza questa password non si possono aprire, e Trifora non la conserva." = "The files of “%@” are encrypted with AES-256: without this password they cannot be opened, and Trifora does not keep it.";
 "Questo archivio si può solo leggere. Trifora cambia il contenuto degli archivi .zip, .tar, .tar.gz, .tar.bz2, .tar.lz e .tar.zst, ma non rinomina né crea cartelle al loro interno, e non cambia un archivio contenuto in un altro o preso da un server. Per farlo estrailo, modificalo e comprimilo di nuovo." = "This archive can only be read. Trifora changes what .zip, .tar, .tar.gz, .tar.bz2, .tar.lz and .tar.zst archives hold, but does not rename or create folders inside them, and does not change an archive found in another one or taken from a server. To do that, unpack it, edit it and pack it again.";
+"Non è in un formato che Trifora sa leggere: zip (anche jar, apk, docx, epub…), tar con o senza compressione, 7z e rar." = "It is not in a format Trifora can read: zip (jar, apk, docx, epub… too), tar with or without compression, 7z and rar.";

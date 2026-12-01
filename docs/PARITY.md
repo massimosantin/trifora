@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `5fbff10` (0.7.0 and its specification, 2026-11-30). When a feature lands in
+**Reference:** Bifora `05d756b` (after 0.7.2, 2026-12-01). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -46,6 +46,8 @@ Decided on 2026-11-29:
 - **Wave 7, done (2026-11-30):** Bifora from `a01620b` to `5fbff10`
   (0.6.8, 0.6.9 and 0.7.0), as listed in "Bifora 0.6.8 – 0.7.0:
   Kubernetes" below. `5fbff10` only adds Bifora's `docs/spec`.
+- **Wave 8, done (2026-12-01):** Bifora from `5fbff10` to `05d756b`
+  (0.7.1 and 0.7.2), as listed in "Bifora 0.7.1 and 0.7.2" below.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -196,6 +198,23 @@ Windows, which has no `sh` for the script. No real cluster was used.
 | Port-forwards, until stopped or until Bifora quits (`56ed52b`) | 12l5 K-12 | done | Listed in Commands → Kubernetes → Running Port-forwards, each with an item that stops it: Trifora has no Dock menu |
 | Recent folders show remote ones by their readable address (`56ed52b`) | — | done | |
 | A specification of Bifora in `docs/spec` (`5fbff10`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.1 and 0.7.2 (wave 8)
+
+Bifora `5fbff10..05d756b`, read on 2026-12-01. Most of it is Bifora's
+specification (`docs/spec`), its manuals and its test plan, whose case IDs
+were renumbered (Archives now from A-1, the terminal 12k2): the IDs cited
+above are those of before.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| Stage in the right-click menu of the Git Status window asks about secrets first (`bc73d27`) | 12g G-58 | done | As Stage in the Git menu. Tested |
+| Run and Run in Terminal dimmed where no command runs: a server with only SFTP, ConfigMaps and Secrets (`bc73d27`) | 12k2 | done | Tested on ConfigMaps and Secrets |
+| The user's commands running in the background end when the app quits, with what they started (`bc73d27`) | Core "Shell"; CMD-34 | done | Trifora's `Terminate` already ends the whole tree at once; the workspace now keeps the background commands and ends them when it closes. Tested |
+| File → Open as Archive: any file entered as an archive, a message on one that is not, on servers and in containers through a copy (`e4d0e84`) | 10 A-10 | done | Shift+Cmd+Down on macOS, Ctrl+Page Down everywhere. Trifora has no packages, so the item is always Open as Archive. Files are told by their first bytes: zip, 7z, rar and now plain tar too. Tested, also on a pod |
+| `--help` names `k8s://` (`11ad378`) | — | done | And `trifora k8s://…` now passes the address on, which it did not |
+| Synchronize Folders: Return shows the row, Cmd+Return synchronizes (`428d07b`) | 12b Y-06, Y-09 | done | Return already showed the row in Trifora; Cmd+Return (Ctrl+Enter on Windows and Linux) now synchronizes after the question, with a tooltip. Tested |
+| Comments, specification, manuals, test plan (`cb85725`, `11ad378`, `92e55ed`, `05d756b`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

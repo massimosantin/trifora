@@ -114,7 +114,8 @@ public static class Commands
         yield return new(CommandId.Pack, L("Comprimi…"), G(Key.F5, Alt), G(Key.F5, Alt));
         yield return new(CommandId.PackWithPassword, L("Comprimi con password…"), null, null);
         yield return new(CommandId.Unpack, L("Estrai…"), G(Key.F9, Alt), G(Key.F9, Alt));
-        yield return new(CommandId.EnterArchive, L("Entra nell'archivio"), G(Key.PageDown, Ctrl), G(Key.PageDown, Ctrl), Hidden: true);
+        // Bifora's Shift+Cmd+Down; Ctrl+Page Down too on every system, as in Total Commander.
+        yield return new(CommandId.EnterArchive, L("Apri come archivio"), G(Key.Down, Cmd | Shift), G(Key.PageDown, Ctrl));
         yield return new(CommandId.Reveal, RevealTitle, G(Key.R, Cmd | Shift), G(Key.R, Ctrl | Shift));
         yield return new(CommandId.MultiRename, L("Rinomina multipla…"), G(Key.M, Ctrl), G(Key.M, Ctrl));
         yield return new(CommandId.OpenFolderInEditor, L("Apri la cartella nell'editor"), G(Key.F4, Alt), G(Key.F4, Ctrl | Shift));
@@ -281,7 +282,7 @@ public static class Commands
         var separator = new SeparatorEntry();
         List<MenuEntry> file =
         [
-            C(CommandId.Open), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.OpenFolderInEditor), C(CommandId.CompareFiles), separator,
+            C(CommandId.Open), C(CommandId.EnterArchive), separator, C(CommandId.View), C(CommandId.Edit), C(CommandId.OpenFolderInEditor), C(CommandId.CompareFiles), separator,
             C(CommandId.NewFolder), C(CommandId.NewFile), C(CommandId.Copy), C(CommandId.Move), C(CommandId.Rename), C(CommandId.MultiRename), separator,
             C(CommandId.Trash), C(CommandId.Delete), separator,
             new SubmenuEntry(L("Archivio"), [C(CommandId.Pack), C(CommandId.PackWithPassword), C(CommandId.Unpack)]),

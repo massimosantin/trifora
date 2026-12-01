@@ -105,6 +105,18 @@ public sealed class SyncWindow : Window
         _showEqual.IsCheckedChanged += (_, _) => ShowRows();
         _compare.Click += (_, _) => Compare();
         _sync.Click += async (_, _) => await Synchronize();
+        // Cmd+Return (Ctrl+Enter): Return belongs to the list, where it shows the row in the panels (Bifora 428d07b).
+        ToolTip.SetTip(_sync, OperatingSystem.IsMacOS()
+            ? L("Sincronizza le cartelle, dopo una conferma (⌘↩)")
+            : L("Sincronizza le cartelle, dopo una conferma (⌘↩)").Replace("⌘↩", "Ctrl+Enter", StringComparison.Ordinal));
+        KeyDown += async (_, e) =>
+        {
+            if (e.Key == Key.Enter && e.KeyModifiers == SyncModifier && _sync.IsEnabled)
+            {
+                e.Handled = true;
+                await Synchronize();
+            }
+        };
 
         _rows.KeyDown += OnRowKey;
         _rows.DoubleTapped += (_, _) => ShowInPanels();
@@ -353,12 +365,15 @@ public sealed class SyncWindow : Window
             SetAction(index, chosen);
             e.Handled = true;
         }
-        else if (e.Key == Key.Enter)
+        else if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
         {
             ShowInPanels();
             e.Handled = true;
         }
     }
+
+    /// <summary>The modifier of Synchronize's key: Command on macOS, Control elsewhere.</summary>
+    internal static KeyModifiers SyncModifier => OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
 
     private SyncPlan Plan() => new(_entries, _actions, (_left.Text ?? "").Trim(), (_right.Text ?? "").Trim());
 

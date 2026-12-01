@@ -89,7 +89,7 @@ public sealed partial class Workspace
     /// <summary>Commands that need files on this computer in the active panel (dimmed on a server), and those that need them in the other one too.</summary>
     private static readonly HashSet<CommandId> LocalOnly =
     [
-        CommandId.Pack, CommandId.PackWithPassword, CommandId.Unpack, CommandId.EnterArchive, CommandId.Checksums, CommandId.MultiRename,
+        CommandId.Pack, CommandId.PackWithPassword, CommandId.Unpack, CommandId.Checksums, CommandId.MultiRename,
         CommandId.CompareFiles, CommandId.MakeSymbolicLink, CommandId.ToggleExecutable, CommandId.Reveal,
         CommandId.FindFiles, CommandId.FindFilesAlternate, CommandId.SearchInFiles, CommandId.CompareFolders, CommandId.SynchronizeFolders,
         CommandId.AddBookmark, CommandId.PasteFiles, CommandId.CopyFiles, CommandId.CalculateFolderSizes, CommandId.DiskUsage,
@@ -668,7 +668,8 @@ public sealed partial class Workspace
     /// tab shows it. The copy can only be read: changing it would not change
     /// the server.
     /// </summary>
-    private async Task EnterRemoteArchive(FileItem item, FilePanel panel)
+    /// <param name="tried">The name is not an archive's: Open as Archive tries it as one, and says so when it is not.</param>
+    private async Task EnterRemoteArchive(FileItem item, FilePanel panel, bool tried = false)
     {
         var origin = panel.Directory;
         var folder = Path.Combine(NestedArchives.Root, "server-" + Guid.NewGuid().ToString("N")[..8]);
@@ -681,6 +682,11 @@ public sealed partial class Workspace
         if (!Archive.CanBrowse(local))
         {
             DeleteQuietly(folder);
+            if (tried)
+            {
+                await SayNotAnArchive(item.Name);
+                return;
+            }
             try
             {
                 Platform.Open(local);

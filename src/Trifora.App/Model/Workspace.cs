@@ -202,7 +202,8 @@ public sealed partial class Workspace : IDisposable
         CommandId.CloseTab or CommandId.CloseOtherTabs => Active.Tabs.Count > 1,
         CommandId.ReopenClosedTab => Active.ClosedTabs.Count > 0,
         CommandId.StopCommand or CommandId.StopCommandAlternate => CommandRunning,
-        CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0,
+        // A line to run, and a place that runs it (not a server with only SFTP, nor ConfigMaps and Secrets).
+        CommandId.RunCommand or CommandId.RunInTerminal => _commandText.Trim().Length > 0 && CommandLineUnavailable is null,
         CommandId.GoApplications => OperatingSystem.IsMacOS(),
         CommandId.CopyAsContext or CommandId.LaunchAgent => CanExecuteAgent(id),
         CommandId.OpenFolderInEditor or CommandId.GoToFile or CommandId.RepeatProjectCommand or (>= CommandId.UserCommand1 and <= CommandId.UserCommand9) => CanExecuteCommands(id),
@@ -1350,6 +1351,7 @@ public sealed partial class Workspace : IDisposable
     public void Dispose()
     {
         StopKubernetes();
+        StopBackgroundCommands();
         _nested.DeleteAll();
         DisposeGit();
         Left.Dispose();

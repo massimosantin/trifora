@@ -156,6 +156,27 @@ public class UserCommandsTests
         return bench;
     }
 
+    /// <summary>Bifora bc73d27: the user's commands still running in the background end with Trifora, with what they started.</summary>
+    [AvaloniaFact]
+    public async Task Background_commands_end_when_Trifora_closes()
+    {
+        var bench = new Bench();
+        // Outside the bench, which goes when it is disposed.
+        var outside = Directory.CreateTempSubdirectory("TriforaLate-").FullName;
+        var late = Path.Combine(outside, "late.txt");
+        var line = OperatingSystem.IsWindows()
+            ? $"Start-Sleep 3; 'late' | Out-File '{late}'"
+            : $"sleep 3; echo late > '{late}'";
+        bench.Workspace.SetUserCommands([new UserCommand("Late", line, UserCommandMode.Background)]);
+        await bench.Workspace.RunUserCommand(0);
+        await Bench.WaitFor(() => bench.Workspace.BackgroundCommandCount == 1);
+        bench.Dispose();
+        Assert.Equal(0, bench.Workspace.BackgroundCommandCount);
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        Assert.False(File.Exists(late));
+        Directory.Delete(outside, recursive: true);
+    }
+
     [AvaloniaFact]
     public void The_menu_lists_them_with_their_keys_and_edits_them()
     {

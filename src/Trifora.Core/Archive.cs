@@ -213,12 +213,12 @@ public static class Archive
         {
             return Format.Tar;
         }
-        // Any other name (Ctrl+Page Down on a .docx, an .epub): by its first bytes.
+        // Any other name (Open as Archive on a .docx, an .epub, a .pak): by its first bytes.
         try
         {
             using var stream = File.OpenRead(archive);
-            Span<byte> head = stackalloc byte[6];
-            var read = stream.Read(head);
+            Span<byte> head = stackalloc byte[263];
+            var read = stream.ReadAtLeast(head, head.Length, throwOnEndOfStream: false);
             if (read >= 4 && head[0] == 'P' && head[1] == 'K' && head[2] == 3 && head[3] == 4)
             {
                 return Format.Zip;
@@ -230,6 +230,11 @@ public static class Archive
             if (read >= 4 && head[0] == 'R' && head[1] == 'a' && head[2] == 'r' && head[3] == '!')
             {
                 return Format.Rar;
+            }
+            // A tar says "ustar" at byte 257 of its first header.
+            if (read >= 262 && head[257..262].SequenceEqual("ustar"u8))
+            {
+                return Format.Tar;
             }
         }
         catch (IOException)

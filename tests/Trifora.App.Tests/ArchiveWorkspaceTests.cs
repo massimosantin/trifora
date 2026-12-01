@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Trifora.App.Model;
 using Trifora.Core;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
@@ -362,24 +363,35 @@ public class ArchiveWorkspaceTests
         Assert.Single(bench.Dialogs.Errors);
     }
 
+    /// <summary>A-10 (Bifora e4d0e84): File → Open as Archive enters any file that is one, whatever its name, and says so of one that is not.</summary>
     [AvaloniaFact]
-    public async Task Ctrl_Page_Down_enters_a_zip_by_its_content_and_beeps_on_other_files()
+    public async Task Open_as_Archive_enters_a_file_by_its_content_and_says_so_of_other_files()
     {
         using var bench = new Bench(b =>
         {
             b.File("make/word/document.xml", "<w/>");
             ArchiveJob.Create(b.PathOf("make.zip"), b.PathOf("make"), ["word"]).Run();
             File.Move(b.PathOf("make.zip"), b.PathOf("left/letter.docx"));
-            b.File("left/plain.txt");
+            ArchiveJob.Create(b.PathOf("data.tar"), b.PathOf("make"), ["word"]).Run();
+            File.Move(b.PathOf("data.tar"), b.PathOf("left/game.pak"));
+            b.File("left/notes.dat", "plain text, not an archive");
         });
+        Assert.Contains(Commands.Menus().Single(m => m.Title == L("File")).Items.OfType<CommandEntry>(), e => e.Id == CommandId.EnterArchive);
+        Assert.Equal(L("Apri come archivio"), Commands.Info(CommandId.EnterArchive).Title);
         bench.Left.SetCursor("letter.docx");
         await bench.Workspace.Execute(CommandId.EnterArchive);
         Assert.True(bench.Left.InArchive);
         Assert.Contains("word", Bench.Names(bench.Left));
         bench.Left.GoUp();
-        bench.Left.SetCursor("plain.txt");
+        bench.Left.SetCursor("game.pak");
         await bench.Workspace.Execute(CommandId.EnterArchive);
-        Assert.Equal(1, bench.Dialogs.Beeps);
+        Assert.True(bench.Left.InArchive);
+        Assert.Contains("word", Bench.Names(bench.Left));
+        bench.Left.GoUp();
+        bench.Left.SetCursor("notes.dat");
+        await bench.Workspace.Execute(CommandId.EnterArchive);
+        Assert.Contains(L("«%@» non si apre come archivio", "notes.dat"), bench.Dialogs.Told);
+        Assert.Equal(bench.PathOf("left"), bench.Left.Directory);
     }
 
     [AvaloniaFact]

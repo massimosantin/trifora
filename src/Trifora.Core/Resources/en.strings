@@ -1017,7 +1017,7 @@
 "Un altro file della cartella avrebbe lo stesso nome." = "Another file of the folder would get the same name.";
 "Un branch, un tag o un commit (per esempio main, v1.0, HEAD~3): i file della cartella sono confrontati con com'erano lì." = "A branch, a tag or a commit (for example main, v1.0, HEAD~3): the files of the folder are compared with how they were there.";
 "Un file non può chiamarsi così." = "A file cannot have this name.";
-"Un file si apre nella sua cartella, con il cursore sopra; valgono anche gli indirizzi sftp:// e docker://." = "A file opens in its folder, with the cursor on it; sftp:// and docker:// addresses work too.";
+"Un file si apre nella sua cartella, con il cursore sopra; valgono anche gli indirizzi sftp://, docker:// e k8s://." = "A file opens in its folder, with the cursor on it; sftp://, docker:// and k8s:// addresses work too.";
 "Un tema di Bifora, esportato in un file JSON." = "A Bifora theme, exported to a JSON file.";
 "Usa la loro" = "Use Theirs";
 "Usa la nostra" = "Use Ours";
@@ -1329,3 +1329,7 @@
 "Nel contesto %@ non ci sono pod." = "There are no pods in the context %@.";
 "Nessun pod" = "No pods";
 " (log precedente)" = " (previous log)";
+"Apri come archivio" = "Open as Archive";
+"«%@» non si apre come archivio" = "“%@” does not open as an archive";
+"Non è in un formato che Bifora sa leggere: zip (anche jar, apk, docx, epub…), tar con qualsiasi compressione, 7z, rar, cpio, iso e gli altri del tar di macOS." = "It is not in a format Bifora can read: zip (jar, apk, docx, epub… too), tar with any compression, 7z, rar, cpio, iso and the others of macOS's tar.";
+"Sincronizza le cartelle, dopo una conferma (⌘↩)" = "Synchronizes the folders, after a confirmation (⌘↩)";

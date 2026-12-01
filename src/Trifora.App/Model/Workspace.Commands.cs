@@ -386,6 +386,36 @@ public sealed partial class Workspace
     /// <summary>Raised when a command of the user's ends in the background: lets the tests wait for it.</summary>
     public event Action? BackgroundCommandFinished;
 
+    /// <summary>The user's commands still running in the background: they end with Trifora.</summary>
+    private readonly List<ShellCommand> _background = [];
+
+    /// <summary>How many of the user's commands are running in the background (tests).</summary>
+    internal int BackgroundCommandCount
+    {
+        get
+        {
+            lock (_background)
+            {
+                return _background.Count;
+            }
+        }
+    }
+
+    /// <summary>Trifora is closing: the user's commands still running in the background end at once, with what they started (Bifora bc73d27).</summary>
+    private void StopBackgroundCommands()
+    {
+        List<ShellCommand> running;
+        lock (_background)
+        {
+            running = [.. _background];
+            _background.Clear();
+        }
+        foreach (var command in running)
+        {
+            command.Terminate();
+        }
+    }
+
     /// <summary>Out of sight; the panels are read again when it ends, and only a failure is shown, with the end of what it wrote.</summary>
     private void RunInBackground(string line, string name, string directory)
     {
@@ -394,6 +424,10 @@ public sealed partial class Workspace
         shell.OnOutput = tail.Append;
         shell.OnExit = result => _post(async () =>
         {
+            lock (_background)
+            {
+                _background.Remove(shell);
+            }
             RefreshPanels();
             if (result.ExitCode == 0)
             {
@@ -411,11 +445,19 @@ public sealed partial class Workspace
         });
         try
         {
+            lock (_background)
+            {
+                _background.Add(shell);
+            }
             shell.Start();
             ShowNotice(L("«%@» in esecuzione…", name));
         }
         catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
+            lock (_background)
+            {
+                _background.Remove(shell);
+            }
             _ = _dialogs.ShowError(e.Message);
         }
     }

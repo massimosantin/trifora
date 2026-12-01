@@ -500,6 +500,12 @@ public class GitTests
         Assert.Equal(Side.Right, ws.ActiveSide);
         Assert.True(bench.Right.InResults);
         Assert.Contains("untracked.txt", Bench.Names(bench.Right));
+
+        // Stage in the window's menu names files that may hold secrets first, as the Git menu does (Bifora bc73d27): cancelled, nothing staged.
+        File.WriteAllText(bench.PathOf("left/.env"), "API_TOKEN=abc123\n");
+        await Bench.WaitFor(() => status.Rows.Any(r => r.Entry.Path == ".env"), 20);
+        Assert.False(await status.Stage([status.Rows.Single(r => r.Entry.Path == ".env")]));
+        Assert.Equal(GitStateKind.Untracked, status.Rows.Single(r => r.Entry.Path == ".env").Entry.State.Kind);
         status.Close();
     }
 

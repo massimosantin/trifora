@@ -273,11 +273,22 @@ public sealed class GitStatusSession
             + (conflicted > 0 ? " · " + L("In conflitto: %d", conflicted) : "");
     }
 
-    public Task<bool> Stage(IReadOnlyList<GitStatusRow> rows)
+    /// <summary>Stage in the right-click menu: as Stage in the Git menu, files that may hold secrets are named first (Bifora bc73d27).</summary>
+    public async Task<bool> Stage(IReadOnlyList<GitStatusRow> rows)
     {
         var paths = rows.Select(r => r.Entry.Path).ToList();
-        return paths.Count == 0 ? Task.FromResult(false) : _workspace.RunGit(() => Git.Stage(paths, Root));
+        if (paths.Count == 0)
+        {
+            return false;
+        }
+        if ((await _workspace.AskAboutSecrets(paths.Select(FullPathOf), L("aggiungerli allo stage di git"), offersExclude: false)).Choice == SecretsChoice.Cancel)
+        {
+            return false;
+        }
+        return await _workspace.RunGit(() => Git.Stage(paths, Root));
     }
+
+    private string FullPathOf(string path) => Git.FullPath(Root, path);
 
     public Task<bool> Unstage(IReadOnlyList<GitStatusRow> rows)
     {

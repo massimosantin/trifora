@@ -218,6 +218,11 @@ public class KubernetesWorkspaceTests
         Assert.Equal(["configmaps", "secrets"], Bench.Names(panel));
         Assert.Equal(L("Sola lettura"), workspace.RemoteNote(panel));
         Assert.Equal(L("Qui non si eseguono comandi"), workspace.CommandLineUnavailable);
+        // Run is dimmed where no command runs, whatever is typed (Bifora bc73d27).
+        workspace.CommandText = "ls";
+        Assert.False(workspace.CanExecute(CommandId.RunCommand));
+        Assert.False(workspace.CanExecute(CommandId.RunInTerminal));
+        workspace.CommandText = "";
         panel.Navigate(RemoteLocation.Parse(panel.Directory)!.Child("secrets").Child("db-credentials").Address);
         await RemoteBench.Settled(panel);
         Assert.Equal(["..", "password"], Bench.Names(panel));
@@ -337,6 +342,22 @@ public class KubernetesWorkspaceTests
         var panel = bench.Bench.Left;
         var pod = bench.Pod();
         await PodBench.Open(panel, pod);
+        // Open as Archive tries any file there, through a copy, and says so of one that is not an archive.
+        File.Copy(bench.Bench.PathOf("pod/box.zip"), bench.Bench.PathOf("pod/game.pak"));
+        bench.Bench.File("pod/notes.dat", "plain");
+        panel.Refresh();
+        await RemoteBench.Settled(panel);
+        panel.SetCursor("notes.dat");
+        await workspace.Execute(CommandId.EnterArchive);
+        Assert.Contains(L("«%@» non si apre come archivio", "notes.dat"), bench.Bench.Dialogs.Told);
+        Assert.Equal(pod.Address, panel.Directory);
+        panel.SetCursor("game.pak");
+        await workspace.Execute(CommandId.EnterArchive);
+        await Bench.WaitFor(() => panel.InArchive);
+        Assert.Equal(pod.Child("game.pak").DisplayAddress, workspace.HeaderPath(panel));
+        await workspace.Execute(CommandId.Parent);
+        await RemoteBench.Settled(panel);
+        Assert.Equal(pod.Address, panel.Directory);
         panel.SetCursor("box.zip");
         await workspace.Execute(CommandId.Open);
         await Bench.WaitFor(() => panel.InArchive);

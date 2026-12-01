@@ -17,7 +17,12 @@ public sealed partial class Workspace
     private bool ShownByATab(string folder) =>
         new[] { Left, Right }.Where(p => p is not null).SelectMany(p => p.Tabs).Any(t => Paths.IsInside(t.Directory, folder));
 
-    /// <summary>Ctrl+Page Down: a folder opens; a file is entered as an archive if it is one (a .docx, an .epub), else a beep.</summary>
+    /// <summary>
+    /// File → Open as Archive (Ctrl+Page Down): a folder opens; any file is
+    /// entered as an archive whatever its name (a .docx, an .epub, a .pak that
+    /// is a zip), on a server or in a container through a copy; a file that is
+    /// not one Trifora can read gets a message saying so (Bifora e4d0e84).
+    /// </summary>
     private async Task EnterArchive()
     {
         if (Active.CursorItem is not { IsParentEntry: false } item)
@@ -30,9 +35,19 @@ public sealed partial class Workspace
             await Open(item);
             return;
         }
-        if (item.InArchive || !Archive.CanBrowse(item.Path))
+        if (Active.IsRemote)
+        {
+            await EnterRemoteArchive(item, Active, tried: !Archive.IsArchiveName(item.Name));
+            return;
+        }
+        if (item.InArchive)
         {
             _dialogs.Beep();
+            return;
+        }
+        if (!Archive.CanBrowse(item.Path))
+        {
+            await SayNotAnArchive(item.Name);
             return;
         }
         if (!Active.Navigate(item.Path))
@@ -40,6 +55,11 @@ public sealed partial class Workspace
             await _dialogs.ShowError(Active.Error ?? L("Non è possibile leggere l'archivio."));
         }
     }
+
+    /// <summary>Open as Archive on a file that is not one Trifora can read.</summary>
+    private Task SayNotAnArchive(string name) =>
+        _dialogs.Inform(L("«%@» non si apre come archivio", name),
+            L("Non è in un formato che Trifora sa leggere: zip (anche jar, apk, docx, epub…), tar con o senza compressione, 7z e rar."));
 
     /// <summary>The path inside the archive of a row of an archive panel.</summary>
     private static string Member(FileItem item, string archive) =>
