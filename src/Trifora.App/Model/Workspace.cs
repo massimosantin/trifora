@@ -271,7 +271,7 @@ public sealed partial class Workspace : IDisposable
                 await Transfer(move: true);
                 break;
             case CommandId.Rename:
-                await Rename();
+                await Rename(Active, Active.CursorItem, typed: null);
                 break;
             case CommandId.Trash or CommandId.TrashAlternate:
                 await Remove(toTrash: true);
@@ -800,17 +800,48 @@ public sealed partial class Workspace : IDisposable
         await Run(move ? FileOperation.Move(pairs) : FileOperation.Copy(pairs), move ? L("Spostamento in corso") : L("Copia in corso"), panel, background);
     }
 
-    private async Task Rename()
+    /// <summary>
+    /// Whether <paramref name="item"/> of the active panel can be renamed in
+    /// place, with a long press: a file or a folder, not <c>..</c>, not in an
+    /// archive, nor where the panel cannot rename (ConfigMaps and Secrets).
+    /// </summary>
+    public bool CanRenameInPlace(FileItem item) => !item.IsParentEntry && CanExecute(CommandId.Rename);
+
+    /// <summary>The name typed in the field over a row: renames as Shift+F6 does, here or on a server.</summary>
+    public Task RenameInPlace(FilePanel panel, FileItem item, string typed) =>
+        panel.IsRemote ? RemoteRename(panel, item, typed) : Rename(panel, item, typed);
+
+    /// <summary>
+    /// Asks for the new name of a bookmark, from the bookmarks menu; an empty
+    /// one gives it back the name of its folder.
+    /// </summary>
+    public async Task RenameBookmark(Bookmark bookmark)
     {
-        var panel = Active;
-        if (panel.CursorItem is not { IsParentEntry: false } item)
+        var title = await _dialogs.AskText(
+            L("Rinomina segnalibro"),
+            L("Il nome con cui %@ compare tra i segnalibri. Lasciato vuoto, torna il nome della cartella.", Abbreviate(bookmark.Path)),
+            bookmark.Title, L("Rinomina"));
+        // Found again by its folder: the list may have changed meanwhile.
+        if (title is null || Bookmarks.IndexOf(bookmark.Path) is not { } index)
+        {
+            return;
+        }
+        Bookmarks.Rename(index, title);
+        SaveLists();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Renames an item of a panel to the name typed in place, or, with none, to one asked for.</summary>
+    private async Task Rename(FilePanel panel, FileItem? cursor, string? typed)
+    {
+        if (cursor is not { IsParentEntry: false } item)
         {
             _dialogs.Beep();
             return;
         }
         // In a results list the name shown carries the folder: the file's own name is the last part.
         var oldName = Path.GetFileName(Paths.Standardize(item.Path));
-        var newName = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", oldName), oldName, L("Rinomina"), selectBaseName: !item.IsNavigable))?.Trim();
+        var newName = (typed ?? await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", oldName), oldName, L("Rinomina"), selectBaseName: !item.IsNavigable))?.Trim();
         if (string.IsNullOrEmpty(newName) || newName == oldName)
         {
             return;

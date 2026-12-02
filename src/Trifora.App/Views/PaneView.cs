@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Trifora.App.Model;
@@ -76,7 +77,13 @@ public sealed partial class PaneView : DockPanel
 
         _locations.Click += (_, _) => ShowLocations();
         ToolTip.SetTip(_locations, L("Volumi, cloud, preferiti e rete"));
-        _star.Click += (_, _) => ShowBookmarks();
+        // With Alt held, every bookmark of the menu offers to be renamed.
+        _star.AddHandler(PointerPressedEvent, (_, e) => _starWithAlt = e.KeyModifiers.HasFlag(KeyModifiers.Alt), RoutingStrategies.Tunnel);
+        _star.Click += (_, _) =>
+        {
+            ShowBookmarks(renaming: _starWithAlt);
+            _starWithAlt = false;
+        };
         ToolTip.SetTip(_star, L("Segnalibri"));
         _header.PointerPressed += (_, e) =>
         {
@@ -119,6 +126,9 @@ public sealed partial class PaneView : DockPanel
             }
         };
         List.LayoutChanged += layout => _workspace.SetColumns(Side, layout);
+        // A long press on a row: its name in a field, renamed as Shift+F6 does.
+        List.CanRenameInPlace = item => _workspace.Active == _panel && _workspace.CanRenameInPlace(item);
+        List.RenameRequested += (item, typed) => _ = _workspace.RenameInPlace(_panel, item, typed);
         List.HeaderMenuRequested += (_, _) => ShowHeaderMenu();
         Refresh();
     }
@@ -503,13 +513,28 @@ public sealed partial class PaneView : DockPanel
         return task;
     }
 
-    /// <summary>Ctrl+D, or the star: the bookmarks, then add or remove the folder shown, and the list's settings.</summary>
-    public void ShowBookmarks()
+    private bool _starWithAlt;
+
+    /// <summary>
+    /// Ctrl+D, or the star: the bookmarks, then add or remove the folder
+    /// shown, rename its bookmark, and the list's settings. With
+    /// <paramref name="renaming"/> (the star clicked with Alt held) each
+    /// bookmark is an item that renames it, as Bifora's with Option held.
+    /// </summary>
+    public void ShowBookmarks(bool renaming = false) => Open(new ContextMenu { ItemsSource = BookmarkItems(renaming) }, _star);
+
+    /// <summary>What the bookmarks menu lists; with <paramref name="renaming"/>, a Rename item for each bookmark.</summary>
+    internal List<Control> BookmarkItems(bool renaming = false)
     {
         var items = new List<Control>();
         var current = _panel.Directory;
         foreach (var bookmark in _workspace.Bookmarks.Items)
         {
+            if (renaming)
+            {
+                items.Add(Item(L("Rinomina «%@»…", bookmark.Title), () => _ = _workspace.RenameBookmark(bookmark)));
+                continue;
+            }
             items.Add(Item(bookmark.Title, () =>
             {
                 if (!Directory.Exists(bookmark.Path))
@@ -532,13 +557,15 @@ public sealed partial class PaneView : DockPanel
                 _workspace.Settings.Bookmarks = _workspace.Bookmarks.Encode().ToList();
                 _workspace.NotifyChanged();
             }));
+            var bookmark = _workspace.Bookmarks.Items[index];
+            items.Add(Item(L("Rinomina «%@»…", bookmark.Title), () => _ = _workspace.RenameBookmark(bookmark)));
         }
         else
         {
             items.Add(Item(L("Aggiungi «%@» ai segnalibri", Paths.LastComponent(current)), () => _ = _workspace.Execute(CommandId.AddBookmark)));
         }
         items.Add(Item(L("Gestisci segnalibri…"), () => ManageBookmarks?.Invoke()));
-        Open(new ContextMenu { ItemsSource = items }, _star);
+        return items;
     }
 
     /// <summary>Opens the settings at the bookmarks.</summary>

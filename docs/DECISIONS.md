@@ -442,6 +442,10 @@ Shift+↓, which marks too.
   same colour, as the Finder does; Avalonia has no such thing on the three
   systems. In the panels a cut name keeps the secret or recent note on the
   line below it.
+- **Renaming bookmarks from the menu, all of them.** Bifora's bookmarks
+  menu turns every bookmark into Rename “name”… while Option is held, as
+  macOS menus do. Avalonia's menus cannot change while open, so in Trifora
+  the star clicked with Alt held opens the menu with those items instead.
 
 ## The terminal under the panels
 

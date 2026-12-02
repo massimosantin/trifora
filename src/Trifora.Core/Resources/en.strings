@@ -1333,3 +1333,6 @@
 "«%@» non si apre come archivio" = "“%@” does not open as an archive";
 "Non è in un formato che Bifora sa leggere: zip (anche jar, apk, docx, epub…), tar con qualsiasi compressione, 7z, rar, cpio, iso e gli altri del tar di macOS." = "It is not in a format Bifora can read: zip (jar, apk, docx, epub… too), tar with any compression, 7z, rar, cpio, iso and the others of macOS's tar.";
 "Sincronizza le cartelle, dopo una conferma (⌘↩)" = "Synchronizes the folders, after a confirmation (⌘↩)";
+"Rinomina «%@»…" = "Rename “%@”…";
+"Rinomina segnalibro" = "Rename Bookmark";
+"Il nome con cui %@ compare tra i segnalibri. Lasciato vuoto, torna il nome della cartella." = "The name %@ goes by among the bookmarks. Left empty, it goes back to the name of the folder.";

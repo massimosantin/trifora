@@ -349,6 +349,15 @@ public class SftpWorkspaceTests
         Assert.Contains(L("«%@» esiste già.", "taken.txt"), bench.Dialogs.Errors);
         Assert.Equal("old", server.Read("remote/new.txt"));
 
+        // F-22: the name typed in place, after a long press, renames on the server too, with no question.
+        var asked = bench.Dialogs.Asked.Count;
+        Assert.True(bench.Workspace.CanRenameInPlace(panel.CursorItem!));
+        await bench.Workspace.RenameInPlace(panel, panel.Items.Single(i => i.Name == "new.txt"), "typed.txt");
+        await RemoteBench.Settled(panel);
+        Assert.Equal("old", server.Read("remote/typed.txt"));
+        Assert.Equal("typed.txt", panel.CursorItem?.Name);
+        Assert.Equal(asked, bench.Dialogs.Asked.Count);
+
         // F8 says there is no Trash, then deletes for good.
         panel.SetCursor("gone");
         bench.Dialogs.Confirmations.Enqueue(true);

@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `b9abea3` (after 0.7.3, 2026-12-01). When a feature lands in
+**Reference:** Bifora `75145c0` (after 0.7.4, 2026-12-02). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -50,6 +50,8 @@ Decided on 2026-11-29:
   (0.7.1 and 0.7.2), as listed in "Bifora 0.7.1 and 0.7.2" below.
 - **Wave 9, done (2026-12-01):** Bifora from `05d756b` to `b9abea3`
   (0.7.3), as listed in "Bifora 0.7.3" below.
+- **Wave 10, done (2026-12-02):** Bifora from `b9abea3` to `75145c0`
+  (0.7.4), as listed in "Bifora 0.7.4" below.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -226,6 +228,16 @@ Bifora `05d756b..b9abea3`, read on 2026-12-01.
 | --- | --- | --- | --- |
 | A value cut short by its column shows whole under the mouse, in the panels and the other lists; the fixed tooltips of kind, tags and link target are gone, a broken link still says so (`33ea628`) | 4 V-10 | done | A tooltip, not text drawn over the cell (see DECISIONS.md). In the panels the list measures the cell under the mouse; elsewhere every text cut with an ellipsis gets it, and a transparent background so that Avalonia finds it under the mouse (the tooltips cells already had, such as a name's path in Checksums, now show too). A cut name keeps the secret or recent note below it. Shortcuts and bookmarks now cut long lines too. Trifora never had the fixed tooltips. Tested |
 | Manuals, version, appcast (`38a5db5`, `08bc4d9`, `b9abea3`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.4 (wave 10)
+
+Bifora `b9abea3..75145c0`, read on 2026-12-02.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| The bookmarks menu offers Rename “name”… for the bookmark of the folder shown; with Option held every bookmark is its own Rename item; an empty name gives back the folder's (`69d2409`) | 13 BM-01, BM-08 | done | Avalonia menus have no items that change while Option is held: the star clicked with Alt held opens the menu with a Rename item for each bookmark (Ctrl+D always opens the usual one). Tested |
+| Holding the mouse button still on a row for 0.8 seconds opens its name in a field over the row, the base name selected; Return renames as Shift+F6, on servers too; Esc or a click elsewhere cancels; not on `..`, in an archive or a history (`e8802ed`) | 5 F-22 | done | The same delay and tremble (4 points). Trifora's git history is a window, not a panel; ConfigMaps and Secrets, read-only, open no field either. Tested, also on an SFTP server |
+| Manuals, specification, version, appcast (`6407e99`, `75145c0`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

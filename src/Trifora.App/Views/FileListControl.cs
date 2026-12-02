@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Trifora.App.Model;
@@ -48,6 +49,7 @@ public sealed partial class FileListControl : Control
         {
             _topRow = (int)Math.Round(e.NewValue);
             InvalidateVisual();
+            InvalidateArrange();
         };
         _scrollBar.PropertyChanged += (_, e) =>
         {
@@ -234,6 +236,8 @@ public sealed partial class FileListControl : Control
         }
         UpdateScrollBar();
         InvalidateVisual();
+        // The field of a name follows its row, or goes with it.
+        InvalidateArrange();
     }
 
     private void ScrollToCursor()
@@ -281,6 +285,7 @@ public sealed partial class FileListControl : Control
     protected override Size MeasureOverride(Size availableSize)
     {
         _scrollBar.Measure(availableSize);
+        _renaming?.Box.Measure(availableSize);
         return new Size(0, 0);
     }
 
@@ -289,6 +294,7 @@ public sealed partial class FileListControl : Control
         var width = _scrollBar.DesiredSize.Width;
         _scrollBar.Arrange(new Rect(finalSize.Width - width, HeaderHeight, width, Math.Max(0, finalSize.Height - HeaderHeight)));
         UpdateScrollBar();
+        ArrangeRenameField();
         return finalSize;
     }
 
@@ -679,6 +685,11 @@ public sealed partial class FileListControl : Control
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
+        // A press in the field that renames in place is the field's.
+        if (_renaming?.Box is { } box && e.Source is Visual source && (source == box || box.IsVisualAncestorOf(source)))
+        {
+            return;
+        }
         // A click is what makes a panel the active one; the keyboard follows.
         Activated?.Invoke();
         Focus();
@@ -746,6 +757,8 @@ public sealed partial class FileListControl : Control
             if (properties.IsLeftButtonPressed)
             {
                 _dragPress = (e, row);
+                // Held still long enough, the name opens in a field.
+                StartLongPress(row, point, e);
             }
         }
         e.Handled = true;
@@ -760,6 +773,7 @@ public sealed partial class FileListControl : Control
     {
         base.OnPointerMoved(e);
         var point = e.GetPosition(this);
+        MovedWhilePressed(point);
         if (_dragPress is { } dragPress && _panel is { InArchive: false } panel)
         {
             var start = dragPress.Args.GetPosition(this);
@@ -806,6 +820,7 @@ public sealed partial class FileListControl : Control
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
+        StopLongPress();
         _dragPress = null;
         e.Pointer.Capture(null);
         if (_resizing is not null)
@@ -851,6 +866,7 @@ public sealed partial class FileListControl : Control
         _panel.Tab.TopRow = _topRow;
         UpdateScrollBar();
         InvalidateVisual();
+        InvalidateArrange();
         e.Handled = true;
     }
 
@@ -859,7 +875,8 @@ public sealed partial class FileListControl : Control
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (_panel is null || e.Handled)
+        // The keys of the field that renames in place are its own.
+        if (_panel is null || e.Handled || e.Source != this)
         {
             return;
         }
@@ -988,6 +1005,10 @@ public sealed partial class FileListControl : Control
     protected override void OnTextInput(TextInputEventArgs e)
     {
         base.OnTextInput(e);
+        if (e.Source != this)
+        {
+            return;
+        }
         if (_swallowText)
         {
             _swallowText = false;

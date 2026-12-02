@@ -165,7 +165,7 @@ public sealed partial class Workspace
                 await RemoteNewFolder();
                 return true;
             case CommandId.Rename:
-                await RemoteRename();
+                await RemoteRename(Active, Active.CursorItem, typed: null);
                 return true;
             case CommandId.Trash or CommandId.TrashAlternate or CommandId.Delete or CommandId.DeleteAlternate:
                 await RemoteDelete();
@@ -807,19 +807,20 @@ public sealed partial class Workspace
         }
     }
 
-    private async Task RemoteRename()
+    /// <summary>Renames an item on a server to the name typed in place, or, with none, to one asked for.</summary>
+    private async Task RemoteRename(FilePanel panel, FileItem? cursor, string? typed)
     {
-        var panel = Active;
-        if (panel.Remote is not { } location || panel.CursorItem is not { IsParentEntry: false } item)
+        if (panel.Remote is not { } location || cursor is not { IsParentEntry: false } item)
         {
             _dialogs.Beep();
             return;
         }
-        if (!await ConfirmProduction(L("rinominare «%@»", item.Name), location))
+        // The same name typed in place: nothing to do, and nothing to confirm.
+        if (typed?.Trim() == item.Name || !await ConfirmProduction(L("rinominare «%@»", item.Name), location))
         {
             return;
         }
-        var name = (await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", item.Name), item.Name, L("Rinomina"), selectBaseName: !item.IsDirectory))?.Trim();
+        var name = (typed ?? await _dialogs.AskText(L("Rinomina"), L("Nuovo nome per «%@»:", item.Name), item.Name, L("Rinomina"), selectBaseName: !item.IsDirectory))?.Trim();
         if (string.IsNullOrEmpty(name) || name == item.Name || !await CheckRemoteName(name))
         {
             return;
