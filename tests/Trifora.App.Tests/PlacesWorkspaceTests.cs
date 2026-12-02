@@ -49,6 +49,16 @@ internal sealed class PlacesPlatform : IPlatform
 
     public IReadOnlyList<Place> CloudDrives() => Cloud;
 
+    /// <summary>The folders of the cloud, and the state of some files by name; others are on this computer.</summary>
+    public HashSet<string> CloudFolders { get; } = [];
+
+    public Dictionary<string, CloudState?> CloudStates { get; } = [];
+
+    public bool IsCloudFolder(string folder) => CloudFolders.Contains(folder);
+
+    public CloudState? CloudStateOf(string path, bool inCloudFolder) =>
+        !inCloudFolder ? null : CloudStates.TryGetValue(Path.GetFileName(path), out var state) ? state : CloudState.Local;
+
     /// <summary>Set, the search ends only when the test lets it.</summary>
     public TaskCompletionSource? Gate { get; set; }
 

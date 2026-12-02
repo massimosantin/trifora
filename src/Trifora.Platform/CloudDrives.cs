@@ -162,6 +162,31 @@ public static class CloudDrives
             .MaxBy(d => d.Path.Length);
     }
 
+    private static readonly string[] MacCloudRoots = ["Mobile Documents", "CloudStorage"];
+
+    /// <summary>
+    /// macOS: whether a folder is inside iCloud Drive or a drive of
+    /// <c>~/Library/CloudStorage</c>. Links are followed. In them, not they:
+    /// these two hold the folders of the services.
+    /// </summary>
+    public static bool IsCloudFolderOnMac(string folder, string home)
+    {
+        var library = Path.Combine(Real(home), "Library");
+        var real = Real(folder);
+        return MacCloudRoots.Any(root => real.StartsWith(Path.Combine(library, root) + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+    }
+
+    /// <summary>Whether a folder is one of <paramref name="roots"/> or inside one; links are followed.</summary>
+    public static bool IsInside(string folder, IReadOnlyList<string> roots)
+    {
+        if (roots.Count == 0 || RemoteLocation.IsAddress(folder))
+        {
+            return false;
+        }
+        var real = Real(folder);
+        return roots.Any(root => Paths.IsInside(folder, root) || Paths.IsInside(real, Real(root)));
+    }
+
     private static string Real(string path)
     {
         try

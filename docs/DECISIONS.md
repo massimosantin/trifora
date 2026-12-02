@@ -446,6 +446,17 @@ Shift+↓, which marks too.
   menu turns every bookmark into Rename “name”… while Option is held, as
   macOS menus do. Avalonia's menus cannot change while open, so in Trifora
   the star clicked with Alt held opens the menu with those items instead.
+- **Marks of the cloud.** (2026-12-02, wave 11.) On macOS the state of a
+  file is the one Bifora reads. On Windows it comes from the attributes
+  `RECALL_ON_OPEN` and `RECALL_ON_DATA_ACCESS`, and only inside the folders
+  cloud services register with Windows (`SyncRootManager` in the registry):
+  elsewhere the same attributes are used by other services, and Google
+  Drive's own drive, which does not register, would show every file as
+  here. Linux has nothing that tells, so there are no marks and no option.
+  The cloud and the tick are Trifora's own drawings: SF Symbols may be used
+  only on Apple's systems. A panel reads the state of a row when it first
+  draws it, then every two seconds for the rows in view, not at each
+  drawing.
 
 ## The terminal under the panels
 

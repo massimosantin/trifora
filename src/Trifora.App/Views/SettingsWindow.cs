@@ -2,9 +2,12 @@ using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Trifora.App.Model;
 using Trifora.Core;
 using static Trifora.Core.Texts;
@@ -283,16 +286,20 @@ public sealed partial class SettingsWindow : Window
         var list = new ListBox
         {
             Height = 260,
-            // A long path is cut, and shows whole under the mouse.
-            ItemTemplate = new FuncDataTemplate<string>((text, _) => new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis }),
+            // A long path is cut, and shows whole under the mouse. The row being renamed builds its field.
+            ItemTemplate = new FuncDataTemplate<object>((row, _) => row is Func<Control> field
+                ? field()
+                : new TextBlock { Text = row as string, TextTrimming = TextTrimming.CharacterEllipsis }),
         };
         var title = new TextBox { PlaceholderText = L("Nome") };
         var path = new TextBox { PlaceholderText = L("Percorso") };
         var updating = false;
-        void Reload(int select)
+        Button? rename = null;
+        void Reload(int select, int? editing = null)
         {
             updating = true;
-            list.ItemsSource = bookmarks.Items.Select(b => $"{b.Title}  —  {b.Path}").ToList();
+            list.ItemsSource = bookmarks.Items
+                .Select((b, index) => index == editing ? (Func<Control>)(() => NameField(index)) : (object)$"{b.Title}  —  {b.Path}").ToList();
             list.SelectedIndex = Math.Min(select, bookmarks.Items.Count - 1);
             updating = false;
             Fill();
@@ -306,7 +313,49 @@ public sealed partial class SettingsWindow : Window
             title.Text = index >= 0 ? bookmarks.Items[index].Title : "";
             path.Text = index >= 0 ? bookmarks.Items[index].Path : "";
             title.IsEnabled = path.IsEnabled = index >= 0;
+            rename?.IsEnabled = index >= 0;
             updating = false;
+        }
+        // Rename: the name of the bookmark in a field of its row; Return keeps
+        // it, as does a click elsewhere, Esc leaves it as it was.
+        Control NameField(int index)
+        {
+            var bookmark = bookmarks.Items[index];
+            var field = new TextBox { Text = bookmark.Title, MinWidth = 160, MinHeight = 0, Padding = new Thickness(4, 1) };
+            var finished = false;
+            void Finish(bool keep)
+            {
+                if (finished)
+                {
+                    return;
+                }
+                finished = true;
+                // Found again by its folder: the list may have changed meanwhile.
+                if (keep && bookmarks.IndexOf(bookmark.Path) is { } found)
+                {
+                    bookmarks.Rename(found, field.Text ?? "");
+                }
+                Reload(list.SelectedIndex);
+            }
+            field.AddHandler(KeyDownEvent, (_, e) =>
+            {
+                if (e.Key is Key.Enter or Key.Escape)
+                {
+                    e.Handled = true;
+                    Finish(keep: e.Key == Key.Enter);
+                    list.Focus();
+                }
+            }, RoutingStrategies.Tunnel);
+            // After the click that took the focus has chosen its row.
+            field.LostFocus += (_, _) => Dispatcher.UIThread.Post(() => Finish(keep: true));
+            field.AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() =>
+            {
+                field.Focus();
+                field.SelectAll();
+            }, DispatcherPriority.Loaded);
+            var row = new DockPanel { Children = { field, new TextBlock { Text = $"  —  {bookmark.Path}", TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center } } };
+            DockPanel.SetDock(field, Dock.Left);
+            return row;
         }
         list.SelectionChanged += (_, _) =>
         {
@@ -337,6 +386,25 @@ public sealed partial class SettingsWindow : Window
             button.Click += (_, _) => action();
             return button;
         }
+        rename = Make(L("Rinomina"), () =>
+        {
+            if (list.SelectedIndex is >= 0 and var index)
+            {
+                Reload(index, editing: index);
+            }
+        });
+        var tabTitles = new CheckBox
+        {
+            Content = L("Sulle schede, il nome del segnalibro al posto di quello della cartella"),
+            IsChecked = _workspace.Settings.BookmarkTabTitles,
+            Margin = new Thickness(0, 8, 0, 0),
+        };
+        ToolTip.SetTip(tabTitles, L("Il suggerimento della scheda mostra comunque il percorso completo."));
+        tabTitles.IsCheckedChanged += (_, _) =>
+        {
+            _workspace.Settings.BookmarkTabTitles = tabTitles.IsChecked == true;
+            _workspace.NotifyChanged();
+        };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -352,6 +420,7 @@ public sealed partial class SettingsWindow : Window
                         Reload(bookmarks.Items.Count - 1);
                     }
                 }),
+                rename,
                 Make(L("Rimuovi"), () =>
                 {
                     var index = list.SelectedIndex;
@@ -375,7 +444,7 @@ public sealed partial class SettingsWindow : Window
             },
         };
         Reload(0);
-        return new StackPanel { Spacing = 6, Children = { list, buttons, Label(L("Nome")), title, Label(L("Percorso")), path } };
+        return new StackPanel { Spacing = 6, Children = { list, buttons, Label(L("Nome")), title, Label(L("Percorso")), path, tabTitles } };
     }
 }
 

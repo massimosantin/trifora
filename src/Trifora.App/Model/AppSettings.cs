@@ -78,6 +78,8 @@ public sealed class AppSettings
 
     // Lists
     public List<Dictionary<string, string>> Bookmarks { get; set; } = [];
+    /// <summary>Whether a tab on a bookmarked folder shows the name of the bookmark instead of the folder's. On unless turned off.</summary>
+    public bool BookmarkTabTitles { get; set; } = true;
     public List<string> RecentFolders { get; set; } = [];
     public List<string> CommandHistory { get; set; } = [];
 
@@ -122,6 +124,10 @@ public sealed class AppSettings
     public string? Terminal { get; set; }
     /// <summary>Secret files in their colour, and a question before they leave (an archive, a server, git).</summary>
     public bool ProtectsSecrets { get; set; } = true;
+
+    // Cloud
+    /// <summary>Whether the icons of the files of a cloud folder tell if they are only in the cloud or on this computer. On unless turned off.</summary>
+    public bool ShowsCloudState { get; set; } = true;
 
     // Git and recent changes
     public bool ShowsGitStatus { get; set; } = true;

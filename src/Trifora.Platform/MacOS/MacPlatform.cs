@@ -99,6 +99,9 @@ internal sealed partial class MacPlatform : IPlatform
 
     public IReadOnlyList<Place> CloudDrives() => Platform.CloudDrives.ForMac(Paths.Home);
 
+    public bool IsCloudFolder(string folder) =>
+        Platform.CloudDrives.IsCloudFolderOnMac(folder, Paths.Home) || MacCloud.IsUbiquitous(folder);
+
     /// <summary>The SMB servers Bonjour finds in a few seconds, as the Finder's Network; this Mac left out.</summary>
     public async Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel)
     {

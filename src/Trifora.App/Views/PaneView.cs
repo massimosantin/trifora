@@ -199,6 +199,11 @@ public sealed partial class PaneView : DockPanel
     public void Refresh()
     {
         var active = _workspace.ActiveSide == Side;
+        if (_showsCloud != _workspace.Settings.ShowsCloudState)
+        {
+            _showsCloud = _workspace.Settings.ShowsCloudState;
+            List.ForgetCloud();
+        }
         List.IsActivePanel = active;
         List.Formatter = _workspace.Formatter;
         // A pod of a production context: the header is red, as in Bifora.
@@ -235,6 +240,7 @@ public sealed partial class PaneView : DockPanel
     private string? _shownDirectory;
     private long? _freeSpace;
     private string _tabsSignature = "";
+    private bool _showsCloud = true;
 
     private long? FreeSpace()
     {
@@ -307,10 +313,14 @@ public sealed partial class PaneView : DockPanel
 
     // Tabs
 
+    /// <summary>The tabs as the bar shows them, title and tooltip (tests).</summary>
+    internal IReadOnlyList<(string Title, string? Tip)> TabLabels =>
+        [.. _tabs.Children.OfType<ToggleButton>().Select(b => (((TextBlock)((StackPanel)b.Content!).Children[0]).Text ?? "", ToolTip.GetTip(b) as string))];
+
     private void RebuildTabs()
     {
         // Rebuilt only when the tabs change, not at every move of the cursor.
-        var signature = _panel.SelectedIndex + "|" + _panel.ClosedTabs.Count + "|" + string.Join("|", _panel.Tabs.Select(t => t.Directory));
+        var signature = _panel.SelectedIndex + "|" + _panel.ClosedTabs.Count + "|" + string.Join("|", _panel.Tabs.Select(t => t.Directory + "|" + _workspace.TabTitle(_panel, t)));
         if (signature == _tabsSignature)
         {
             return;
@@ -322,7 +332,7 @@ public sealed partial class PaneView : DockPanel
             var index = i;
             var tab = _panel.Tabs[i];
             var selected = i == _panel.SelectedIndex;
-            var title = new TextBlock { Text = tab.Title, MaxWidth = _panel.Tabs.Count > 4 ? 90 : 160, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+            var title = new TextBlock { Text = _workspace.TabTitle(_panel, tab), MaxWidth = _panel.Tabs.Count > 4 ? 90 : 160, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
             var close = new Button { Content = "×", Padding = new Thickness(3, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), IsVisible = _panel.Tabs.Count > 1, VerticalAlignment = VerticalAlignment.Center };
             close.Click += (_, e) =>
             {

@@ -32,6 +32,48 @@ internal sealed class Scratch : IDisposable
 /// <summary>Bifora's 7 (locations dropdown): D-04, the cloud drives of each system, found in a home of the test's own.</summary>
 public class CloudDrivesTests
 {
+    [Fact]
+    public void Finds_the_folders_of_the_cloud_on_macOS_through_links_too()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Symbolic links need rights on Windows.");
+        using var home = new Scratch();
+        home.Dir("Library/Mobile Documents/com~apple~CloudDocs/Lavoro");
+        home.Dir("Library/CloudStorage/OneDrive-Personal/Foto");
+        home.Dir("Library/CloudStorageOld/a");
+        home.Dir("Altro");
+        Directory.CreateSymbolicLink(Path.Combine(home.Root, "OneDrive"), Path.Combine(home.Root, "Library/CloudStorage/OneDrive-Personal"));
+        bool IsCloud(string path) => CloudDrives.IsCloudFolderOnMac(Path.Combine(home.Root, path), home.Root);
+        Assert.True(IsCloud("Library/Mobile Documents/com~apple~CloudDocs"));
+        Assert.True(IsCloud("Library/Mobile Documents/com~apple~CloudDocs/Lavoro"));
+        Assert.True(IsCloud("Library/CloudStorage/OneDrive-Personal/Foto"));
+        Assert.True(IsCloud("OneDrive/Foto"));
+        Assert.False(IsCloud("Library/CloudStorage"));
+        Assert.False(IsCloud("Library/CloudStorageOld/a"));
+        Assert.False(IsCloud("Altro"));
+    }
+
+    [Fact]
+    public void Finds_the_folders_inside_the_sync_roots_of_Windows()
+    {
+        using var home = new Scratch();
+        var root = home.Dir("OneDrive");
+        var inside = home.Dir("OneDrive/Foto");
+        var other = home.Dir("OneDriveOld");
+        Assert.True(CloudDrives.IsInside(root, [root]));
+        Assert.True(CloudDrives.IsInside(inside, [root]));
+        Assert.False(CloudDrives.IsInside(other, [root]));
+        Assert.False(CloudDrives.IsInside(inside, []));
+        Assert.False(CloudDrives.IsInside("sftp://host/home", [root]));
+    }
+
+    [Fact]
+    public void An_ordinary_folder_is_not_of_the_cloud()
+    {
+        using var home = new Scratch();
+        Assert.False(CurrentPlatform.Instance.IsCloudFolder(home.Dir("plain")));
+        Assert.False(CurrentPlatform.Instance.IsCloudFolder(Path.Combine(home.Root, "missing")));
+    }
+
     [Theory]
     [InlineData("OneDrive-Personal", "OneDrive – Personal")]
     [InlineData("ProtonDrive-anna@example.com-folder", "Proton Drive – anna@example.com")]

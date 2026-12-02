@@ -99,7 +99,7 @@ public sealed partial class FileListControl
 
     /// <summary>
     /// The tooltip at <paramref name="point"/>, in the coordinates of the list.
-    /// Over a mark: what it means; over the name of a secret: why; over a row
+    /// Over a mark of Git or of the cloud: what it means; over the name of a secret: why; over a row
     /// changed lately: when. A value cut short by its column shows whole, and
     /// a broken link says so (Bifora's <c>allowsExpansionToolTips</c>); null
     /// where there is nothing to say.
@@ -115,6 +115,11 @@ public sealed partial class FileListControl
             if (ShowsGit && point.X >= nameWidth && point.X < nameWidth + GitWidth && GitState?.Invoke(item) is { } state)
             {
                 tip = GitTexts.Description(state);
+            }
+            else if (point.X < Padding + IconWidth && CloudShown(item) is { } cloud)
+            {
+                // The words are on the icon only: the name keeps its own tooltip.
+                tip = Trifora.App.Model.Workspace.CloudDescription(cloud, item.IsDirectory);
             }
             else if (point.X < nameWidth)
             {

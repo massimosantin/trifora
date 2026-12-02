@@ -503,7 +503,12 @@ public sealed partial class FileListControl : Control
         {
             if (key == SortKey.Name)
             {
-                DrawIcon(context, item, new Point(x + Padding, y + (_rowHeight - 14) / 2), brush, dimmed ? 0.5 : 1);
+                var iconAt = new Point(x + Padding, y + (_rowHeight - 14) / 2);
+                DrawIcon(context, item, iconAt, brush, dimmed ? 0.5 : 1);
+                if (CloudShown(item) is { } cloud)
+                {
+                    DrawCloud(context, cloud, iconAt, dimmed ? 0.5 : 1);
+                }
                 var nameX = x + Padding + IconWidth;
                 DrawText(context, CellText(key, item), new Point(nameX, textY), brush, x + width - nameX - Padding, TextAlignment.Left, middle: true);
                 continue;
@@ -527,6 +532,7 @@ public sealed partial class FileListControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         FileIconCache.Shared.Changed -= InvalidateVisual;
+        StopCloud();
         base.OnDetachedFromVisualTree(e);
     }
 

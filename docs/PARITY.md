@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `75145c0` (after 0.7.4, 2026-12-02). When a feature lands in
+**Reference:** Bifora `ae69a1e` (after 0.7.6, 2026-12-02). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -52,6 +52,10 @@ Decided on 2026-11-29:
   (0.7.3), as listed in "Bifora 0.7.3" below.
 - **Wave 10, done (2026-12-02):** Bifora from `b9abea3` to `75145c0`
   (0.7.4), as listed in "Bifora 0.7.4" below.
+- **Wave 11, done on macOS and Linux (2026-12-02):** Bifora from `75145c0`
+  to `ae69a1e` (0.7.5 and 0.7.6), as listed in "Bifora 0.7.5 and 0.7.6"
+  below. The states Windows gives to cloud files are not tried yet on a
+  real cloud folder.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -239,6 +243,17 @@ Bifora `b9abea3..75145c0`, read on 2026-12-02.
 | Holding the mouse button still on a row for 0.8 seconds opens its name in a field over the row, the base name selected; Return renames as Shift+F6, on servers too; Esc or a click elsewhere cancels; not on `..`, in an archive or a history (`e8802ed`) | 5 F-22 | done | The same delay and tremble (4 points). Trifora's git history is a window, not a panel; ConfigMaps and Secrets, read-only, open no field either. Tested, also on an SFTP server |
 | Manuals, specification, version, appcast (`6407e99`, `75145c0`) | — | n/a | Documentation of Bifora's |
 
+## Bifora 0.7.5 and 0.7.6 (wave 11)
+
+Bifora `75145c0..ae69a1e`, read on 2026-12-02.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| A tab on a bookmarked folder has the name of the bookmark, unless turned off in Settings → Bookmarks; its tooltip shows the path (`e386c22`) | 13 BM-10 | done | `Workspace.TabTitle`; the bar is made again when a title changes |
+| Rename in Settings → Bookmarks edits the name in its row (`e386c22`) | 13 BM-09 | done | A field in the row of the list: Return or a click elsewhere keeps, Esc leaves. The Name and Path fields under the list stay |
+| A cloud or a tick on the icons of the files of cloud folders, words in the tooltip of the icon, following downloads every two seconds; off in Settings → Appearance (`97b0e08`) | 4 V-11, V-12, V-13 | done on macOS, not tried on Windows, n/a on Linux | macOS as Bifora (`SF_DATALESS`, iCloud's own answer for Desktop and Documents). Windows from the recall attributes, inside the folders of the services registered with Windows. Drawn by Trifora instead of SF Symbols (see DECISIONS.md) |
+| Manuals, specification, versions, appcast (`ab278bb`, `09f3099`, `67474f6`, `5fb0220`, `ae69a1e`) | — | n/a | Documentation of Bifora's |
+
 ## Core, by file of BiforaCore
 
 | Bifora file | Trifora | Wave | Status | Notes |
@@ -252,6 +267,7 @@ Bifora `b9abea3..75145c0`, read on 2026-12-02.
 | `FileOperation.swift` | `Trifora.Core/FileOperation.cs`, `FileNode.cs` | 1 | done | Trash in `Trifora.Platform`; no extended attributes |
 | `ShellCommand.swift` | `Trifora.Core/Shell.cs`, `TerminalApps.cs` | 1, 3 | done | zsh, bash, fish, PowerShell, cmd. The choice of terminal came with wave 3 |
 | `Places.swift` | `Trifora.Platform` (`Volumes`, `Favourites`, `CloudDrives`, `Network`, `ServerConnector`) | 1, 4 | done | |
+| `CloudFiles.swift` | `Trifora.Core/CloudFiles.cs`, `Trifora.Platform` (`CloudDrives`, `MacCloud`, `WindowsCloud`) | 11 | done | Windows not tried on a real cloud folder |
 | `Themes.swift` | `Trifora.Core/Themes.cs` | 1 | done | Same JSON as Bifora |
 | `FileColumns.swift` | `Trifora.Core/FileColumns.cs` | 2 | done | |
 | `FileDetails.swift` | `Trifora.Core/FileDetails.cs`, `UnixNative.cs`, `WindowsNative.cs` | 2 | done | Owner and group as Windows gives them |

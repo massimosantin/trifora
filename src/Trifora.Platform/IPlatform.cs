@@ -49,6 +49,12 @@ public interface IPlatform
     /// <summary>The folders kept in sync by cloud services: iCloud Drive, OneDrive, Dropbox, Google Drive…</summary>
     IReadOnlyList<Place> CloudDrives() => [];
 
+    /// <summary>Whether the files of a folder are kept by a cloud service that tells where their content is.</summary>
+    bool IsCloudFolder(string folder) => false;
+
+    /// <summary>Where the content of a file is; null when there is nothing to say. Never downloads it.</summary>
+    CloudState? CloudStateOf(string path, bool inCloudFolder) => CloudFiles.State(path, inCloudFolder);
+
     /// <summary>Shares of servers mounted where the volumes do not show them: gvfs's on Linux.</summary>
     IReadOnlyList<Place> MountedShares() => [];
 

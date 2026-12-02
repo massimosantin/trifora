@@ -392,13 +392,34 @@ public sealed class AppearanceSettings : DockPanel
         {
             child.Margin = new Thickness(0, 0, 6, 4);
         }
-        var page = Rows(
+        var rows = new List<(string?, Control)>
+        {
             (L("Aspetto:"), _mode),
             (L("Tema:"), _themes),
             (null, buttons),
             (null, ThemeNote()),
-            (L("Anteprima:"), Preview(190)));
-        return page;
+            (L("Anteprima:"), Preview(190)),
+        };
+        if (Workspace.HasCloudStates)
+        {
+            rows.Add((L("Cloud:"), CloudBox()));
+        }
+        return Rows([.. rows]);
+    }
+
+    /// <summary>The marks on the icons of the files of the cloud, on or off; not on Linux, which tells nothing of them.</summary>
+    private CheckBox CloudBox()
+    {
+        var box = new CheckBox
+        {
+            Content = OperatingSystem.IsMacOS()
+                ? L("Segna sulle icone i file solo nel cloud e quelli su questo Mac")
+                : L("Segna sulle icone i file solo nel cloud e quelli su questo computer"),
+            IsChecked = Settings.ShowsCloudState,
+        };
+        ToolTip.SetTip(box, L("Nelle cartelle di iCloud Drive, OneDrive e degli altri servizi: una nuvoletta o una spunta."));
+        box.IsCheckedChanged += (_, _) => _workspace.SetShowsCloudState(box.IsChecked == true);
+        return box;
     }
 
     private void RefreshThemePage()

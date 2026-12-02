@@ -131,6 +131,8 @@ internal sealed partial class WindowsPlatform : IPlatform
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), drives));
     }
 
+    public bool IsCloudFolder(string folder) => Platform.CloudDrives.IsInside(folder, WindowsCloud.SyncRoots());
+
     /// <summary>The shares Windows reconnects as network drives; the panels add those visited lately.</summary>
     public Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel) =>
         Task.Run(WindowsNetwork.RememberedShares, cancel);

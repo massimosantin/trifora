@@ -1336,3 +1336,11 @@
 "Rinomina «%@»…" = "Rename “%@”…";
 "Rinomina segnalibro" = "Rename Bookmark";
 "Il nome con cui %@ compare tra i segnalibri. Lasciato vuoto, torna il nome della cartella." = "The name %@ goes by among the bookmarks. Left empty, it goes back to the name of the folder.";
+"Sulle schede, il nome del segnalibro al posto di quello della cartella" = "On tabs, the name of the bookmark instead of the folder's";
+"Il suggerimento della scheda mostra comunque il percorso completo." = "The tab's tooltip still shows the full path.";
+"Solo nel cloud: macOS ne legge l'elenco quando la apri" = "Only in the cloud: macOS reads its list when you open it";
+"Solo nel cloud: macOS lo scarica quando lo apri" = "Only in the cloud: macOS downloads it when you open it";
+"Disponibile su questo Mac" = "Available on this Mac";
+"Segna sulle icone i file solo nel cloud e quelli su questo Mac" = "Mark on the icons the files only in the cloud and those on this Mac";
+"Nelle cartelle di iCloud Drive, OneDrive e degli altri servizi: una nuvoletta o una spunta." = "In the folders of iCloud Drive, OneDrive and the other services: a cloud or a tick.";
+"Cloud:" = "Cloud:";

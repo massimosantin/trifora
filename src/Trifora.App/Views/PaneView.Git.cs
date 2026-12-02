@@ -39,6 +39,7 @@ public sealed partial class PaneView
     {
         List.GitState = item => _workspace.GitStateOf(_panel, item);
         List.IsRecent = item => _workspace.IsRecent(_panel, item);
+        List.CloudStateOf = item => _workspace.CloudStateOf(_panel, item);
         List.RecentDescription = _workspace.RecentDescription;
         _workspace.GitChanged += side =>
         {
