@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `cedf61a` (after 0.7.9, 2026-12-03). When a feature lands in
+**Reference:** Bifora `5e17f05` (after 0.7.11, 2026-12-03). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -59,6 +59,9 @@ Decided on 2026-11-29:
 - **Wave 12, done on macOS and Linux (2026-12-03):** Bifora from `ae69a1e`
   to `cedf61a` (0.7.7, 0.7.8 and 0.7.9), as listed in "Bifora 0.7.7 to
   0.7.9" below. Not tried on Windows.
+- **Wave 13, done on macOS and Linux (2026-12-03):** Bifora from `cedf61a`
+  to `5e17f05` (0.7.10 and 0.7.11), as listed in "Bifora 0.7.10 and 0.7.11"
+  below. Not tried on Windows.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -263,12 +266,24 @@ Bifora `ae69a1e..cedf61a`, read on 2026-12-03.
 
 | Bifora change | TESTING.md | In Trifora | How |
 | --- | --- | --- | --- |
-| A link to a folder is entered under its own path, and Backspace goes back to it; searches, Go to File, comparison, disk space, secrets, Copy as Context and uploads work when they start from a link; links inside folders are still not followed (`5ba83bd`) | 2 N-18 | done | .NET lists the folder behind a link by itself: what changed is the path entered (Trifora went to where the link leads), the volume that disk space and Clean Up compare with, and, not in Bifora, a link inside a git repository, which git lists as one file: the folder behind it is walked. Tested |
+| A link to a folder is entered under its own path, and Backspace goes back to it; searches, Go to File, comparison, disk space, secrets, Copy as Context and uploads work when they start from a link; links inside folders are still not followed (`5ba83bd`) | 2 N-18 | done | .NET lists the folder behind a link by itself: what changed is the path entered (Trifora went to where the link leads), the volume that disk space and Clean Up compare with, and a link inside a git repository, which git lists as one file (Bifora's `838bbf3`, wave 13). Tested |
 | A link to an application is launched (`5ba83bd`) | 2 N-18 | n/a | No packages in Trifora |
 | A link to a folder moved to a server with something left behind loses none of the files behind it; all sent, only the link goes to the Trash (`41b426c`) | — | done | `Workspace.TrashSources`. Tested on an SFTP server |
 | Each cloud drive once, without the links beside it; the account only where a service has more than one (`64f8775`) | 7 D-04 | done | On the three systems (see DECISIONS.md). Tested |
 | A tab on the folder of a cloud drive has the name of the drive, unless its bookmark was given another name (`fba89b7`) | 7 D-04 | done | `Workspace.TabTitle`, from the drives the dropdown knows, on the three systems. Tested |
 | Specification, versions, appcast (`b5707af`, `535cb42`, `2b2d992`, `cba647e`, `ae5bd43`, `5620eea`, `92e9681`, `dcb14d2`, `ec65377`, `a0d0bb9`, `cedf61a`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.10 and 0.7.11 (wave 13)
+
+Bifora `cedf61a..5e17f05`, read on 2026-12-03.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| In a git repository, Copy as Context and Search in Files on a link (or below one) that leads out of it read the folder the link leads to; one that stays in it is still listed by git (`838bbf3`) | Core "Linked folders" | done | Links that lead out were done with wave 12. Search in Files now lists through git the links that stay in, so what git ignores stays out there too, under the path of the link. Tested |
+| Space marks and moves down, measuring the folder it marked (`7d81397`) | 3 M-01 | done | Tested |
+| What can be laid out is told in the core (`FormattedKind`, `defada3`) | Core "Viewer and comparison of files" | done | `PrettyFormat.KindOf`, for the viewer. Tested |
+| The quick view: files laid out, Text and Formatted, right-click item, line numbers, following the settings (`defada3`) | 12w QV-06 – QV-10, 12t RM-01 | n/a | Trifora has no quick view in the other panel |
+| Specification, versions, appcast (`98620ef`, `76cff8b`, `0fb384a`, `1727d86`, `6ccde81`, `10054c1`, `5e17f05`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

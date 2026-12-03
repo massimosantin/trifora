@@ -264,26 +264,13 @@ public sealed class ViewerWindow : Window
         _isBinary = TextSniffer.IsBinary(sample);
         _detectedEncoding = TextSniffer.EncodingOf(sample, isWholeFile: _fileSize <= sample.Length);
         var name = Paths.LastComponent(_displayPath).ToLowerInvariant();
-        if (PictureExtensions.Any(name.EndsWith))
+        _formatKind = PictureExtensions.Any(name.EndsWith) ? FormatKind.Picture : PrettyFormat.KindOf(name, sample) switch
         {
-            _formatKind = FormatKind.Picture;
-        }
-        else if (PrettyFormat.IsBinaryPropertyList(sample) || name.EndsWith(".plist", StringComparison.Ordinal))
-        {
-            _formatKind = FormatKind.PropertyList;
-        }
-        else if (!_isBinary && _language == SyntaxLanguage.Markdown)
-        {
-            _formatKind = FormatKind.Markdown;
-        }
-        else if (!_isBinary && (_language == SyntaxLanguage.Json || sample.FirstOrDefault(b => b is not (9 or 10 or 13 or 32)) is 0x7B or 0x5B))
-        {
-            _formatKind = FormatKind.Json;
-        }
-        else
-        {
-            _formatKind = null;
-        }
+            FormattedKind.Json => FormatKind.Json,
+            FormattedKind.PropertyList => FormatKind.PropertyList,
+            FormattedKind.Markdown => FormatKind.Markdown,
+            _ => null,
+        };
         if (_fileSize > TextLimit && _formatKind == FormatKind.Json)
         {
             _formatKind = null;

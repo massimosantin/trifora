@@ -73,14 +73,16 @@ public class LinkedFolderTests
         Assert.Contains("/srv/link/sub/b.txt", RemoteTransfer.UploadSteps([box.PathOf("link")], "/srv").Select(s => s.Target));
     }
 
-    /// <summary>Not in Bifora: a link inside a repository, to a folder out of it, is read itself and not the whole repository.</summary>
+    /// <summary>Git lists a link as one file: what it leads to, out of the repository, is read itself, and not the whole repository.</summary>
     [Fact]
-    public void In_a_repository_a_link_that_leads_out_of_it_is_walked()
+    public void In_a_repository_reads_where_a_link_leads()
     {
         GitTesting.Require();
         using var box = new Sandbox();
         box.File("repo/own.txt", "needle");
         box.File("repo/inner/here.txt", "needle");
+        box.File("repo/inner/skipped.log", "needle");
+        box.File("repo/.gitignore", "*.log");
         box.File("outside/sub/far.txt", "needle");
         box.Link("repo/away", "../outside");
         box.Link("repo/near", "inner");
@@ -94,9 +96,11 @@ public class LinkedFolderTests
         }
         Assert.Equal(["sub/far.txt"], Found("repo/away"));
         Assert.Equal(["far.txt"], Found("repo/away/sub"));
+        // In the repository, what git ignores stays out through a link too.
         Assert.Equal(["here.txt"], Found("repo/near"));
         // The repository itself through a link: git lists it.
         Assert.Equal(["inner/here.txt", "own.txt"], Found("top"));
+        Assert.All(Git.RepositoryFiles(box.PathOf("repo/near"))!, f => Assert.StartsWith(box.PathOf("repo/near"), f, StringComparison.Ordinal));
 
         List<string> Collected(string item, string root) =>
             ContextExport.Collect([box.PathOf(item)], box.PathOf(root), box.PathOf(root)).Select(f => Path.GetFileName(f.FullPath)).ToList();

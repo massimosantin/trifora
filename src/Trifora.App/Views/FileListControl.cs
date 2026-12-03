@@ -932,10 +932,12 @@ public sealed partial class FileListControl : Control
                     {
                         return false;
                     }
-                    panel.ToggleMark(row, 0);
-                    if (panel.CursorItem is { IsDirectory: true, IsParentEntry: false } folder)
+                    // The folder to measure is the one marked, not the one below.
+                    var marked = panel.CursorItem;
+                    panel.ToggleMark(row, 1);
+                    if (marked is { IsDirectory: true, IsParentEntry: false })
                     {
-                        panel.ComputeSize(folder);
+                        panel.ComputeSize(marked);
                     }
                     return true;
                 case Key.Insert:

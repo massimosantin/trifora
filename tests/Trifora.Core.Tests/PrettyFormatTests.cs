@@ -5,6 +5,19 @@ namespace Trifora.Core.Tests;
 /// <summary>Ported from the PrettyFormat suite of Bifora's ViewerTests.swift.</summary>
 public class PrettyFormatTests
 {
+    [Theory]
+    [InlineData("a.json", "", FormattedKind.Json)]
+    [InlineData("response", " \n{\"a\": 1}", FormattedKind.Json)]
+    [InlineData("list.txt", "[1, 2]", FormattedKind.Json)]
+    [InlineData("README.md", "# Title", FormattedKind.Markdown)]
+    [InlineData("notes.md", "[link](a)", FormattedKind.Markdown)]
+    [InlineData("Info.PLIST", "<?xml", FormattedKind.PropertyList)]
+    [InlineData("settings", "bplist00\0", FormattedKind.PropertyList)]
+    [InlineData("main.swift", "import Foundation", null)]
+    [InlineData("a.json", "{\0\u0001\u0002\0", null)]
+    public void Knows_what_can_be_laid_out(string name, string text, FormattedKind? kind) =>
+        Assert.Equal(kind, PrettyFormat.KindOf(name, Encoding.UTF8.GetBytes(text)));
+
     [Fact]
     public void Lays_out_JSON()
     {

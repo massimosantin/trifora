@@ -70,6 +70,7 @@ public class WindowTests
         Assert.Equal("b.txt", bench.Left.CursorItem?.Name);
         window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
         Assert.Contains("b.txt", bench.Left.Marked);
+        Assert.Equal("c.txt", bench.Left.CursorItem?.Name);
         Assert.Equal("", bench.Workspace.CommandText);
         window.KeyPress(Key.End, RawInputModifiers.None, PhysicalKey.End, null);
         Assert.Equal("c.txt", bench.Left.CursorItem?.Name);
@@ -77,6 +78,36 @@ public class WindowTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
         Assert.True(window.RightPane.List.IsFocused);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Space_marks_moves_down_and_measures_the_folder_marked()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("left/one/a.bin", "12345");
+            b.File("left/two/b.bin", "1234567");
+        });
+        var window = Open(bench);
+        window.LeftPane.List.Focus();
+        void Space() => window.KeyPress(Key.Space, RawInputModifiers.None, PhysicalKey.Space, " ");
+        window.KeyPress(Key.Down, RawInputModifiers.None, PhysicalKey.ArrowDown, null);
+        Space();
+        Assert.Equal(["one"], bench.Left.Marked);
+        Assert.Equal("two", bench.Left.CursorItem?.Name);
+        for (var i = 0; i < 200 && bench.Left.Tab.FolderSizes.Count == 0; i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+            Dispatcher.UIThread.RunJobs();
+        }
+        Assert.Equal(["one"], bench.Left.Tab.FolderSizes.Keys);
+        // On the last row the cursor stays; on a marked item Space unmarks.
+        Space();
+        Assert.Contains("two", bench.Left.Marked);
+        Assert.Equal("two", bench.Left.CursorItem?.Name);
+        Space();
+        Assert.DoesNotContain("two", bench.Left.Marked);
         window.Close();
     }
 

@@ -907,8 +907,8 @@
 "Segue %@: %d da inviare, %d da ricevere" = "Tracks %@: %d to push, %d to pull";
 "Segue il file mentre cresce, come tail -f" = "Follows the file as it grows, like tail -f";
 "Segui" = "Follow";
-"Seleziona e resta (e misura una cartella)" = "Mark and stay (and size a folder)";
 "Seleziona e scendi" = "Mark and move down";
+"Seleziona e scendi (e misura una cartella)" = "Mark and move down (and size a folder)";
 "Seleziona gruppo" = "Select Group";
 "Seleziona gruppo…" = "Select Group…";
 "Seleziona salendo o scendendo" = "Mark moving up or down";

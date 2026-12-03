@@ -463,12 +463,6 @@ Shift+↓, which marks too.
   a work OneDrive, alone, is "OneDrive", and the only Google account of
   GNOME is "Google Drive"; rclone keeps the name of its remote, which is all
   that tells one from another.
-- **Links to folders in a git repository.** (2026-12-03, wave 12.) Git lists
-  a link as one file. A search or Copy as Context that starts from a link
-  (or below one) walks the folder it leads to, without asking git what to
-  leave out, unless for Copy as Context the folder is in the same
-  repository.
-
 ## The terminal under the panels
 
 Decided on 2026-11-29 (wave 5), after trying the candidates in a scratch app

@@ -4,6 +4,15 @@ using System.Text.Json;
 
 namespace Trifora.Core;
 
+/// <summary>A file that can be shown laid out rather than as it is written.</summary>
+/// <remarks>Ported from Bifora's <c>FormattedKind</c> (<c>PrettyFormat.swift</c>).</remarks>
+public enum FormattedKind
+{
+    Json,
+    PropertyList,
+    Markdown,
+}
+
 /// <summary>
 /// Data shown in a form easier to read: JSON laid out one value per line,
 /// property lists (binary ones too) as XML.
@@ -150,6 +159,26 @@ public static class PrettyFormat
             }
         }
         return true;
+    }
+
+    /// <summary>What a file is, by its name and the beginning of its bytes; null when it has no form of its own to show.</summary>
+    public static FormattedKind? KindOf(string name, ReadOnlySpan<byte> sample)
+    {
+        if (IsBinaryPropertyList(sample) || name.EndsWith(".plist", StringComparison.OrdinalIgnoreCase))
+        {
+            return FormattedKind.PropertyList;
+        }
+        if (TextSniffer.IsBinary(sample))
+        {
+            return null;
+        }
+        var language = SyntaxLanguage.ForFile(name);
+        if (language == SyntaxLanguage.Markdown)
+        {
+            return FormattedKind.Markdown;
+        }
+        var first = sample.TrimStart("\t\n\r "u8);
+        return language == SyntaxLanguage.Json || (!first.IsEmpty && first[0] is (byte)'{' or (byte)'[') ? FormattedKind.Json : null;
     }
 
     /// <summary>True for the bytes of a binary property list.</summary>

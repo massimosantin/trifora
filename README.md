@@ -304,7 +304,7 @@ new tabs too.
 | --- | --- | --- |
 | Tab | Switch panel | Tab |
 | Enter / Backspace | Open / go to the parent folder | Return / Backspace |
-| Space, Insert | Mark the file under the cursor | Space |
+| Space, Insert | Mark the file under the cursor and move down | Space |
 | F3, F4 | View, edit | F3, F4 |
 | Shift+F3 | Compare two files side by side | ⇧F3 |
 | F5, F6, Shift+F6 | Copy, move, rename | F5, F6, ⇧F6 |
