@@ -561,8 +561,8 @@ public sealed partial class Workspace : IDisposable
         }
         if (item.IsNavigable)
         {
-            var target = item.IsSymlink && !item.InArchive ? TransferPlan.RealPath(item.Path) : item.Path;
-            if (!Active.Navigate(target))
+            // A link to a folder is entered under its own path: ".." goes back to where the link is.
+            if (!Active.Navigate(item.Path))
             {
                 await _dialogs.ShowError(Active.Error ?? L("La cartella non si può leggere."));
             }

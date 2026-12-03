@@ -543,7 +543,8 @@ public sealed class FilePanel : IDisposable
     {
         try
         {
-            return System.IO.Directory.GetLastWriteTimeUtc(directory);
+            // Of the folder itself, when the path is a link to it.
+            return System.IO.Directory.GetLastWriteTimeUtc(TransferPlan.RealPath(directory));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

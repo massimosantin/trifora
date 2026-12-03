@@ -862,10 +862,12 @@ public static class Git
             .ToList();
     }
 
-    /// <summary>The files git sees in a folder, for Search in Files; null outside a repository, or without git.</summary>
+    /// <summary>The files git sees in a folder, for Search in Files; null outside a repository, behind a link in one, or without git.</summary>
     public static IReadOnlyList<string>? RepositoryFiles(string folder)
     {
-        if (RootOf(folder) is not { } root)
+        // Git does not look beyond a link to a folder: what is there is walked.
+        if (RootOf(folder) is not { } root || RelativePath(folder, root) is not { } relative
+            || !Paths.Same(TransferPlan.RealPath(folder), FullPath(TransferPlan.RealPath(root), relative)))
         {
             return null;
         }

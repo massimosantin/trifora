@@ -268,12 +268,19 @@ public static class ContextGit
     /// <summary>
     /// The files git sees in <paramref name="folder"/>, inside the working tree
     /// of <paramref name="root"/>: committed or new, not those it ignores.
-    /// Paths are full; null when git cannot say (not installed, not a repository).
+    /// Paths are full; null when git cannot say (not installed, not a
+    /// repository, a link that leads out of it).
     /// </summary>
     public static IReadOnlyList<string>? ListFiles(string folder, string root)
     {
-        var relative = ContextExport.RelativePath(folder, root);
-        var pathspec = Path.IsPathFullyQualified(relative) || relative.Length == 0 ? "." : relative;
+        // Through a link, the folder may be elsewhere than its path says.
+        var real = TransferPlan.RealPath(folder);
+        var realRoot = TransferPlan.RealPath(root);
+        if (!Paths.Same(real, realRoot) && !Paths.IsInside(real, realRoot))
+        {
+            return null;
+        }
+        var pathspec = Paths.Same(real, realRoot) ? "." : ContextExport.RelativePath(real, realRoot);
         var info = new ProcessStartInfo("git")
         {
             UseShellExecute = false,

@@ -559,7 +559,7 @@ public sealed partial class Workspace
         return Core.RemoteTransfer.DownloadSteps(items, trees, folder);
     }
 
-    /// <summary>After a move from this computer: an item all copied goes to the Trash whole; of one with files left behind, only the files that were copied, and the folders that emptied.</summary>
+    /// <summary>After a move from this computer: an item all copied goes to the Trash whole; of one with files left behind, only the files that were copied, and the folders that emptied. Of a link to a folder, only the link ever goes.</summary>
     private void TrashSources(IReadOnlyList<string> sources, string folder, IReadOnlyList<TransferStep> plan, IReadOnlyList<TransferStep> copied)
     {
         var done = copied.Select(s => s.Target).ToHashSet(StringComparer.Ordinal);
@@ -570,6 +570,11 @@ public sealed partial class Workspace
             if (inside.All(s => done.Contains(s.Target)))
             {
                 Platform.MoveToTrash(source);
+                continue;
+            }
+            // A link with something left behind: what it leads to is not what was moved.
+            if (FileNode.Of(source) is { Kind: NodeKind.Symlink })
+            {
                 continue;
             }
             foreach (var step in inside.Where(s => s.CopiesFile && done.Contains(s.Target)))

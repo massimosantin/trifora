@@ -84,14 +84,16 @@ public static class DiskUsage
     /// <summary>
     /// Every folder under <paramref name="root"/> with its bytes;
     /// <paramref name="onFolder"/> is told how many folders have been read
-    /// so far, every so often.
+    /// so far, every so often. A root that is a link is followed; the links
+    /// inside are not.
     /// </summary>
     public static DiskUsageTree Scan(string root, Func<bool>? shouldStop = null, Action<int>? onFolder = null)
     {
         root = Paths.Standardize(root);
         var sizes = new Dictionary<string, long>(Paths.Comparer);
         var count = 0;
-        if (Measure(root) is not { } top)
+        // A root that is a link is followed: its volume is that of the folder it leads to.
+        if (Measure(TransferPlan.RealPath(root)) is not { } top)
         {
             return new DiskUsageTree(root, sizes, 0);
         }
@@ -289,14 +291,15 @@ public static class BuildFolders
     /// <summary>
     /// The build folders under <paramref name="root"/> (<paramref name="root"/>
     /// itself included when it is one), without looking inside them, nor
-    /// inside <c>.git</c>; other volumes and links are not entered.
+    /// inside <c>.git</c>; other volumes and links are not entered,
+    /// but <paramref name="root"/> may be a link.
     /// <paramref name="onFolder"/> names each folder looked into.
     /// </summary>
     public static IReadOnlyList<BuildFolder> Find(string root, Func<bool>? shouldStop = null, Action<string>? onFolder = null)
     {
         root = Paths.Standardize(root);
         var found = new List<BuildFolder>();
-        if (DiskUsage.Measure(root) is not { } top)
+        if (DiskUsage.Measure(TransferPlan.RealPath(root)) is not { } top)
         {
             return found;
         }

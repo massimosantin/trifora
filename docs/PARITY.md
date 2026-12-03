@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `ae69a1e` (after 0.7.6, 2026-12-02). When a feature lands in
+**Reference:** Bifora `cedf61a` (after 0.7.9, 2026-12-03). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -56,6 +56,9 @@ Decided on 2026-11-29:
   to `ae69a1e` (0.7.5 and 0.7.6), as listed in "Bifora 0.7.5 and 0.7.6"
   below. The states Windows gives to cloud files are not tried yet on a
   real cloud folder.
+- **Wave 12, done on macOS and Linux (2026-12-03):** Bifora from `ae69a1e`
+  to `cedf61a` (0.7.7, 0.7.8 and 0.7.9), as listed in "Bifora 0.7.7 to
+  0.7.9" below. Not tried on Windows.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -253,6 +256,19 @@ Bifora `75145c0..ae69a1e`, read on 2026-12-02.
 | Rename in Settings → Bookmarks edits the name in its row (`e386c22`) | 13 BM-09 | done | A field in the row of the list: Return or a click elsewhere keeps, Esc leaves. The Name and Path fields under the list stay |
 | A cloud or a tick on the icons of the files of cloud folders, words in the tooltip of the icon, following downloads every two seconds; off in Settings → Appearance (`97b0e08`) | 4 V-11, V-12, V-13 | done on macOS, not tried on Windows, n/a on Linux | macOS as Bifora (`SF_DATALESS`, iCloud's own answer for Desktop and Documents). Windows from the recall attributes, inside the folders of the services registered with Windows. Drawn by Trifora instead of SF Symbols (see DECISIONS.md) |
 | Manuals, specification, versions, appcast (`ab278bb`, `09f3099`, `67474f6`, `5fb0220`, `ae69a1e`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.7 to 0.7.9 (wave 12)
+
+Bifora `ae69a1e..cedf61a`, read on 2026-12-03.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| A link to a folder is entered under its own path, and Backspace goes back to it; searches, Go to File, comparison, disk space, secrets, Copy as Context and uploads work when they start from a link; links inside folders are still not followed (`5ba83bd`) | 2 N-18 | done | .NET lists the folder behind a link by itself: what changed is the path entered (Trifora went to where the link leads), the volume that disk space and Clean Up compare with, and, not in Bifora, a link inside a git repository, which git lists as one file: the folder behind it is walked. Tested |
+| A link to an application is launched (`5ba83bd`) | 2 N-18 | n/a | No packages in Trifora |
+| A link to a folder moved to a server with something left behind loses none of the files behind it; all sent, only the link goes to the Trash (`41b426c`) | — | done | `Workspace.TrashSources`. Tested on an SFTP server |
+| Each cloud drive once, without the links beside it; the account only where a service has more than one (`64f8775`) | 7 D-04 | done | On the three systems (see DECISIONS.md). Tested |
+| A tab on the folder of a cloud drive has the name of the drive, unless its bookmark was given another name (`fba89b7`) | 7 D-04 | done | `Workspace.TabTitle`, from the drives the dropdown knows, on the three systems. Tested |
+| Specification, versions, appcast (`b5707af`, `535cb42`, `2b2d992`, `cba647e`, `ae5bd43`, `5620eea`, `92e9681`, `dcb14d2`, `ec65377`, `a0d0bb9`, `cedf61a`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

@@ -457,6 +457,17 @@ Shift+↓, which marks too.
   only on Apple's systems. A panel reads the state of a row when it first
   draws it, then every two seconds for the rows in view, not at each
   drawing.
+- **Names of cloud drives.** (2026-12-03, wave 12.) Bifora's rules (each
+  drive once, the account only where a service has more than one, the name
+  of the drive on the tabs of its folder) hold on Windows and Linux too. So
+  a work OneDrive, alone, is "OneDrive", and the only Google account of
+  GNOME is "Google Drive"; rclone keeps the name of its remote, which is all
+  that tells one from another.
+- **Links to folders in a git repository.** (2026-12-03, wave 12.) Git lists
+  a link as one file. A search or Copy as Context that starts from a link
+  (or below one) walks the folder it leads to, without asking git what to
+  leave out, unless for Copy as Context the folder is in the same
+  repository.
 
 ## The terminal under the panels
 

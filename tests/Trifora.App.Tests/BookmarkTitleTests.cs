@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Trifora.App.Model;
 using Trifora.App.Views;
+using Trifora.Platform;
 using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
@@ -135,6 +136,38 @@ public class BookmarkTitleTests
         bench.Workspace.NotifyChanged();
         Assert.Equal("projects", pane.TabLabels.Single().Title);
         settings.Close();
+        window.Close();
+    }
+
+    /// <summary>Bifora's 7 D-04: the folder of a cloud drive has the name of the drive.</summary>
+    [AvaloniaFact]
+    public async Task D04_a_tab_on_the_folder_of_a_cloud_drive_has_the_name_of_the_drive()
+    {
+        var platform = new PlacesPlatform();
+        using var bench = new Bench(b => b.Dir("CloudStorage/OneDrive-Personal/Foto"), platform);
+        var drive = bench.PathOf("CloudStorage/OneDrive-Personal");
+        platform.Cloud.Add(new Place("OneDrive", drive));
+        var window = new MainWindow(bench.Workspace);
+        window.Show();
+        bench.Workspace.CloudDrives(fresh: true);
+        var pane = window.LeftPane;
+        bench.Left.Navigate(drive);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(("OneDrive", drive), pane.TabLabels.Single());
+
+        // Its bookmark, with the name of the folder, changes nothing; with a name of its own it wins.
+        await bench.Workspace.Execute(CommandId.AddBookmark);
+        Assert.Equal("OneDrive", pane.TabLabels.Single().Title);
+        bench.Dialogs.Texts.Enqueue("Mine");
+        await bench.Workspace.RenameBookmark(bench.Workspace.Bookmarks.Items[0]);
+        Assert.Equal("Mine", pane.TabLabels.Single().Title);
+        bench.Workspace.Settings.BookmarkTabTitles = false;
+        bench.Workspace.NotifyChanged();
+        Assert.Equal("OneDrive", pane.TabLabels.Single().Title);
+
+        // The folders inside keep theirs.
+        bench.Left.Navigate(Path.Combine(drive, "Foto"));
+        Assert.Equal("Foto", pane.TabLabels.Single().Title);
         window.Close();
     }
 }

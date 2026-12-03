@@ -56,12 +56,23 @@ public sealed partial class Workspace
 
     /// <summary>
     /// The title of a tab: on a folder of this computer that is a bookmark,
-    /// the name of the bookmark, unless turned off in the settings.
+    /// the name of the bookmark, unless turned off in the settings; on the
+    /// folder of a cloud drive, the name of the drive, also when its bookmark
+    /// was never given another name than the folder's.
     /// </summary>
-    public string TabTitle(FilePanel panel, PanelTab tab) =>
-        Settings.BookmarkTabTitles && tab.Results is null && !RemoteLocation.IsAddress(tab.Directory)
-        && !(ReferenceEquals(tab, panel.Tab) && panel.InArchive)
-        && Bookmarks.IndexOf(tab.Directory) is { } index
-            ? Bookmarks.Items[index].Title
-            : tab.Title;
+    public string TabTitle(FilePanel panel, PanelTab tab)
+    {
+        if (tab.Results is not null || RemoteLocation.IsAddress(tab.Directory)
+            || (ReferenceEquals(tab, panel.Tab) && panel.InArchive))
+        {
+            return tab.Title;
+        }
+        var drive = CloudDrives().FirstOrDefault(d => Paths.Same(d.Path, tab.Directory))?.Title;
+        if (Settings.BookmarkTabTitles && Bookmarks.IndexOf(tab.Directory) is { } index
+            && Bookmarks.Items[index].Title is var title && (drive is null || title != Paths.LastComponent(tab.Directory)))
+        {
+            return title;
+        }
+        return drive ?? tab.Title;
+    }
 }

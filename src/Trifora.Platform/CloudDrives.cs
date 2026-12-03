@@ -26,8 +26,7 @@ public static class CloudDrives
     public static string TitleOfCloudStorage(string name)
     {
         var dash = name.IndexOf('-', StringComparison.Ordinal);
-        var head = dash < 0 ? name : name[..dash];
-        var provider = ProviderNames.GetValueOrDefault(head, head);
+        var provider = ServiceOfCloudStorage(name);
         if (dash < 0)
         {
             return provider;
@@ -40,7 +39,36 @@ public static class CloudDrives
         return account.Length == 0 ? provider : $"{provider} – {account}";
     }
 
-    /// <summary>macOS: iCloud Drive first, then the folders of <c>~/Library/CloudStorage</c> by name.</summary>
+    /// <summary>A folder found, with the service it is of and its title should the service have another.</summary>
+    private sealed record Found(string Service, string Title, string Path);
+
+    /// <summary>
+    /// The folders found, by name: each once, a link to one of them left out
+    /// (OneDrive puts one beside its own folder), and a service with one
+    /// account by its name alone.
+    /// </summary>
+    private static List<Place> Named(IEnumerable<Found> found)
+    {
+        // The real folders first, so that it is a link that is left out.
+        var kept = found.OrderBy(f => IsLink(f.Path)).DistinctBy(f => Real(f.Path), Paths.Comparer).ToList();
+        var accounts = kept.CountBy(f => f.Service).ToDictionary();
+        return Sorted(kept.Select(f => new Place(accounts[f.Service] == 1 ? f.Service : f.Title, f.Path)));
+    }
+
+    private static bool IsLink(string path) => FileNode.Of(path) is { Kind: NodeKind.Symlink };
+
+    private static string ServiceOfCloudStorage(string name)
+    {
+        var dash = name.IndexOf('-', StringComparison.Ordinal);
+        var head = dash < 0 ? name : name[..dash];
+        return ProviderNames.GetValueOrDefault(head, head);
+    }
+
+    /// <summary>
+    /// macOS: iCloud Drive first, then the folders of
+    /// <c>~/Library/CloudStorage</c> by name; the account only where a service
+    /// has more than one, as in the Finder.
+    /// </summary>
     public static IReadOnlyList<Place> ForMac(string home)
     {
         var drives = new List<Place>();
@@ -50,7 +78,8 @@ public static class CloudDrives
             drives.Add(new Place("iCloud Drive", iCloud));
         }
         var storage = Path.Combine(home, "Library", "CloudStorage");
-        drives.AddRange(Sorted(Folders(storage).Select(f => new Place(TitleOfCloudStorage(Path.GetFileName(f)), f))));
+        drives.AddRange(Named(Folders(storage).Order(StringComparer.Ordinal)
+            .Select(f => new Found(ServiceOfCloudStorage(Path.GetFileName(f)), TitleOfCloudStorage(Path.GetFileName(f)), f))));
         return drives;
     }
 
@@ -63,7 +92,8 @@ public static class CloudDrives
     /// <summary>
     /// Windows: iCloud Drive (<c>%USERPROFILE%\iCloudDrive</c>), the OneDrive
     /// folders of the environment, Dropbox's from its <c>info.json</c>, and
-    /// the drive Google Drive for desktop makes.
+    /// the drive Google Drive for desktop makes. The account only where a
+    /// service has more than one.
     /// </summary>
     public static IReadOnlyList<Place> ForWindows(WindowsSources sources)
     {
@@ -73,24 +103,24 @@ public static class CloudDrives
         {
             drives.Add(new Place("iCloud Drive", iCloud));
         }
-        var others = new List<Place>();
+        var others = new List<Found>();
         foreach (var variable in new[] { "OneDriveConsumer", "OneDriveCommercial", "OneDrive" })
         {
             if (sources.Environment(variable) is { Length: > 0 } folder && Directory.Exists(folder))
             {
-                others.Add(new Place(OneDriveTitle(Path.GetFileName(folder.TrimEnd('\\', '/'))), folder));
+                others.Add(new Found("OneDrive", OneDriveTitle(Path.GetFileName(folder.TrimEnd('\\', '/'))), folder));
             }
         }
-        others.AddRange(Dropbox(Path.Combine(sources.LocalAppData, "Dropbox", "info.json")));
-        others.AddRange(Dropbox(Path.Combine(sources.AppData, "Dropbox", "info.json")));
+        others.AddRange(DropboxFound(Path.Combine(sources.LocalAppData, "Dropbox", "info.json")));
+        others.AddRange(DropboxFound(Path.Combine(sources.AppData, "Dropbox", "info.json")));
         foreach (var (root, label) in sources.Drives)
         {
             if (label.Equals("Google Drive", StringComparison.OrdinalIgnoreCase))
             {
-                others.Add(new Place("Google Drive", root));
+                others.Add(new Found("Google Drive", "Google Drive", root));
             }
         }
-        drives.AddRange(Sorted(Distinct(others)));
+        drives.AddRange(Named(others));
         return drives;
     }
 
@@ -111,11 +141,11 @@ public static class CloudDrives
     /// </summary>
     public static IReadOnlyList<Place> ForLinux(string home, string? gvfs, string? mounts)
     {
-        var drives = new List<Place>();
-        var dropbox = Dropbox(Path.Combine(home, ".dropbox", "info.json")).ToList();
+        var drives = new List<Found>();
+        var dropbox = DropboxFound(Path.Combine(home, ".dropbox", "info.json"));
         if (dropbox.Count == 0 && Directory.Exists(Path.Combine(home, "Dropbox")))
         {
-            dropbox.Add(new Place("Dropbox", Path.Combine(home, "Dropbox")));
+            dropbox.Add(new Found("Dropbox", "Dropbox", Path.Combine(home, "Dropbox")));
         }
         drives.AddRange(dropbox);
         if (gvfs is not null)
@@ -133,7 +163,7 @@ public static class CloudDrives
                 var provider = mount.Kind switch { "google-drive" => "Google Drive", "onedrive" => "OneDrive", _ => null };
                 if (provider is not null)
                 {
-                    drives.Add(new Place(account is null ? provider : $"{provider} – {account}", folder));
+                    drives.Add(new Found(provider, account is null ? provider : $"{provider} – {account}", folder));
                 }
             }
         }
@@ -143,10 +173,11 @@ public static class CloudDrives
             if (fields.Length >= 3 && fields[2] == "fuse.rclone")
             {
                 var remote = fields[0].TrimEnd(':');
-                drives.Add(new Place($"rclone – {Gvfs.Unescape(remote)}", MountPath(fields[1])));
+                var title = $"rclone – {Gvfs.Unescape(remote)}";
+                drives.Add(new Found(title, title, MountPath(fields[1])));
             }
         }
-        return Sorted(Distinct(drives));
+        return Named(drives);
     }
 
     /// <summary>The drive <paramref name="path"/> is in, the innermost; links are followed, so that <c>~/OneDrive</c> counts as OneDrive.</summary>
@@ -200,9 +231,9 @@ public static class CloudDrives
     }
 
     /// <summary>The folders of Dropbox's <c>info.json</c>: the personal one, and the one of a team.</summary>
-    internal static IEnumerable<Place> Dropbox(string infoFile)
+    private static List<Found> DropboxFound(string infoFile)
     {
-        var found = new List<Place>();
+        var found = new List<Found>();
         try
         {
             if (!File.Exists(infoFile))
@@ -216,7 +247,7 @@ public static class CloudDrives
                     && json.RootElement.TryGetProperty(key, out var account) && account.ValueKind == JsonValueKind.Object
                     && account.TryGetProperty("path", out var path) && path.GetString() is { Length: > 0 } folder && Directory.Exists(folder))
                 {
-                    found.Add(new Place(title, folder));
+                    found.Add(new Found("Dropbox", title, folder));
                 }
             }
         }
@@ -247,7 +278,4 @@ public static class CloudDrives
 
     private static List<Place> Sorted(IEnumerable<Place> drives) =>
         [.. drives.OrderBy(d => d.Title, StringComparer.CurrentCultureIgnoreCase)];
-
-    private static IEnumerable<Place> Distinct(IEnumerable<Place> drives) =>
-        drives.DistinctBy(d => Paths.Standardize(d.Path), Paths.Comparer);
 }

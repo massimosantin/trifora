@@ -92,11 +92,53 @@ public class CloudDrivesTests
         home.Dir("Library/CloudStorage/Dropbox");
         home.Dir("Library/CloudStorage/.hidden");
         var drives = CloudDrives.ForMac(home.Root);
-        Assert.Equal(["iCloud Drive", "Dropbox", "OneDrive – Personal"], drives.Select(d => d.Title));
+        Assert.Equal(["iCloud Drive", "Dropbox", "OneDrive"], drives.Select(d => d.Title));
         Assert.Equal(iCloud, drives[0].Path);
         Assert.Equal(oneDrive, drives[2].Path);
         using var empty = new Scratch();
         Assert.Empty(CloudDrives.ForMac(empty.Root));
+    }
+
+    [Fact]
+    public void Names_the_accounts_of_a_service_only_when_it_has_more_than_one()
+    {
+        using var home = new Scratch();
+        home.Dir("Library/CloudStorage/OneDrive-Personal");
+        home.Dir("Library/CloudStorage/OneDrive-Lavoro");
+        home.Dir("Library/CloudStorage/ProtonDrive-anna@example.com-folder");
+        Assert.Equal(["OneDrive – Lavoro", "OneDrive – Personal", "Proton Drive"], CloudDrives.ForMac(home.Root).Select(d => d.Title));
+
+        using var windows = new Scratch();
+        var work = windows.Dir("OneDrive - Contoso");
+        CloudDrives.WindowsSources Sources(Func<string, string?> environment) =>
+            new(environment, windows.Root, Path.Combine(windows.Root, "Local"), Path.Combine(windows.Root, "Roaming"), []);
+        Assert.Equal([new Place("OneDrive", work)], CloudDrives.ForWindows(Sources(v => v == "OneDriveCommercial" ? work : null)));
+    }
+
+    [Fact]
+    public void Names_the_accounts_of_gvfs_when_there_are_more()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The names of gvfs folders have colons, which Windows refuses.");
+        using var home = new Scratch();
+        home.Dir("run/gvfs/google-drive:host=gmail.com,user=anna");
+        home.Dir("run/gvfs/google-drive:host=example.com,user=ugo");
+        Assert.Equal(["Google Drive – anna@gmail.com", "Google Drive – ugo@example.com"],
+            CloudDrives.ForLinux(home.Root, Path.Combine(home.Root, "run/gvfs"), null).Select(d => d.Title));
+    }
+
+    [Fact]
+    public void Lists_each_drive_once_when_a_link_to_it_is_beside_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Symbolic links need rights on Windows.");
+        using var home = new Scratch();
+        var oneDrive = home.Dir("Library/CloudStorage/OneDrive-Personal");
+        Directory.CreateSymbolicLink(Path.Combine(home.Root, "Library/CloudStorage/OneDrive"), oneDrive);
+        // A link to a folder elsewhere is a drive.
+        Directory.CreateSymbolicLink(Path.Combine(home.Root, "Library/CloudStorage/pCloud"), home.Dir("elsewhere"));
+        var drives = CloudDrives.ForMac(home.Root);
+        Assert.Equal(["OneDrive", "pCloud"], drives.Select(d => d.Title));
+        Assert.Equal(oneDrive, drives[0].Path);
+        Assert.Equal(drives[0], CloudDrives.Containing(Path.Combine(home.Root, "Library/CloudStorage/OneDrive"), drives));
     }
 
     [Fact]
@@ -135,7 +177,7 @@ public class CloudDrivesTests
         home.Dir("run/gvfs/smb-share:server=nas,share=photos");
         var mounts = "/dev/sda1 / ext4 rw 0 0\nwork: /home/anna/My\\040Work fuse.rclone rw,nosuid 0 0\ngvfsd-fuse /run/user/1000/gvfs fuse.gvfsd-fuse rw 0 0\n";
         var drives = CloudDrives.ForLinux(home.Root, gvfs, mounts);
-        Assert.Equal(["Dropbox", "Google Drive – anna@gmail.com", "OneDrive – anna@example.com", "rclone – work"], drives.Select(d => d.Title));
+        Assert.Equal(["Dropbox", "Google Drive", "OneDrive", "rclone – work"], drives.Select(d => d.Title));
         Assert.Equal(google, drives[1].Path);
         Assert.Equal(oneDrive, drives[2].Path);
         Assert.Equal("/home/anna/My Work", drives[3].Path);

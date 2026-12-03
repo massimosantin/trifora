@@ -320,6 +320,42 @@ public class SftpWorkspaceTests
     }
 
     [AvaloniaFact]
+    public async Task F06_a_link_to_a_folder_moved_to_the_server_leaves_what_it_leads_to()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Symbolic links need rights on Windows.");
+        using var server = TestServer.Start();
+        server.File("remote/link/sub", "a file where a folder goes");
+        using var bench = new RemoteBench(server);
+        await RemoteBench.Show(bench.Left, bench.Address("remote"));
+        bench.File("real/sub/x.txt", "x");
+        bench.File("real/free.txt", "free");
+        bench.File("real/empty/y.txt", "y");
+        Directory.CreateSymbolicLink(bench.PathOf("right/link"), bench.PathOf("real"));
+        bench.Right.Refresh();
+        bench.Workspace.SetActive(Side.Right);
+
+        // Not all of it could go: nothing behind the link is touched, nor the link.
+        bench.Right.SetCursor("link");
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await bench.Workspace.Execute(CommandId.Move);
+        Assert.Equal("free", server.Read("remote/link/free.txt"));
+        Assert.Empty(bench.Platform.Trashed);
+        Assert.True(File.Exists(bench.PathOf("real/free.txt")));
+        Assert.True(File.Exists(bench.PathOf("real/empty/y.txt")));
+
+        // All sent: only the link goes to the Trash.
+        File.Delete(server.PathOf("remote/link/sub"));
+        Directory.Delete(server.PathOf("remote/link"), recursive: true);
+        bench.Right.SetCursor("link");
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await bench.Workspace.Execute(CommandId.Move);
+        Assert.Equal("x", server.Read("remote/link/sub/x.txt"));
+        Assert.Equal([bench.PathOf("right/link")], bench.Platform.Trashed);
+        Assert.True(File.Exists(bench.PathOf("real/free.txt")));
+        Assert.False(Path.Exists(bench.PathOf("right/link")));
+    }
+
+    [AvaloniaFact]
     public async Task F04_makes_renames_and_deletes_on_the_server()
     {
         using var server = TestServer.Start();
