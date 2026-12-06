@@ -20,7 +20,8 @@ public class LinkedFolderTests
     {
         try
         {
-            Directory.CreateSymbolicLink(bench.PathOf(relative), target);
+            // Windows does not follow a link whose target is written with "/".
+            Directory.CreateSymbolicLink(bench.PathOf(relative), target.Replace('/', Path.DirectorySeparatorChar));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

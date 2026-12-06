@@ -208,9 +208,14 @@ public sealed partial class PaneView : DockPanel
         List.Formatter = _workspace.Formatter;
         // A pod of a production context: the header is red, as in Bifora.
         var production = _workspace.ShowsProduction(_panel);
+        var line = !production && Palette.HeaderIsLine;
         _header.Background = production ? new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x30), active ? 1 : 0.55)
-            : Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
-        _path.Foreground = production ? Brushes.White : active ? Palette.Brush(ThemeRole.HeaderText) : Palette.Brush(ThemeRole.Text);
+            : line ? Brushes.Transparent : Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
+        _header.BorderThickness = new Thickness(0, 0, 0, line ? 2 : 0);
+        _header.BorderBrush = line && active ? Palette.Brush(ThemeRole.HeaderActive) : Brushes.Transparent;
+        _path.Foreground = production ? Brushes.White
+            : line ? Palette.Brush(active ? ThemeRole.Text : ThemeRole.Dimmed)
+            : Palette.Brush(active ? ThemeRole.HeaderText : ThemeRole.Text);
         _path.Text = _workspace.GitHeaderPath(_panel) ?? (_panel.InResults ? L("%@ — risultati della ricerca", _panel.Directory) : _workspace.HeaderPath(_panel));
         ToolTip.SetTip(_header, _panel.Directory);
         if (_shownDirectory != _panel.Directory)

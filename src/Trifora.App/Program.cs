@@ -22,7 +22,15 @@ internal static class Program
 
     // Also used by the IDE previewer and by the headless tests.
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
-            .UsePlatformDetect()
-            .LogToTrace();
+    {
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        // Windows 11's own font; Windows 10, without it, keeps Segoe UI.
+        return WindowsFont() is { } font ? builder.With(new Avalonia.Media.FontManagerOptions { DefaultFamilyName = font }) : builder;
+    }
+
+    /// <summary>Segoe UI Variable where Windows has it.</summary>
+    internal static string? WindowsFont() =>
+        OperatingSystem.IsWindows() && File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "SegUIVar.ttf"))
+            ? "Segoe UI Variable Text"
+            : null;
 }

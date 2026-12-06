@@ -46,12 +46,13 @@ public sealed class ThemePreview : Control
         var rowHeight = Math.Ceiling(panelSize * 1.55);
         var mono = MainWindow.DefaultMonospace();
 
-        // The bar of the active panel.
+        // The bar of the active panel: a line under the path, or the theme's band (PaneView.Refresh).
         var bar = new Rect(0, 0, bounds.Width, 22);
-        context.FillRectangle(palette.Brush(ThemeRole.HeaderActive), bar);
+        context.FillRectangle(palette.Brush(ThemeRole.HeaderActive), palette.HeaderIsLine ? new Rect(0, bar.Bottom - 2, bar.Width, 2) : bar);
         var barFace = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
-        context.DrawText(Text("~/projects/trifora", barFace, 12, palette.Brush(ThemeRole.HeaderText)), new Point(8, 4));
-        var branch = Text("main ●2", barFace, 12, palette.Brush(ThemeRole.HeaderText));
+        var barText = palette.Brush(palette.HeaderIsLine ? ThemeRole.Text : ThemeRole.HeaderText);
+        context.DrawText(Text("~/projects/trifora", barFace, 12, barText), new Point(8, 4));
+        var branch = Text("main ●2", barFace, 12, barText);
         context.DrawText(branch, new Point(bounds.Width - branch.Width - 8, 4));
 
         IBrush Named(string name) => palette.FileBrush(name, false) ?? palette.Brush(ThemeRole.Text);
@@ -73,8 +74,7 @@ public sealed class ThemePreview : Control
             var rect = new Rect(1.5, y + 0.5, Math.Max(0, bounds.Width - 3), rowHeight - 1);
             if (index == 1)
             {
-                var fill = palette.Color(ThemeRole.Cursor);
-                context.DrawRectangle(new SolidColorBrush(fill), new Pen(new SolidColorBrush(Color.FromArgb(255, fill.R, fill.G, fill.B)), 1), rect, 3, 3);
+                FileListControl.DrawCursor(context, palette, rect, active: true);
             }
             else if (index == 3)
             {

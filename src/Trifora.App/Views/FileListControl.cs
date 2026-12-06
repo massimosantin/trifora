@@ -413,15 +413,7 @@ public sealed partial class FileListControl : Control
                 DrawRecent(context, palette, item, rowRect);
                 if (row == _panel.Cursor)
                 {
-                    if (IsActivePanel)
-                    {
-                        var fill = palette.Color(ThemeRole.Cursor);
-                        context.DrawRectangle(new SolidColorBrush(fill), new Pen(new SolidColorBrush(Avalonia.Media.Color.FromArgb(255, fill.R, fill.G, fill.B)), 1), rowRect, 3, 3);
-                    }
-                    else
-                    {
-                        context.DrawRectangle(palette.Brush(ThemeRole.CursorInactive), null, rowRect, 3, 3);
-                    }
+                    DrawCursor(context, palette, rowRect, IsActivePanel);
                 }
                 DrawRow(context, palette, item, y, columns);
             }
@@ -1008,6 +1000,20 @@ public sealed partial class FileListControl : Control
             return true;
         }
         return false;
+    }
+
+    /// <summary>The row under the cursor, as Windows 11 marks a selection: a tint, and in the active panel a bar of its colour on the left.</summary>
+    internal static void DrawCursor(DrawingContext context, Palette palette, Rect row, bool active)
+    {
+        if (!active)
+        {
+            context.DrawRectangle(palette.Brush(ThemeRole.CursorInactive), null, row, 4, 4);
+            return;
+        }
+        var fill = palette.Color(ThemeRole.Cursor);
+        context.DrawRectangle(new SolidColorBrush(fill), null, row, 4, 4);
+        var bar = new Rect(row.X, row.Y + Math.Min(4, row.Height / 4), 3, Math.Max(0, row.Height - 2 * Math.Min(4, row.Height / 4)));
+        context.DrawRectangle(new SolidColorBrush(Avalonia.Media.Color.FromArgb(255, fill.R, fill.G, fill.B)), null, bar, 1.5, 1.5);
     }
 
     protected override void OnTextInput(TextInputEventArgs e)

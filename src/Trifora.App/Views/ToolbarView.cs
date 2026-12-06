@@ -33,17 +33,7 @@ public sealed class ToolbarView : Grid
         // Transparent rather than nothing: a right click between the buttons opens the menu too.
         Background = Brushes.Transparent;
         // Flat buttons, of the toolbar's own grey: only the one under the pointer, pressed or on stands out.
-        foreach (var type in new[] { typeof(Button), typeof(ToggleButton) })
-        {
-            Styles.Add(new Style(x => x.OfType(type))
-            {
-                Setters = { new Setter(BackgroundProperty, Brushes.Transparent), new Setter(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, Brushes.Transparent) },
-            });
-            Styles.Add(new Style(x => x.OfType(type).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
-            {
-                Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent), new Setter(ContentPresenter.BorderBrushProperty, Brushes.Transparent) },
-            });
-        }
+        UseFlatButtons(Styles);
         var menu = new ContextMenu { ItemsSource = MenuItems() };
         menu.Opening += (_, _) => menu.ItemsSource = MenuItems();
         ContextMenu = menu;
@@ -51,6 +41,22 @@ public sealed class ToolbarView : Grid
     }
 
     public Workspace Workspace => _workspace;
+
+    /// <summary>Buttons without a fill or a border of their own, as in Windows 11's command bars: the one under the pointer, pressed or on shows.</summary>
+    internal static void UseFlatButtons(Styles styles)
+    {
+        foreach (var type in new[] { typeof(Button), typeof(ToggleButton) })
+        {
+            styles.Add(new Style(x => x.OfType(type))
+            {
+                Setters = { new Setter(BackgroundProperty, Brushes.Transparent), new Setter(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty, Brushes.Transparent) },
+            });
+            styles.Add(new Style(x => x.OfType(type).Class(":disabled").Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
+            {
+                Setters = { new Setter(ContentPresenter.BackgroundProperty, Brushes.Transparent), new Setter(ContentPresenter.BorderBrushProperty, Brushes.Transparent) },
+            });
+        }
+    }
 
     private List<Control> MenuItems() =>
     [

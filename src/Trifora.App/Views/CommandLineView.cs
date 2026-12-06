@@ -401,6 +401,7 @@ public sealed class FunctionKeyBar : Grid
     public FunctionKeyBar(Workspace workspace)
     {
         _workspace = workspace;
+        ToolbarView.UseFlatButtons(Styles);
         for (var key = 2; key <= 8; key++)
         {
             ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));

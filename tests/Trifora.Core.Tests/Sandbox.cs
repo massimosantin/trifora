@@ -34,6 +34,8 @@ internal sealed class Sandbox : IDisposable
         try
         {
             var link = PathOf(relative);
+            // Windows does not follow a link whose target is written with "/".
+            target = target.Replace('/', Path.DirectorySeparatorChar);
             var resolved = Path.IsPathFullyQualified(target) ? target : Path.Combine(Path.GetDirectoryName(link)!, target);
             // Windows tells links to folders from links to files.
             if (Directory.Exists(resolved))

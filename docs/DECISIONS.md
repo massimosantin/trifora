@@ -168,6 +168,15 @@ Shift+↓, which marks too.
   pointer, pressed or on, and a thin line where two areas meet. Chosen by
   the user over lines alone and over panels drawn as cards; the colours,
   for the light and the dark theme, are in `App.axaml`.
+- **Windows 11's look.** (2026-12-06, chosen by the user over the title
+  bar with Mica and tabs and over a command bar as File Explorer's.) The
+  active panel is told by a line of the accent under its path, the other's
+  path dimmed, where Bifora has a coloured bar; a theme that gives the bar
+  its own colour keeps it, since that colour is part of the theme. The row
+  under the cursor has rounded corners and, in the active panel, a bar of
+  its colour on the left instead of a frame, in every theme. The function
+  keys are flat, as the toolbar's buttons. On Windows 11 the font is Segoe
+  UI Variable; Windows 10, which lacks it, keeps Segoe UI.
 - **F3** opens Trifora's viewer for every file, pictures included (in
   its Formatted mode): Quick Look is macOS only, so there is no choice
   between the two as in Bifora's settings. F4 in the viewer, in Compare

@@ -56,12 +56,12 @@ Decided on 2026-11-29:
   to `ae69a1e` (0.7.5 and 0.7.6), as listed in "Bifora 0.7.5 and 0.7.6"
   below. The states Windows gives to cloud files are not tried yet on a
   real cloud folder.
-- **Wave 12, done on macOS and Linux (2026-12-03):** Bifora from `ae69a1e`
+- **Wave 12, done (2026-12-03; on Windows 2026-12-06):** Bifora from `ae69a1e`
   to `cedf61a` (0.7.7, 0.7.8 and 0.7.9), as listed in "Bifora 0.7.7 to
-  0.7.9" below. Not tried on Windows.
-- **Wave 13, done on macOS and Linux (2026-12-03):** Bifora from `cedf61a`
+  0.7.9" below.
+- **Wave 13, done (2026-12-03; on Windows 2026-12-06):** Bifora from `cedf61a`
   to `5e17f05` (0.7.10 and 0.7.11), as listed in "Bifora 0.7.10 and 0.7.11"
-  below. Not tried on Windows.
+  below.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).

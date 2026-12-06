@@ -41,6 +41,12 @@ public sealed class Palette
         return new Palette(theme, dark, accent);
     }
 
+    /// <summary>
+    /// The active panel is told by a line under its path, as Windows 11 does,
+    /// when the theme gives no colour to the bar; a theme that gives one keeps it.
+    /// </summary>
+    public bool HeaderIsLine => new[] { ThemeRole.HeaderActive, ThemeRole.HeaderInactive, ThemeRole.HeaderText }.All(r => _theme.Color(r)?.Value(_dark) is null);
+
     public Color Color(ThemeRole role)
     {
         if (_theme.Color(role)?.Value(_dark) is { } hex && Parse(hex) is { } color)
