@@ -35,6 +35,25 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void The_plus_after_the_tabs_opens_a_new_tab_on_the_same_folder_in_its_own_panel()
+    {
+        using var bench = new Bench();
+        var window = Open(bench);
+        Assert.Equal(Side.Left, bench.Workspace.ActiveSide);
+        var plus = window.RightPane.NewTabButton;
+        Assert.True(plus.IsVisible);
+        Assert.StartsWith(L("Nuova scheda"), ToolTip.GetTip(plus) as string, StringComparison.Ordinal);
+        plus.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(2, bench.Right.Tabs.Count);
+        Assert.Equal(1, bench.Right.SelectedIndex);
+        Assert.Equal(bench.Right.Tabs[0].Directory, bench.Right.Tabs[1].Directory);
+        Assert.Single(bench.Left.Tabs);
+        Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Typing_in_a_panel_goes_to_the_command_line_and_the_panel_keeps_the_keyboard()
     {
         using var bench = new Bench();

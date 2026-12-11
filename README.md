@@ -55,7 +55,8 @@ where Windows and Linux have Ctrl). Help → Keyboard Shortcuts (F1) lists
 those of the system Trifora runs on.
 
 - **Two panels with tabs.** Each tab keeps its own folder, cursor, selection,
-  sort order and history. Drag a tab along its bar to reorder the tabs, or
+  sort order and history. The + after the tabs, or Ctrl+T (⌘T on macOS),
+  opens one more on the same folder. Drag a tab along its bar to reorder the tabs, or
   onto the other panel's to move it there (with Alt, to copy it). Tabs,
   folders and window layout are restored at the next launch.
 - **Keyboard first.** F3 view, F4 edit, F5 copy, F6 move, F7 new folder, F8

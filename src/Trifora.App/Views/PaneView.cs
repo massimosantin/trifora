@@ -46,9 +46,23 @@ public sealed partial class PaneView : DockPanel
         InitializeGit();
 
         var tabsHolder = new Panel { Children = { _tabs, _insertion } };
+        // Right after the last tab, as in Bifora: a new tab on the same folder.
+        NewTabButton = new Button
+        {
+            Content = "+", Padding = new Thickness(6, 0), Margin = new Thickness(4, 0, 0, 0), Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0), Focusable = false, VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(NewTabButton, Commands.Info(CommandId.NewTab) is { Gesture: { } gesture } info
+            ? info.Title + " (" + Commands.Describe(gesture) + ")" : L("Nuova scheda"));
+        NewTabButton.Click += (_, _) =>
+        {
+            _workspace.SetActive(Side);
+            _panel.NewTab();
+            List.Focus();
+        };
         var tabsScroller = new ScrollViewer
         {
-            Content = tabsHolder,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { tabsHolder, NewTabButton } },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
@@ -245,6 +259,9 @@ public sealed partial class PaneView : DockPanel
     private string? _shownDirectory;
     private long? _freeSpace;
     private string _tabsSignature = "";
+
+    /// <summary>The + after the tabs.</summary>
+    internal Button NewTabButton { get; }
     private bool _showsCloud = true;
 
     private long? FreeSpace()

@@ -82,7 +82,7 @@ and Linux (see the notes).
 | 3. Marking files | M-01 – M-07 | done | Tested: all. Ctrl+click on Windows and Linux |
 | 4. Sorting and hidden files | V-01 – V-09 | done | Tested: V-01 – V-03, V-05 – V-08. V-09: in an archive the extra columns stay empty; the history of Git opens in a window (see DECISIONS.md) |
 | 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 opens Trifora's viewer |
-| 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06, reordering. T-09, T-10 by mouse only |
+| 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06 (T-01 with the + after the tabs too, as in Bifora, since 2026-12-11), reordering. T-09, T-10 by mouse only |
 | 7. Locations dropdown | D-01 – D-08 | done | Volumes with free space, favourites, cloud drives and the network of each system (wave 4). Tested: D-01, D-04, D-06, D-08; D-07 (logging in to a real server) by hand |
 | 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens the terminal of the settings |
 | 9. Toolbar | B-01 – B-04 | done | Tested: B-01 – B-03. Customize Toolbar is a window of Trifora's own, with Bifora's 49 buttons and three more (wave 4) |
