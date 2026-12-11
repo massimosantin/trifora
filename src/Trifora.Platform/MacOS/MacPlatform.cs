@@ -102,6 +102,20 @@ internal sealed partial class MacPlatform : IPlatform
     public bool IsCloudFolder(string folder) =>
         Platform.CloudDrives.IsCloudFolderOnMac(folder, Paths.Home) || MacCloud.IsUbiquitous(folder);
 
+    /// <summary>What <c>smbutil view</c> lists, with no password (the Keychain and guest access only), as Bifora's <c>NetworkBrowser.readShares</c>.</summary>
+    public async Task<IReadOnlyList<string>?> ServerShares(ServerAddress server, CancellationToken cancel)
+    {
+        try
+        {
+            var view = await Processes.Run("/usr/bin/smbutil", ["view", "-N", "//" + server.Host], TimeSpan.FromSeconds(10), cancel);
+            return view.Succeeded ? NetworkTexts.SmbutilShares(view.Output) : null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The SMB servers Bonjour finds in a few seconds, as the Finder's Network; this Mac left out.</summary>
     public async Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel)
     {

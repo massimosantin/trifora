@@ -86,8 +86,14 @@ public sealed class AppSettings
     /// <summary>The SFTP servers connected to lately, the last one first, as their addresses (no passwords).</summary>
     public List<string> SftpServers { get; set; } = [];
 
-    /// <summary>The address typed last in Connect to Server (SMB and the others the system mounts).</summary>
+    /// <summary>The address typed last in Connect to Server, before it kept a list: read only when there is no list.</summary>
     public string? LastServerAddress { get; set; }
+
+    /// <summary>The last ten addresses typed in Connect to Server (SMB, WebDAV and the others the system mounts), the latest first; null until one is.</summary>
+    public List<string>? ServerAddresses { get; set; }
+
+    /// <summary>The hosts of <c>~/.ssh/config</c> taken off the lists of servers; the file is not touched.</summary>
+    public List<string> HiddenSshHosts { get; set; } = [];
 
     // Containers (Settings → Containers)
     /// <summary>Docker and Podman containers in the menus, where docker or podman is installed. On unless turned off.</summary>

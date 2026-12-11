@@ -531,7 +531,8 @@
 "Indica una dimensione valida." = "Enter a valid size.";
 "Indietro" = "Back";
 "Indirizzo del repository da clonare (per esempio git@github.com:nome/progetto.git):" = "Address of the repository to clone (for example git@github.com:name/project.git):";
-"Indirizzo del server, per esempio smb://server/condivisione:" = "Server address, for example smb://server/share:";
+"Indirizzo del server, per esempio smb://server/condivisione, oppure https://server/cartella per WebDAV e SharePoint:" = "Server address, for example smb://server/share, or https://server/folder for WebDAV and SharePoint:";
+"SharePoint Online vuole l'accesso di Microsoft 365, che il WebDAV di macOS non sa fare: sincronizza la raccolta con OneDrive e la trovi tra le unità cloud." = "SharePoint Online wants a Microsoft 365 login, which the WebDAV of macOS cannot do: sync the library with OneDrive and you find it among the cloud drives.";
 "Indirizzo di «%@» (per esempio git@github.com:nome/progetto.git):" = "Address of “%@” (for example git@github.com:name/project.git):";
 "Indirizzo non valido" = "Invalid address";
 "Informazioni su Bifora" = "About Bifora";
@@ -674,6 +675,10 @@
 "Nessun segnalibro" = "No bookmarks";
 "Nessun segno di conflitto in «%@»" = "No conflict markers in “%@”";
 "Nessun server trovato" = "No servers found";
+"Nessuna condivisione" = "No shares";
+"Serve l'accesso per vedere le condivisioni" = "Log in to see the shares";
+"Lettura delle condivisioni…" = "Reading the shares…";
+"Connetti…" = "Connect…";
 "Nessuna" = "None";
 "Nessuna cartella dal Finder" = "No folder from the Finder";
 "Nessuna cartella del PATH in cui scrivere" = "No folder of the PATH can be written to";
@@ -1344,3 +1349,10 @@
 "Segna sulle icone i file solo nel cloud e quelli su questo Mac" = "Mark on the icons the files only in the cloud and those on this Mac";
 "Nelle cartelle di iCloud Drive, OneDrive e degli altri servizi: una nuvoletta o una spunta." = "In the folders of iCloud Drive, OneDrive and the other services: a cloud or a tick.";
 "Cloud:" = "Cloud:";
+"Togli dall'elenco" = "Remove from List";
+"Accesso ai file:" = "File access:";
+"Completo" = "Full";
+"Chiesto cartella per cartella" = "Asked folder by folder";
+"Apri Impostazioni di Sistema…" = "Open System Settings…";
+"Con l'accesso completo al disco macOS chiede il permesso una volta sola, non cartella per cartella." = "With Full Disk Access macOS asks for permission once, not folder by folder.";
+"Apre Privacy e sicurezza → Accesso completo al disco: accendi Bifora nell'elenco (se non c'è, aggiungilo con +), poi chiudi e riapri Bifora. Da quel momento macOS non chiede più il permesso per Scrivania, Documenti, Download, dischi esterni e volumi di rete uno alla volta." = "Opens Privacy & Security → Full Disk Access: turn Bifora on in the list (if it is not there, add it with +), then quit and reopen Bifora. From then on macOS no longer asks for Desktop, Documents, Downloads, external disks and network volumes one at a time.";

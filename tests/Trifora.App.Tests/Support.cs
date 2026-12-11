@@ -14,9 +14,14 @@ internal sealed class FakeDialogs : IDialogs
     public List<string> Errors { get; } = [];
     public int Beeps { get; private set; }
 
-    public Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false)
+    /// <summary>The list the last prompt offered, and how it takes one off.</summary>
+    public (IReadOnlyList<string>? History, Action<string>? Forget) LastList { get; private set; }
+
+    public Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false,
+        IReadOnlyList<string>? history = null, Action<string>? forget = null)
     {
         Asked.Add($"{title}|{message}|{initial}");
+        LastList = (history, forget);
         return Task.FromResult(Texts.Count > 0 ? Texts.Dequeue() : null);
     }
 

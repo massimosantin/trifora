@@ -224,6 +224,16 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
     /// <summary>The hosts named in <c>~/.ssh/config</c>, patterns aside.</summary>
     public IReadOnlyList<string> ConfiguredHosts => SshConfig.Load(Options.ConfigFile).Hosts;
 
+    /// <summary>The hosts of <c>~/.ssh/config</c> to list: all but those taken off the list.</summary>
+    public IReadOnlyList<string> ListedHosts => [.. ConfiguredHosts.Where(h => !settings.HiddenSshHosts.Contains(h))];
+
+    /// <summary>Takes a host of <c>~/.ssh/config</c> off the lists; the file is not touched, and the host still opens by its name.</summary>
+    public void Hide(string host)
+    {
+        settings.HiddenSshHosts.Remove(host);
+        settings.HiddenSshHosts.Add(host);
+    }
+
     /// <summary>
     /// The servers of the locations dropdown after those kept by name: the
     /// ones used lately, then the hosts of <c>~/.ssh/config</c> not among them.
@@ -232,7 +242,7 @@ public sealed class RemoteSessions(AppSettings settings, ISshPrompts prompts) : 
     {
         var saved = Saved.List;
         var servers = RecentNotSaved().ToList();
-        foreach (var host in ConfiguredHosts)
+        foreach (var host in ListedHosts)
         {
             if (!servers.Any(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && s.User is null && s.Port is null)
                 && !saved.Any(s => string.Equals(s.Host, host, StringComparison.OrdinalIgnoreCase) && s.User.Length == 0))

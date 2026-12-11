@@ -53,4 +53,38 @@ public class ServerAddressTests
         Assert.Equal("[fe80::1]", ServerAddress.Parse("smb://[fe80::1]/share")!.Host);
         Assert.Equal("nas.local/dati", ServerAddress.Parse("smb://nas.local/dati")!.Title);
     }
+
+    [Fact]
+    public void WebDAV_addresses_in_every_spelling_and_SharePoint_pages()
+    {
+        string? Typed(string text) => ServerAddress.Parse(text)?.Url;
+        Assert.Equal("https://dav.example.com/remote.php/dav/files/anna", Typed("https://dav.example.com/remote.php/dav/files/anna"));
+        Assert.Equal("http://nas.local:5005/dati", Typed("webdav://nas.local:5005/dati"));
+        Assert.Equal("https://nas.local/Foto%202024", Typed("davs://nas.local/Foto 2024"));
+        // Pasted from a browser, already encoded: not encoded twice.
+        Assert.Equal("https://nas.local/Foto%202024?a=b", Typed("https://nas.local/Foto%202024?a=b"));
+        Assert.Equal("smb://nas.local/Foto%202024", Typed("smb://nas.local/Foto%202024"));
+        // A SharePoint library as the browser shows it, then a folder in it.
+        Assert.Equal("https://intranet.example.com/sites/Team/Shared%20Documents",
+            Typed("https://intranet.example.com/sites/Team/Shared%20Documents/Forms/AllItems.aspx"));
+        Assert.Equal("https://contoso.sharepoint.com/sites/Team/Shared%20Documents/A%20%26%20B",
+            Typed("https://contoso.sharepoint.com/sites/Team/Shared%20Documents/Forms/AllItems.aspx?id=%2Fsites%2FTeam%2FShared%20Documents%2FA%20%26%20B&viewid=1c2d"));
+        Assert.Equal("http://sp/Docs/2026", Typed("http://sp/Docs/Forms/AllItems.aspx?RootFolder=%2FDocs%2F2026&View=%7B1%7D"));
+        Assert.Equal("http://sp/Docs", Typed("http://sp/Docs/Forms/AllItems.aspx?id=%2FDocs%2F..%2F..%2Fetc"));
+        // Any other page is left alone.
+        Assert.Equal("https://example.com/Forms/guida.html?id=/x", Typed("https://example.com/Forms/guida.html?id=/x#top"));
+        Assert.True(ServerAddress.Parse("https://contoso.sharepoint.com/sites/Team")!.IsSharePointOnline);
+        Assert.False(ServerAddress.Parse("https://sharepoint.example.com/sites/Team")!.IsSharePointOnline);
+        // Windows reaches them through its WebDAV redirector.
+        Assert.Equal(@"\\nas.local@SSL\Foto 2024", ServerAddress.Parse("davs://nas.local/Foto 2024")!.WebDavUnc);
+        Assert.Equal(@"\\nas.local@5005\DavWWWRoot", ServerAddress.Parse("webdav://nas.local:5005")!.WebDavUnc);
+    }
+
+    [Fact]
+    public void A_Bonjour_name_keeps_its_encoded_bytes()
+    {
+        var address = ServerAddress.Parse("smb://Mac%20di%20Anna._smb._tcp.local/Foto%202024")!;
+        Assert.Equal(("Mac%20di%20Anna._smb._tcp.local", "Foto 2024"), (address.Host, address.Share));
+        Assert.Equal("smb://Mac%20di%20Anna._smb._tcp.local/Foto%202024", address.Url);
+    }
 }

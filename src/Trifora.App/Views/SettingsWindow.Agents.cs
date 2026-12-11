@@ -113,7 +113,7 @@ public sealed partial class SettingsWindow
             [(ContextFormat.Markdown, L("Markdown")), (ContextFormat.Xml, L("XML, con i tag <document>"))],
             settings.ContextFormat, value => settings.ContextFormat = value);
 
-        return new StackPanel
+        var section = new StackPanel
         {
             Spacing = 4,
             Children =
@@ -128,6 +128,47 @@ public sealed partial class SettingsWindow
                 Note(L("%@: i file segnati con il loro percorso, per una chat con un modello linguistico.", Shortcut(CommandId.CopyAsContext))),
             },
         };
+        if (OperatingSystem.IsMacOS())
+        {
+            section.Children.AddRange(FullDiskAccessRow());
+        }
+        return section;
+    }
+
+    /// <summary>
+    /// macOS: whether Trifora has Full Disk Access, told by a file only that
+    /// access opens (trying never asks anything), and the list of System
+    /// Settings where it is given. As Bifora's <c>DeveloperFilesSettings</c>.
+    /// </summary>
+    private Control[] FullDiskAccessRow()
+    {
+        var state = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+        void Update()
+        {
+            bool full;
+            try
+            {
+                using var file = File.OpenRead(Path.Combine(Paths.Home, "Library/Application Support/com.apple.TCC/TCC.db"));
+                full = true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                full = false;
+            }
+            state.Text = full ? L("Completo") : L("Chiesto cartella per cartella");
+        }
+        Update();
+        // Back from System Settings, the answer may have changed.
+        Activated += (_, _) => Update();
+        var open = new Button { Content = L("Apri Impostazioni di Sistema…") };
+        ToolTip.SetTip(open, L("Apre Privacy e sicurezza → Accesso completo al disco: accendi Trifora nell'elenco (se non c'è, aggiungilo con +), poi chiudi e riapri Trifora. Da quel momento macOS non chiede più il permesso per Scrivania, Documenti, Download, dischi esterni e volumi di rete uno alla volta."));
+        open.Click += (_, _) => _workspace.Platform.Open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
+        return
+        [
+            Label(L("Accesso ai file:")),
+            new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { state, open } },
+            Note(L("Con l'accesso completo al disco macOS chiede il permesso una volta sola, non cartella per cartella.")),
+        ];
     }
 
     // The trifora command

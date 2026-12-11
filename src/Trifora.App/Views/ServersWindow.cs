@@ -72,6 +72,15 @@ public sealed class ServersWindow : Window
                 _session.Selected = _list.SelectedIndex;
             }
         };
+        // Delete, or Backspace, when the list has the keyboard.
+        _list.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Delete or Key.Back && e.KeyModifiers == KeyModifiers.None && _session.CanDelete)
+            {
+                _ = _session.Delete();
+                e.Handled = true;
+            }
+        };
         _list.DoubleTapped += (_, e) =>
         {
             // A double click on nothing, or on the name of a group, does nothing.

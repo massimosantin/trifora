@@ -111,8 +111,9 @@ those of the system Trifora runs on.
   them together.
 - **Locations** (Alt+F1, Alt+F2). A dropdown per panel with volumes, cloud
   drives (iCloud Drive, OneDrive, Dropbox, Google Drive…), favourite folders
-  and the file servers on the local network; Connect to Server opens an SMB
-  share, the system asking for the password.
+  and the file servers on the local network, each with its shares; Connect
+  to Server opens an SMB share or a WebDAV folder (SharePoint too), the
+  system asking for the password, and keeps the last ten addresses.
 - **SFTP panels.** A panel can show a folder of a server (Go → Connect to
   SFTP Server, Ctrl+N, or the SFTP section of the locations dropdown, with
   the hosts of `~/.ssh/config`). The SFTP Servers window keeps servers under

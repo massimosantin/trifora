@@ -91,7 +91,7 @@ public static class Gvfs
         return [.. shares.OrderBy(s => s.Title, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    /// <summary>The folder of the SMB share of <paramref name="address"/>, if gvfs has it mounted.</summary>
+    /// <summary>The folder of the SMB share or of the WebDAV folder of <paramref name="address"/>, if gvfs has it mounted.</summary>
     public static string? FindShare(string folder, ServerAddress address)
     {
         try
@@ -102,6 +102,19 @@ public static class Gvfs
             }
             foreach (var path in Directory.EnumerateDirectories(folder))
             {
+                if (address.IsWebDav)
+                {
+                    // dav:host=nas,ssl=true,port=5005,prefix=%2Fdati
+                    if (Parse(Path.GetFileName(path)) is { Kind: "dav" } dav
+                        && dav.Get("host").Equals(address.Host, StringComparison.OrdinalIgnoreCase)
+                        && dav.Get("ssl").Equals("true", StringComparison.OrdinalIgnoreCase) == (address.Scheme == "https")
+                        && dav.Get("port") == (address.Port?.ToString(CultureInfo.InvariantCulture) ?? "")
+                        && dav.Get("prefix").Trim('/').Equals(address.Path, StringComparison.Ordinal))
+                    {
+                        return path;
+                    }
+                    continue;
+                }
                 if (Parse(Path.GetFileName(path)) is { Kind: "smb-share" } mount
                     && mount.Get("server").Equals(address.Host, StringComparison.OrdinalIgnoreCase)
                     && mount.Get("share").Equals(address.Share, StringComparison.OrdinalIgnoreCase)
@@ -124,7 +137,8 @@ public static class NetworkTexts
 {
     /// <summary>
     /// The mount point of a share in the output of macOS's <c>mount</c>, whose
-    /// lines read <c>//user@server/share on /Volumes/share (smbfs, …)</c>.
+    /// lines read <c>//user@server/share on /Volumes/share (smbfs, …)</c>, or
+    /// of a WebDAV folder, <c>https://server/folder/ on /Volumes/folder (webdav, …)</c>.
     /// </summary>
     public static string? MountPointOf(string mountOutput, ServerAddress address)
     {
@@ -138,6 +152,15 @@ public static class NetworkTexts
             }
             var source = line[..on];
             var point = line[(on + 4)..kind];
+            if (address.IsWebDav)
+            {
+                if (ServerAddress.Parse(source) is { IsWebDav: true } mounted && mounted.Scheme == address.Scheme && mounted.Port == address.Port
+                    && mounted.Host.Equals(address.Host, StringComparison.OrdinalIgnoreCase) && mounted.Path == address.Path)
+                {
+                    return point;
+                }
+                continue;
+            }
             if (!source.StartsWith("//", StringComparison.Ordinal))
             {
                 continue;
@@ -190,6 +213,19 @@ public static class NetworkTexts
         }
         return [.. names.Select(n => new NetworkServer(n, BonjourAddress(n)))];
     }
+
+    /// <summary>
+    /// The disk shares in what macOS's <c>smbutil view</c> writes, whose lines
+    /// read <c>Foto 2024    Disk    Le foto</c>; the hidden ones (<c>C$</c>,
+    /// <c>IPC$</c>) and printers are left out.
+    /// </summary>
+    public static IReadOnlyList<string> SmbutilShares(string output) =>
+        [.. output.Split('\n').Select(line => System.Text.RegularExpressions.Regex.Match(line, @"^(.+?)\s+Disk(\s|$)"))
+            .Where(m => m.Success).Select(m => m.Groups[1].Value.Trim()).Where(name => !name.EndsWith('$'))];
+
+    /// <summary>The shares in what <c>gio list smb://server/</c> writes, one name a line; the hidden ones left out.</summary>
+    public static IReadOnlyList<string> GioShares(string output) =>
+        [.. output.Split('\n').Select(l => l.TrimEnd('\r')).Where(name => name.Trim().Length > 0 && !name.EndsWith('$'))];
 
     /// <summary>The address that connects to a server by its Bonjour name, as the Finder does: <c>smb://Name._smb._tcp.local</c>.</summary>
     public static string BonjourAddress(string name)

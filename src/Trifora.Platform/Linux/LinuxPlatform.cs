@@ -155,6 +155,30 @@ internal sealed class LinuxPlatform : IPlatform
 
     public IReadOnlyList<Place> MountedShares() => Gvfs.Shares(Gvfs.Folder());
 
+    /// <summary>The shares gvfs lists for the server, which it mounts first as a guest: with nothing on its input gio asks for no password.</summary>
+    public async Task<IReadOnlyList<string>?> ServerShares(ServerAddress server, CancellationToken cancel)
+    {
+        if (Launcher.Find("gio") is not { } gio)
+        {
+            return null;
+        }
+        var url = new ServerAddress("smb", server.Host, "", Port: server.Port).Url + "/";
+        try
+        {
+            var mount = await Processes.Run("env", ["LC_ALL=C", gio, "mount", url], TimeSpan.FromSeconds(10), cancel);
+            if (!mount.Succeeded && !mount.Error.Contains("already mounted", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            var list = await Processes.Run(gio, ["list", url], TimeSpan.FromSeconds(10), cancel);
+            return list.Succeeded ? NetworkTexts.GioShares(list.Output) : null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The SMB servers of the file manager's Network (gvfs's <c>network:///</c>), when gio is there.</summary>
     public async Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel)
     {

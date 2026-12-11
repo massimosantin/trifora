@@ -4,6 +4,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Trifora.App.Model;
 using Trifora.Core;
 using static Trifora.Core.Texts;
@@ -13,8 +14,13 @@ namespace Trifora.App.Views;
 /// <summary>The dialogs of Trifora, as small modal windows over the main one.</summary>
 public sealed class Dialogs(Window owner) : IDialogs
 {
-    public async Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false)
+    public async Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false,
+        IReadOnlyList<string>? history = null, Action<string>? forget = null)
     {
+        if (history is not null)
+        {
+            return await AskWithList(title, message, initial, okTitle, history, forget ?? (_ => { }));
+        }
         var box = new TextBox { Text = initial, MinWidth = 420 };
         var dialog = new DialogWindow(title, message, box, [(okTitle, "ok", true, false), (L("Annulla"), "cancel", false, true)]);
         dialog.Opened += (_, _) =>
@@ -30,6 +36,48 @@ public sealed class Dialogs(Window owner) : IDialogs
             {
                 box.SelectAll();
             }
+        };
+        await dialog.ShowDialog(owner);
+        return dialog.Result == "ok" ? box.Text ?? "" : null;
+    }
+
+    /// <summary>
+    /// The field of a prompt that keeps its answers: they complete what is
+    /// typed and are listed when it is emptied; under it the button that
+    /// takes the one shown off the list. As Bifora's <c>HistoryField</c>.
+    /// </summary>
+    private async Task<string?> AskWithList(string title, string message, string initial, string okTitle, IReadOnlyList<string> history, Action<string> forget)
+    {
+        var items = new System.Collections.ObjectModel.ObservableCollection<string>(history);
+        var box = new AutoCompleteBox
+        {
+            Text = initial, MinWidth = 420, ItemsSource = items, MinimumPrefixLength = 0,
+            FilterMode = AutoCompleteFilterMode.StartsWith, IsTextCompletionEnabled = true,
+        };
+        var remove = new Button { Content = L("Togli dall'elenco"), FontSize = 11, Padding = new Thickness(8, 2), HorizontalAlignment = HorizontalAlignment.Left };
+        void Update() => remove.IsEnabled = items.Contains(box.Text ?? "");
+        box.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == AutoCompleteBox.TextProperty)
+            {
+                Update();
+            }
+        };
+        remove.Click += (_, _) =>
+        {
+            var text = box.Text ?? "";
+            forget(text);
+            items.Remove(text);
+            box.Text = "";
+            box.Focus();
+        };
+        Update();
+        var field = new StackPanel { Spacing = 6, Children = { box, remove } };
+        var dialog = new DialogWindow(title, message, field, [(okTitle, "ok", true, false), (L("Annulla"), "cancel", false, true)]);
+        dialog.Opened += (_, _) =>
+        {
+            box.Focus();
+            box.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.SelectAll();
         };
         await dialog.ShowDialog(owner);
         return dialog.Result == "ok" ? box.Text ?? "" : null;

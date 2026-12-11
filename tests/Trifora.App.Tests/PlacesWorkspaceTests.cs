@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Trifora.App.Model;
 using Trifora.App.Views;
 using Trifora.Core;
@@ -71,6 +72,17 @@ internal sealed class PlacesPlatform : IPlatform
         return [.. Servers];
     }
 
+    /// <summary>The shares each server tells, by host; a server not here wants a login.</summary>
+    public Dictionary<string, List<string>> Shares { get; } = [];
+
+    public int SharesAsked { get; private set; }
+
+    public Task<IReadOnlyList<string>?> ServerShares(ServerAddress server, CancellationToken cancel)
+    {
+        SharesAsked++;
+        return Task.FromResult<IReadOnlyList<string>?>(Shares.TryGetValue(server.Host, out var shares) ? shares : null);
+    }
+
     public Task<string?> ConnectToServer(ServerAddress address, CancellationToken cancel)
     {
         Connected.Add(address);
@@ -136,10 +148,31 @@ public class PlacesTests
         await Wave3.Settle(() => bench.Workspace.ServersSearched);
         var server = window.LeftPane.LocationItems().OfType<MenuItem>().Single(i => Header(i) == "NAS di casa");
 
-        // Without a share, Windows and Linux ask for it, the server written already.
-        bench.Dialogs.Texts.Enqueue("smb://nas.local/photos");
+        // An SMB server opens on its shares, read when it is pointed at.
+        Assert.Equal([L("Lettura delle condivisioni…"), "", L("Connetti…")], server.Items.OfType<Control>().Select(Header));
+        platform.Shares["nas.local"] = ["photos", "music"];
+        server.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
+        await Wave3.Settle(() => server.Items.Count == 4);
+        Assert.Equal(["photos", "music", "", L("Connetti…")], server.Items.OfType<Control>().Select(Header));
+        // Asked again only after a minute.
+        server.RaiseEvent(new RoutedEventArgs(MenuItem.SubmenuOpenedEvent));
+        Assert.Equal(1, platform.SharesAsked);
         platform.ConnectsTo = bench.PathOf("share");
-        Click(server);
+        Click(server.Items.OfType<MenuItem>().First());
+        await Wave3.Settle(() => platform.Connected.Count == 1);
+        Assert.Equal(new ServerAddress("smb", "nas.local", "photos"), platform.Connected[0]);
+        platform.Connected.Clear();
+        // A server that wants a login says so.
+        platform.Servers.Add(new NetworkServer("Chiuso", "smb://locked.local/"));
+        await bench.Workspace.SearchServers();
+        var locked = window.LeftPane.LocationItems().OfType<MenuItem>().Single(i => Header(i) == "Chiuso");
+        await bench.Workspace.ReadShares(platform.Servers[^1]);
+        locked = window.LeftPane.LocationItems().OfType<MenuItem>().Single(i => Header(i) == "Chiuso");
+        Assert.Equal([L("Serve l'accesso per vedere le condivisioni"), "", L("Connetti…")], locked.Items.OfType<Control>().Select(Header));
+
+        // Connect…: without a share, Windows and Linux ask for it, the server written already.
+        bench.Dialogs.Texts.Enqueue("smb://nas.local/photos");
+        Click(server.Items.OfType<MenuItem>().Last());
         await Wave3.Settle(() => platform.Connected.Count == 1);
         Assert.Contains(bench.Dialogs.Asked, a => a.EndsWith("|smb://nas.local/", StringComparison.Ordinal));
         Assert.Equal(new ServerAddress("smb", "nas.local", "photos"), platform.Connected[0]);
@@ -167,10 +200,10 @@ public class PlacesTests
         Assert.All(platform.Connected, a => Assert.Equal(new ServerAddress("smb", "server", "share"), a));
         Assert.Equal(bench.PathOf("share"), bench.Right.Directory);
         Assert.Equal(Side.Right, bench.Workspace.ActiveSide);
-        // Each time the address typed last is offered.
-        var asked = L("Connetti al server") + "|" + L("Indirizzo del server, per esempio smb://server/condivisione:") + "|";
+        // Each time the address typed last is offered, with the others typed before.
+        var asked = L("Connetti al server") + "|" + L("Indirizzo del server, per esempio smb://server/condivisione, oppure https://server/cartella per WebDAV e SharePoint:") + "|";
         Assert.Equal([asked + "smb://", asked + "smb://server/share", asked + "server/share"], bench.Dialogs.Asked);
-        Assert.Equal(@"\\server\share", bench.Workspace.Settings.LastServerAddress);
+        Assert.Equal([@"\\server\share", "server/share", "smb://server/share"], bench.Workspace.Settings.ServerAddresses);
 
         bench.Dialogs.Texts.Enqueue("not a server!");
         await bench.Workspace.ConnectToServer(Side.Left);
@@ -184,5 +217,112 @@ public class PlacesTests
         Assert.Equal(4, platform.Connected.Count);
         Assert.Equal(bench.PathOf("left"), bench.Left.Directory);
         Assert.Empty(bench.Dialogs.Errors);
+    }
+
+    [AvaloniaFact]
+    public async Task PAN52_the_last_ten_addresses_each_once_the_latest_first_and_Remove_from_List()
+    {
+        var platform = new PlacesPlatform();
+        using var bench = new Bench(b => b.Dir("share"), platform);
+        // From before the list: the one address kept.
+        bench.Workspace.Settings.LastServerAddress = "smb://old/share";
+        Assert.Equal(["smb://old/share"], bench.Workspace.ServerAddresses);
+        for (var i = 0; i < 11; i++)
+        {
+            bench.Dialogs.Texts.Enqueue($"smb://nas{i}/share");
+            await bench.Workspace.ConnectToServer(Side.Left);
+        }
+        bench.Dialogs.Texts.Enqueue("smb://nas5/share");
+        await bench.Workspace.ConnectToServer(Side.Left);
+        Assert.Equal(["smb://nas5/share", "smb://nas10/share", "smb://nas9/share", "smb://nas8/share", "smb://nas7/share",
+            "smb://nas6/share", "smb://nas4/share", "smb://nas3/share", "smb://nas2/share", "smb://nas1/share"], bench.Workspace.ServerAddresses);
+        Assert.EndsWith("|smb://nas10/share", bench.Dialogs.Asked[^1], StringComparison.Ordinal);
+        Assert.Equal(10, bench.Dialogs.LastList.History!.Count);
+
+        // Remove from List takes the one shown off, for good.
+        bench.Dialogs.LastList.Forget!("smb://nas9/share");
+        Assert.DoesNotContain("smb://nas9/share", bench.Workspace.ServerAddresses);
+        Assert.Equal(9, bench.Workspace.Settings.ServerAddresses!.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task PAN52_a_failed_mount_of_SharePoint_Online_points_to_OneDrive()
+    {
+        var platform = new FailingPlacesPlatform();
+        using var bench = new Bench(b => b.Dir("share"), platform);
+        bench.Dialogs.Texts.Enqueue("https://contoso.sharepoint.com/sites/Team/Shared%20Documents/Forms/AllItems.aspx");
+        await bench.Workspace.ConnectToServer(Side.Left);
+        Assert.Equal(new ServerAddress("https", "contoso.sharepoint.com", "sites/Team/Shared Documents"), platform.Asked);
+        var error = Assert.Single(bench.Dialogs.Errors);
+        Assert.Contains("OneDrive", error, StringComparison.Ordinal);
+    }
+}
+
+/// <summary>The prompt that keeps its answers, as Bifora's <c>HistoryField</c>.</summary>
+public class HistoryPromptTests
+{
+    [AvaloniaFact]
+    public async Task Remove_from_List_takes_the_address_shown_off_and_empties_the_field()
+    {
+        var owner = new Window();
+        owner.Show();
+        var forgotten = new List<string>();
+        var asking = new Dialogs(owner).AskText("Connetti al server", "Indirizzo:", "smb://a/x", "Connetti",
+            history: ["smb://a/x", "smb://b/y"], forget: forgotten.Add);
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var dialog = owner.OwnedWindows.OfType<DialogWindow>().Single();
+        var box = dialog.GetLogicalDescendants().OfType<AutoCompleteBox>().Single();
+        var remove = dialog.GetLogicalDescendants().OfType<Button>().Single(b => (string?)b.Content == L("Togli dall'elenco"));
+        Assert.True(remove.IsEnabled);
+        remove.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(["smb://a/x"], forgotten);
+        Assert.Equal(["smb://b/y"], box.ItemsSource!.Cast<string>());
+        Assert.Equal("", box.Text);
+        Assert.False(remove.IsEnabled);
+        box.Text = "smb://c/z";
+        Assert.False(remove.IsEnabled);
+        dialog.Choose("ok");
+        Assert.Equal("smb://c/z", await asking);
+        owner.Close();
+    }
+}
+
+/// <summary>A system whose mounts all fail, as SharePoint Online does with WebDAV.</summary>
+internal sealed class FailingPlacesPlatform : IPlatform
+{
+    private readonly IPlatform _real = CurrentPlatform.Instance;
+
+    public ServerAddress? Asked { get; private set; }
+
+    public PlatformKind Kind => _real.Kind;
+    public ShellInfo Shell => _real.Shell;
+    public string FileManagerName => _real.FileManagerName;
+    public void MoveToTrash(string path) => FileOperation.DeleteItem(path);
+    public void Open(string path)
+    {
+    }
+
+    public void Edit(string path)
+    {
+    }
+
+    public void Reveal(string path)
+    {
+    }
+
+    public void OpenTerminal(string folder, string? command)
+    {
+    }
+
+    public IReadOnlyList<Place> Volumes() => _real.Volumes();
+    public IReadOnlyList<Place> Favourites() => _real.Favourites();
+    public void Beep()
+    {
+    }
+
+    public Task<string?> ConnectToServer(ServerAddress address, CancellationToken cancel)
+    {
+        Asked = address;
+        throw new IOException("401 Unauthorized");
     }
 }

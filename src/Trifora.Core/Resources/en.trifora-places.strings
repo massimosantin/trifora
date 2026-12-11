@@ -1,9 +1,11 @@
-/* English texts of the cloud drives, the network, Connect to Server and the administrator's password used only by Trifora. */
+/* English texts of the cloud drives, the network, Connect to Server, the access to files and the administrator's password used only by Trifora. */
 
 "%1$@ su %2$@" = "%1$@ on %2$@";
 "%@ è collegato, ma non lo trovo in %@." = "%@ is mounted, but it is not in %@.";
 "Non autorizzato" = "Not authorized";
-"Qui Trifora si collega solo a condivisioni SMB (smb://server/condivisione)." = "Here Trifora connects only to SMB shares (smb://server/share).";
+"Qui Trifora si collega solo a condivisioni SMB (smb://server/condivisione) e a cartelle WebDAV (https://server/cartella)." = "Here Trifora connects only to SMB shares (smb://server/share) and WebDAV folders (https://server/folder).";
+"SharePoint Online vuole l'accesso di Microsoft 365, che il WebDAV del sistema non sa fare: sincronizza la raccolta con OneDrive e la trovi tra le unità cloud." = "SharePoint Online wants a Microsoft 365 login, which the system's WebDAV cannot do: sync the library with OneDrive and you find it among the cloud drives.";
 "Scrivi anche la condivisione: smb://%@/condivisione." = "Write the share too: smb://%@/share.";
 "Su Windows i file non si danno a un altro utente da qui." = "On Windows files are not given to another user from here.";
 "Trifora deve cambiare proprietario o gruppo di %@." = "Trifora needs to change the owner or the group of %@.";
+"Apre Privacy e sicurezza → Accesso completo al disco: accendi Trifora nell'elenco (se non c'è, aggiungilo con +), poi chiudi e riapri Trifora. Da quel momento macOS non chiede più il permesso per Scrivania, Documenti, Download, dischi esterni e volumi di rete uno alla volta." = "Opens Privacy & Security → Full Disk Access: turn Trifora on in the list (if it is not there, add it with +), then quit and reopen Trifora. From then on macOS no longer asks for Desktop, Documents, Downloads, external disks and network volumes one at a time.";

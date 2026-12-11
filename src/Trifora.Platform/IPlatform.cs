@@ -61,6 +61,9 @@ public interface IPlatform
     /// <summary>The file servers this computer sees on the network or remembers; takes a few seconds.</summary>
     Task<IReadOnlyList<NetworkServer>> FindServers(CancellationToken cancel) => Task.FromResult<IReadOnlyList<NetworkServer>>([]);
 
+    /// <summary>The disk shares of an SMB server, asked without a password; null when it wants a login first. Takes a few seconds.</summary>
+    Task<IReadOnlyList<string>?> ServerShares(ServerAddress server, CancellationToken cancel) => Task.FromResult<IReadOnlyList<string>?>(null);
+
     /// <summary>Connects to a share, the system asking for the password; the folder to show, or null when there is none (cancelled).</summary>
     Task<string?> ConnectToServer(ServerAddress address, CancellationToken cancel) => new ServerConnector().Connect(Kind, address, cancel);
 }

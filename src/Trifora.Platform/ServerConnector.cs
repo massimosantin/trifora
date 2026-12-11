@@ -11,7 +11,9 @@ namespace Trifora.Platform;
 /// </summary>
 /// <remarks>
 /// macOS as Bifora (<c>NSWorkspace.open</c> of the address, then the volume
-/// that mounts); Windows the share's own path, <c>\\server\share</c>; Linux
+/// that mounts; a WebDAV folder through AppleScript's <c>mount volume</c>, as
+/// Bifora's <c>NetFSMountURLAsync</c>); Windows the share's own path,
+/// <c>\\server\share</c>, or that of its WebDAV redirector; Linux
 /// <c>gio mount</c>, and the file manager when a password is wanted.
 /// </remarks>
 public sealed class ServerConnector
@@ -55,6 +57,10 @@ public sealed class ServerConnector
 
     private async Task<string?> ConnectMac(ServerAddress address, CancellationToken cancel)
     {
+        if (address.IsWebDav)
+        {
+            return await MountWebDavMac(address, cancel).ConfigureAwait(false);
+        }
         if (address.Share.Length > 0)
         {
             // Mounted already: the Finder would only open its window.
@@ -75,8 +81,50 @@ public sealed class ServerConnector
             address, cancel).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// A WebDAV folder on macOS: <c>open</c> would show it in the browser.
+    /// The system asks for the login and keeps it in the Keychain.
+    /// </summary>
+    private async Task<string?> MountWebDavMac(ServerAddress address, CancellationToken cancel)
+    {
+        string? Mounted(ProcessResult mounts) => NetworkTexts.MountPointOf(mounts.Output, address);
+        if (Mounted(await Run("/sbin/mount", [], TimeSpan.FromSeconds(10), cancel).ConfigureAwait(false)) is { } point)
+        {
+            return point;
+        }
+        var before = MountPoints().ToHashSet(StringComparer.Ordinal);
+        // The address goes as an argument, never inside the script.
+        var mount = await Run("/usr/bin/osascript", ["-e", "on run argv", "-e", "mount volume (item 1 of argv)", "-e", "end run", address.Url],
+            Patience, cancel).ConfigureAwait(false);
+        switch (Administrator.Outcome(PlatformKind.MacOS, mount))
+        {
+            case AdministratorOutcome.Cancelled:
+                return null;
+            case AdministratorOutcome.Failed failed:
+                throw new IOException(failed.Message);
+        }
+        return Mounted(await Run("/sbin/mount", [], TimeSpan.FromSeconds(10), cancel).ConfigureAwait(false))
+            ?? MountPoints().FirstOrDefault(p => !before.Contains(p) && p.StartsWith("/Volumes/", StringComparison.Ordinal));
+    }
+
     private async Task<string?> ConnectWindows(ServerAddress address, CancellationToken cancel)
     {
+        if (address.IsWebDav)
+        {
+            // The WebClient service mounts it; Windows asks for the login in its own window.
+            if (await Task.Run(() => DirectoryExists(address.WebDavUnc), cancel).ConfigureAwait(false))
+            {
+                return address.WebDavUnc;
+            }
+            switch (await Task.Run(() => AddConnection(address.Url), cancel).ConfigureAwait(false))
+            {
+                case ConnectionAnswer.Cancelled:
+                    return null;
+                case ConnectionAnswer.Failed failed:
+                    throw new IOException(failed.Message);
+            }
+            return address.WebDavUnc;
+        }
         RequireShare(address);
         var share = (address with { Path = address.Share }).Unc;
         if (await Task.Run(() => DirectoryExists(address.Unc), cancel).ConfigureAwait(false))
@@ -96,13 +144,18 @@ public sealed class ServerConnector
 
     private async Task<string?> ConnectLinux(ServerAddress address, CancellationToken cancel)
     {
-        RequireShare(address);
+        if (!address.IsWebDav)
+        {
+            RequireShare(address);
+        }
         var gvfs = GvfsFolder();
         if (Gvfs.FindShare(gvfs, address) is { } mounted)
         {
             return Inside(mounted, address);
         }
-        var url = (address with { Path = address.Share }).Url;
+        // gvfs mounts a WebDAV folder whole, an SMB share from its top.
+        var url = address.IsWebDav ? (address with { Scheme = address.Scheme == "https" ? "davs" : "dav", Query = null }).Url
+            : (address with { Path = address.Share }).Url;
         // In English, to read its errors; with nothing on its input, it does not wait for a password.
         var mount = await Run("env", ["LC_ALL=C", "gio", "mount", url], TimeSpan.FromMinutes(2), cancel).ConfigureAwait(false);
         if (mount.Succeeded || mount.Error.Contains("already mounted", StringComparison.OrdinalIgnoreCase))
@@ -143,7 +196,7 @@ public sealed class ServerConnector
     {
         if (!address.IsSmb)
         {
-            throw new IOException(L("Qui Trifora si collega solo a condivisioni SMB (smb://server/condivisione)."));
+            throw new IOException(L("Qui Trifora si collega solo a condivisioni SMB (smb://server/condivisione) e a cartelle WebDAV (https://server/cartella)."));
         }
         if (address.Share.Length == 0)
         {
@@ -169,7 +222,7 @@ public sealed class ServerConnector
     /// <summary>The folder typed after the share, when it is there; else the share.</summary>
     private string Inside(string mounted, ServerAddress address)
     {
-        if (address.Inside.Length == 0)
+        if (address.Inside.Length == 0 || address.IsWebDav)
         {
             return mounted;
         }

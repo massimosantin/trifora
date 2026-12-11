@@ -162,7 +162,7 @@ public sealed class ServersSession
 
     public bool CanDuplicate => SelectedServer is not null;
 
-    public bool CanDelete => SelectedRow is Row.Saved or Row.Recent;
+    public bool CanDelete => SelectedRow is Row.Saved or Row.Recent or Row.Configured;
 
     public bool CanConnect => HasTyped || SelectedRow is not null;
 
@@ -184,7 +184,7 @@ public sealed class ServersSession
             rows.Add(new Row.Header(L("Recenti")));
             rows.AddRange(recent.Select(l => new Row.Recent(l)));
         }
-        var configured = remote.ConfiguredHosts.Where(host =>
+        var configured = remote.ListedHosts.Where(host =>
             !saved.Any(s => s.Host == host && s.User.Length == 0) && !recent.Any(l => l.Host == host && l.User is null)).ToList();
         if (configured.Count > 0)
         {
@@ -297,13 +297,19 @@ public sealed class ServersSession
         Reload(copy.Id);
     }
 
-    /// <summary>A saved server goes once confirmed (its password stays, as said); a recent one leaves the list.</summary>
+    /// <summary>A saved server goes once confirmed (its password stays, as said); a recent one, or a host of <c>~/.ssh/config</c>, leaves the list.</summary>
     public async Task Delete()
     {
         switch (SelectedRow)
         {
             case Row.Recent recent:
                 _workspace.Remote.Forget(recent.Server);
+                _workspace.SaveSettings();
+                Reload();
+                break;
+            case Row.Configured configured:
+                _workspace.Remote.Hide(configured.Host);
+                _workspace.SaveSettings();
                 Reload();
                 break;
             case Row.Saved saved:

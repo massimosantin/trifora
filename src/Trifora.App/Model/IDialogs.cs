@@ -19,7 +19,13 @@ public sealed record TextOrBackground(string Text, bool Background);
 public interface IDialogs
 {
     /// <summary>A line of text, or null when cancelled.</summary>
-    Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false);
+    /// <remarks>
+    /// With a <paramref name="history"/> the field lists the answers of before
+    /// and completes what is typed; a button takes the one shown off the list,
+    /// with <paramref name="forget"/>.
+    /// </remarks>
+    Task<string?> AskText(string title, string message, string initial, string okTitle, bool selectBaseName = false,
+        IReadOnlyList<string>? history = null, Action<string>? forget = null);
 
     Task<bool> Confirm(string title, string message, string okTitle, bool destructive = false);
 

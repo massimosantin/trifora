@@ -281,6 +281,29 @@ public class NetworkTests
 }
 
 /// <summary>Runs nothing: answers as the test says, and remembers what it was asked.</summary>
+public class ServerSharesTests
+{
+    [Fact]
+    public void Reads_the_disk_shares_smbutil_and_gio_list()
+    {
+        const string smbutil = """
+            Share                                           Type    Comments
+            -------------------------------
+            [OneDrive] Windows 11                           Disk
+            IPC$                                            Pipe    Remote IPC
+            C$                                              Disk    Default share
+            Foto 2024                                       Disk    Le foto
+            Stampante                                       Printer
+
+            3 shares listed
+            """;
+        Assert.Equal(["[OneDrive] Windows 11", "Foto 2024"], NetworkTexts.SmbutilShares(smbutil));
+        Assert.Equal(["photos", "Foto 2024"], NetworkTexts.GioShares("photos\nIPC$\nFoto 2024\r\n\n"));
+        Assert.Equal("smb://Mac%20di%20Anna._smb._tcp.local/Foto%202024",
+            (ServerAddress.Parse(NetworkTexts.BonjourAddress("Mac di Anna"))! with { Path = "Foto 2024" }).Url);
+    }
+}
+
 internal sealed class ScriptedRunner
 {
     public List<string> Ran { get; } = [];
@@ -420,6 +443,63 @@ public class ServerConnectorTests
         var error = await Assert.ThrowsAsync<IOException>(() => connector.Connect(PlatformKind.Windows, ServerAddress.Parse(@"\\gone\x")!, TestContext.Current.CancellationToken));
         Assert.Equal("The network path was not found.", error.Message);
         Assert.Empty(runner.Ran);
+    }
+
+    [Fact]
+    public async Task WebDAV_folders_are_mounted_never_opened_in_the_browser()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        var dav = ServerAddress.Parse("davs://nas.local/Foto 2024")!;
+
+        // macOS: AppleScript's mount volume, the address as an argument.
+        var runner = new ScriptedRunner();
+        var mounted = false;
+        runner.Answer = (program, _) => new ProcessResult(0, program == "/sbin/mount" && mounted
+            ? "https://nas.local/Foto%202024/ on /Volumes/Foto 2024 (webdav, nodev, noexec, nosuid, mounted by anna)\n" : "", "");
+        runner.Then = line => mounted |= line.StartsWith("/usr/bin/osascript", StringComparison.Ordinal);
+        var connector = Connector(runner);
+        Assert.Equal("/Volumes/Foto 2024", await connector.Connect(PlatformKind.MacOS, dav, cancel));
+        Assert.Equal(["/sbin/mount", "/usr/bin/osascript -e on run argv -e mount volume (item 1 of argv) -e end run https://nas.local/Foto%202024", "/sbin/mount"], runner.Ran);
+        runner.Ran.Clear();
+        Assert.Equal("/Volumes/Foto 2024", await connector.Connect(PlatformKind.MacOS, dav, cancel));
+        Assert.Equal(["/sbin/mount"], runner.Ran);
+        mounted = false;
+        runner.Then = null;
+        runner.Answer = (program, _) => program == "/usr/bin/osascript" ? new ProcessResult(1, "", "0:30: execution error: User canceled. (-128)\n") : new ProcessResult(0, "", "");
+        Assert.Null(await connector.Connect(PlatformKind.MacOS, dav, cancel));
+        runner.Answer = (program, _) => program == "/usr/bin/osascript" ? new ProcessResult(1, "", "0:30: execution error: The server could not be found. (-5014)\n") : new ProcessResult(0, "", "");
+        Assert.Equal("The server could not be found. (-5014)", (await Assert.ThrowsAsync<IOException>(() => connector.Connect(PlatformKind.MacOS, dav, cancel))).Message);
+
+        // Windows: the redirector's path, Windows asking for the login.
+        var asked = new List<string>();
+        var windows = Connector(new ScriptedRunner(), add: url => { asked.Add(url); return new ConnectionAnswer.Connected(); }, exists: _ => false);
+        Assert.Equal(@"\\nas.local@SSL\Foto 2024", await windows.Connect(PlatformKind.Windows, dav, cancel));
+        Assert.Equal(["https://nas.local/Foto%202024"], asked);
+    }
+
+    [Fact]
+    public async Task Linux_mounts_a_WebDAV_folder_with_gio()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The names of gvfs folders have colons, which Windows refuses.");
+        using var run = new Scratch();
+        var runner = new ScriptedRunner();
+        runner.Then = line =>
+        {
+            if (line.Contains("gio mount", StringComparison.Ordinal))
+            {
+                run.Dir("dav:host=nas.local,ssl=true,port=5006,prefix=%2Fremote.php%2Fdav");
+            }
+        };
+        var connector = Connector(runner, gvfs: run.Root);
+        var folder = await connector.Connect(PlatformKind.Linux, ServerAddress.Parse("https://nas.local:5006/remote.php/dav?x=1")!, TestContext.Current.CancellationToken);
+        Assert.Equal(Path.Combine(run.Root, "dav:host=nas.local,ssl=true,port=5006,prefix=%2Fremote.php%2Fdav"), folder);
+        Assert.Equal(["env LC_ALL=C gio mount davs://nas.local:5006/remote.php/dav"], runner.Ran);
+        // Plain http is another mount.
+        runner.Ran.Clear();
+        runner.Then = null;
+        runner.Answer = (_, _) => new ProcessResult(2, "", "gio: dav://nas.local:5006/remote.php/dav/: Connection refused\n");
+        Assert.Equal("Connection refused", (await Assert.ThrowsAsync<IOException>(() =>
+            connector.Connect(PlatformKind.Linux, ServerAddress.Parse("webdav://nas.local:5006/remote.php/dav")!, TestContext.Current.CancellationToken))).Message);
     }
 }
 

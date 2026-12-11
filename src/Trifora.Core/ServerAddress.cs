@@ -6,13 +6,16 @@ namespace Trifora.Core;
 /// <summary>
 /// The address of a file server typed in Connect to Server: a full address
 /// (<c>smb://server/share</c>), just <c>server/share</c>, taken as SMB, or the
-/// Windows way, <c>\\server\share</c>. One form for all three.
+/// Windows way, <c>\\server\share</c>. One form for all three. A WebDAV folder
+/// is an <c>http</c> or <c>https</c> address, also written <c>webdav://</c> or
+/// <c>davs://</c>; that of a SharePoint library may be the one the browser shows.
 /// </summary>
 /// <remarks>As <c>NetworkServer.url(fromTyped:)</c> in Bifora's <c>Places.swift</c>.</remarks>
 /// <param name="Scheme">In lower case; <c>cifs</c> is read as <c>smb</c>.</param>
 /// <param name="User">The user before <c>@</c>, if typed.</param>
 /// <param name="Path">What follows the server, without the slashes at its ends: the share and the folders in it.</param>
-public sealed record ServerAddress(string Scheme, string Host, string Path, string? User = null, int? Port = null)
+/// <param name="Query">What follows <c>?</c>, as typed.</param>
+public sealed record ServerAddress(string Scheme, string Host, string Path, string? User = null, int? Port = null, string? Query = null)
 {
     /// <summary>The kinds of server macOS connects to, as Bifora accepts them.</summary>
     public static IReadOnlyList<string> Schemes { get; } = ["smb", "afp", "nfs", "ftp", "ftps", "http", "https", "vnc"];
@@ -24,6 +27,19 @@ public sealed record ServerAddress(string Scheme, string Host, string Path, stri
     public string Inside => Path.Contains('/', StringComparison.Ordinal) ? Path[(Path.IndexOf('/', StringComparison.Ordinal) + 1)..] : "";
 
     public bool IsSmb => Scheme == "smb";
+
+    /// <summary>A WebDAV folder: what is reached by <c>http</c> or <c>https</c> is mounted, never opened in the browser.</summary>
+    public bool IsWebDav => Scheme is "http" or "https";
+
+    /// <summary>SharePoint Online, which wants a Microsoft 365 login that the systems' WebDAV cannot give.</summary>
+    public bool IsSharePointOnline => IsWebDav && Host.EndsWith(".sharepoint.com", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The Windows path of a WebDAV folder, as Explorer writes it:
+    /// <c>\\server@SSL@port\folder</c>, <c>DavWWWRoot</c> for the server's root.
+    /// </summary>
+    public string WebDavUnc => @"\\" + Host + (Scheme == "https" ? "@SSL" : "") + (Port is { } port ? "@" + port.ToString(CultureInfo.InvariantCulture) : "")
+        + @"\" + (Path.Length > 0 ? Path.Replace('/', '\\') : "DavWWWRoot");
 
     /// <summary>The address as a URL: <c>smb://user@server/share/folder</c>, the path percent-encoded.</summary>
     public string Url
@@ -43,6 +59,10 @@ public sealed record ServerAddress(string Scheme, string Host, string Path, stri
             if (Path.Length > 0)
             {
                 text.Append('/').Append(string.Join('/', Path.Split('/').Select(Uri.EscapeDataString)));
+            }
+            if (Query is not null)
+            {
+                text.Append('?').Append(Query);
             }
             return text.ToString();
         }
@@ -78,13 +98,28 @@ public sealed record ServerAddress(string Scheme, string Host, string Path, stri
             scheme = text[..separator].ToLowerInvariant();
             text = text[(separator + 3)..];
         }
-        if (scheme == "cifs")
+        scheme = scheme switch
         {
-            scheme = "smb";
-        }
+            "cifs" => "smb",
+            "webdav" or "dav" => "http",
+            "webdavs" or "davs" => "https",
+            _ => scheme,
+        };
         if (!Schemes.Contains(scheme))
         {
             return null;
+        }
+        string? query = null;
+        if (scheme is "http" or "https")
+        {
+            // A page's anchor says nothing to WebDAV.
+            text = text.Split('#')[0];
+            var mark = text.IndexOf('?', StringComparison.Ordinal);
+            if (mark >= 0)
+            {
+                query = text[(mark + 1)..];
+                text = text[..mark];
+            }
         }
         var slash = text.IndexOf('/', StringComparison.Ordinal);
         var authority = slash < 0 ? text : text[..slash];
@@ -121,7 +156,28 @@ public sealed record ServerAddress(string Scheme, string Host, string Path, stri
         {
             return null;
         }
-        return new ServerAddress(scheme, authority, string.Join('/', folders), user, port);
+        return SharePointFolder(new ServerAddress(scheme, authority, string.Join('/', folders), user, port, query));
+    }
+
+    /// <summary>
+    /// The folder a SharePoint page shows, as WebDAV wants it. The browser is
+    /// on <c>…/Library/Forms/AllItems.aspx</c>, with the folder open, if not
+    /// the first, in <c>id</c> (<c>RootFolder</c> on older servers).
+    /// </summary>
+    private static ServerAddress SharePointFolder(ServerAddress address)
+    {
+        var folders = address.Path.Split('/');
+        var forms = Array.FindLastIndex(folders, f => f.Equals("Forms", StringComparison.OrdinalIgnoreCase));
+        if (!address.IsWebDav || !address.Path.EndsWith(".aspx", StringComparison.OrdinalIgnoreCase) || forms < 0)
+        {
+            return address;
+        }
+        var open = (address.Query ?? "").Split('&').Select(pair => pair.Split('=', 2))
+            .Where(pair => pair.Length == 2 && pair[0].ToLowerInvariant() is "id" or "rootfolder")
+            .Select(pair => Unescape(pair[1].Replace('+', ' '))).FirstOrDefault();
+        var path = open is not null && open.StartsWith('/') && !open.Split('/').Any(f => f is "." or "..")
+            ? string.Join('/', open.Split('/', StringSplitOptions.RemoveEmptyEntries)) : string.Join('/', folders[..forms]);
+        return address with { Path = path, Query = null };
     }
 
     /// <summary>A name or an IP address: letters, digits, <c>-</c>, <c>_</c> and dots, or an IPv6 address in brackets.</summary>
@@ -135,7 +191,8 @@ public sealed record ServerAddress(string Scheme, string Host, string Path, stri
         {
             return host.Length > 2 && host[1..^1].All(c => char.IsAsciiHexDigit(c) || c is ':' or '.');
         }
-        return host.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
+        // % for the bytes of a Bonjour name: Mac%20di%20Anna._smb._tcp.local.
+        return host.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.' or '%')
             && char.IsAsciiLetterOrDigit(host[0]) && host[^1] != '-' && !host.Contains("..", StringComparison.Ordinal);
     }
 

@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `5e17f05` (after 0.7.11, 2026-12-03). When a feature lands in
+**Reference:** Bifora `1dea837` (after 0.7.16, 2026-12-11). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -62,6 +62,9 @@ Decided on 2026-11-29:
 - **Wave 13, done (2026-12-03; on Windows 2026-12-06):** Bifora from `cedf61a`
   to `5e17f05` (0.7.10 and 0.7.11), as listed in "Bifora 0.7.10 and 0.7.11"
   below.
+- **Wave 14, done (2026-12-11):** Bifora from `5e17f05` to `1dea837`
+  (0.7.12 to 0.7.16), as listed in "Bifora 0.7.12 to 0.7.16" below. WebDAV
+  and the shares of a real server were not tried by hand on any system.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -284,6 +287,21 @@ Bifora `cedf61a..5e17f05`, read on 2026-12-03.
 | What can be laid out is told in the core (`FormattedKind`, `defada3`) | Core "Viewer and comparison of files" | done | `PrettyFormat.KindOf`, for the viewer. Tested |
 | The quick view: files laid out, Text and Formatted, right-click item, line numbers, following the settings (`defada3`) | 12w QV-06 – QV-10, 12t RM-01 | n/a | Trifora has no quick view in the other panel |
 | Specification, versions, appcast (`98620ef`, `76cff8b`, `0fb384a`, `1727d86`, `6ccde81`, `10054c1`, `5e17f05`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.12 to 0.7.16 (wave 14)
+
+Bifora `5e17f05..1dea837`, read on 2026-12-11.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| An SMB server of the network opens a submenu of its shares, read without a password; a server that wants a login says so, and Connect… leaves it to the system (`1835712`) | 7 D-06, Core "Places" | done | macOS `smbutil view -N`, Linux `gio mount` as a guest then `gio list`; Windows lists no servers. Bonjour names with spaces now parse. Tested with a platform of the test's own |
+| Connect to Server mounts an `http`/`https` address (`webdav`, `davs`…) as WebDAV; the address of a SharePoint library from the browser becomes its folder; a failure on SharePoint Online points to OneDrive; an address already encoded is not encoded twice (`7615019`) | 7 D-08, Core "Places" | done | See DECISIONS.md for each system. Tested with commands of the test's own; no real WebDAV server |
+| Connect to Server offers the last ten addresses, completes what is typed, Remove from List (`34d4b0f`) | 7 D-08 | done | An `AutoCompleteBox`, see DECISIONS.md. Tested |
+| Delete (and Backspace) takes a host of `~/.ssh/config` off the SFTP Servers list and the dropdown, without touching the file (`34d4b0f`) | 12l, spec REM-32 | done | Tested |
+| Settings → For Developers → File access: whether the app has Full Disk Access, and a button to that list of System Settings (`34d4b0f`) | — | done | macOS only. Not tried by hand |
+| The app signed with Bifora's own certificate (`34d4b0f`) | — | n/a | Trifora's packages are made by Velopack |
+| A drag that starts on a marked file carries all the marked ones, each an item of its own, and the picture shows how many (`c870dbe`, `a847603`) | 11 DD-04 | done | Trifora already dragged every marked file as an item of its own, and one not marked alone. The picture under the pointer is the system's: Avalonia draws none of its own |
+| Specification, manual, versions, appcast (`724ed62`, `1a4aab8`, `c3c3459`, `ac2deef`, `ebc3b7a`, `7ed2be0`, `7eea7a2`, `928a1dd`, `7940cca`, `12067a7`, `8d8a10b`, `c49e6e0`, `26aecba`, `c1d26a8`, `1dea837`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

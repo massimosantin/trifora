@@ -728,6 +728,26 @@ public class RemoteLocationsMenuTests
         Assert.Contains(L("Docker non risponde"), headers);
         Assert.Contains(L("Apri un contenitore…"), headers);
     }
+
+    [AvaloniaFact]
+    public async Task REM32_Delete_takes_a_host_of_the_ssh_configuration_off_the_lists_and_leaves_the_file()
+    {
+        const string config = "Host myserver web\n  HostName 192.0.2.5\n";
+        using var bench = new Bench(b => b.File("ssh/config", config));
+        var remote = bench.Workspace.Remote;
+        remote.Options = new SshOptions { ConfigFile = bench.PathOf("ssh/config"), UseDefaultKeys = false };
+        remote.DockerTool = null;
+        var session = new ServersSession(bench.Workspace);
+        session.Selected = session.Rows.ToList().FindIndex(r => r is ServersSession.Row.Configured { Host: "web" });
+        Assert.True(session.CanDelete);
+        await session.Delete();
+        Assert.DoesNotContain(session.Rows, r => r is ServersSession.Row.Configured { Host: "web" });
+        Assert.Contains(session.Rows, r => r is ServersSession.Row.Configured { Host: "myserver" });
+        Assert.Equal(["SFTP", "myserver", Commands.Info(CommandId.ConnectSftp).Title], Headers(bench));
+        Assert.Equal(["web"], bench.Workspace.Settings.HiddenSshHosts);
+        Assert.Equal(config, File.ReadAllText(bench.PathOf("ssh/config")));
+        Assert.Empty(bench.Dialogs.Asked);
+    }
 }
 
 [CollectionDefinition(nameof(RemoteServers), DisableParallelization = true)]
