@@ -1042,6 +1042,190 @@ public sealed class GitRepositoryTests
         Assert.Throws<GitException>(() => Git.ApplyStash("stash@{0}", keep: false, work));
     }
 
+    private static List<string> Porcelain(Sandbox box) =>
+        G(box, "status", "--porcelain", "-uall").Split('\n', StringSplitOptions.RemoveEmptyEntries).Order(StringComparer.Ordinal).ToList();
+
+    [Fact]
+    public void Puts_aside_only_the_chosen_files()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        foreach (var name in (string[])["old", "gone", "other"])
+        {
+            box.File(name + ".txt", name + "\n1\n2\n3\n");
+        }
+        G(box, "add", "-A");
+        G(box, "commit", "-q", "-m", "two");
+        // Staged elsewhere: not chosen, and must stay so.
+        box.File("other.txt", "staged\n");
+        G(box, "add", "other.txt");
+        G(box, "mv", "old.txt", "renamed.txt");
+        G(box, "rm", "-q", "gone.txt");
+        box.File("src/b.txt", "changed");
+        box.File("src/new [1].txt", "new");
+        box.File("a.txt", "mine");
+        G(box, "add", "a.txt");
+        var before = Porcelain(box);
+
+        // A folder, with a new file inside; a renamed and a deleted one, staged.
+        Git.Stash(["src", "renamed.txt", "gone.txt"], " some ", box.Root);
+        Assert.Equal(["M  a.txt", "M  other.txt"], Porcelain(box));
+        Assert.StartsWith("old", box.Read("old.txt"), StringComparison.Ordinal);
+        Assert.True(box.Exists("gone.txt"));
+        Assert.False(box.Exists("renamed.txt"));
+        Assert.False(box.Exists("src/new [1].txt"));
+        Assert.EndsWith("some", Git.Stashes(box.Root)[0].Message, StringComparison.Ordinal);
+        var patch = Git.ShowStash("stash@{0}", box.Root);
+        Assert.All((string[])["src/b.txt", "new [1].txt", "gone.txt"], name => Assert.Contains(name, patch, StringComparison.Ordinal));
+        Assert.DoesNotContain("other.txt", patch, StringComparison.Ordinal);
+        Assert.DoesNotContain("a.txt b/a.txt", patch, StringComparison.Ordinal);
+
+        // Nothing changed there: an error, and nothing moves.
+        Assert.Throws<GitException>(() => Git.Stash(["src"], "", box.Root));
+        Assert.Equal(["M  a.txt", "M  other.txt"], Porcelain(box));
+        Assert.Single(Git.Stashes(box.Root));
+
+        // Only the index differs: git has nothing to put aside, and what is staged stays.
+        box.File("a.txt", "a");
+        Assert.Throws<GitException>(() => Git.Stash(["a.txt"], "", box.Root));
+        Assert.Equal(["M  other.txt", "MM a.txt"], Porcelain(box));
+        box.File("a.txt", "mine");
+
+        // Back: every change is there again, though not all staged as before.
+        Git.ApplyStash("stash@{0}", keep: false, box.Root);
+        Assert.Equal("changed", box.Read("src/b.txt"));
+        Assert.Equal("new", box.Read("src/new [1].txt"));
+        Assert.True(box.Exists("renamed.txt"));
+        Assert.False(box.Exists("gone.txt"));
+        Assert.False(box.Exists("old.txt"));
+        Assert.True(Porcelain(box).Count >= before.Count);
+    }
+
+    [Fact]
+    public void Puts_aside_a_file_while_another_is_in_conflict()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        box.File("a.txt", "aside");
+        Git.Stash("", box.Root);
+        box.File("a.txt", "committed");
+        G(box, "commit", "-q", "-am", "two");
+        Assert.Throws<GitException>(() => Git.ApplyStash("stash@{0}", keep: true, box.Root));
+        box.File("src/b.txt", "changed");
+        var conflict = box.Read("a.txt");
+        Assert.Throws<GitException>(() => Git.Stash(["a.txt"], "", box.Root));
+        Git.Stash(["src/b.txt", "a.txt"], "", box.Root);
+        Assert.Equal("b", box.Read("src/b.txt"));
+        Assert.Equal(conflict, box.Read("a.txt"));
+        Assert.Equal(GitStateKind.Conflicted, Assert.Single(Git.Status(box.Root).Entries).State.Kind);
+        Assert.DoesNotContain("a.txt", Git.ShowStash("stash@{0}", box.Root), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Says_who_changed_each_line()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        box.File("però [x].txt", "one\r\n\r\nthree\r\n");
+        G(box, "add", "-A");
+        G(box, "commit", "-q", "-m", "First of these");
+        box.File("però [x].txt", "one\r\n\tsecond author 1\r\nthree\r\n");
+        G(box, "commit", "-q", "-am", "Second", "--author=Ada L. <ada@example.com>");
+        box.File("però [x].txt", "one\r\n\tsecond author 1\r\nthree\r\nnot yet");
+
+        var lines = Git.Blame("però [x].txt", box.Root);
+        Assert.Equal(["one", "\tsecond author 1", "three", "not yet"], lines.Select(l => l.Text));
+        Assert.Equal(["First of these", "Second", "First of these", null], lines.Select(l => l.Commit?.Subject));
+        Assert.Equal(Git.Log(box.Root, 1)[0].Hash, lines[1].Commit!.Hash);
+        Assert.True((DateTimeOffset.Now - lines[0].Commit!.Date).Duration() < TimeSpan.FromMinutes(2));
+
+        box.File("untracked.txt", "x");
+        Assert.Throws<GitException>(() => Git.Blame("untracked.txt", box.Root));
+        File.WriteAllBytes(box.PathOf("picture.png"), [0x89, 0x50, 0, 1, 2, 10, 0, 3]);
+        G(box, "add", "picture.png");
+        Assert.Throws<GitException>(() => Git.Blame("picture.png", box.Root));
+        box.File("empty.txt", "");
+        G(box, "add", "empty.txt");
+        Assert.Empty(Git.Blame("empty.txt", box.Root));
+    }
+
+    [Theory]
+    [InlineData("git@github.com:owner/name.git", "https://github.com/owner/name")]
+    [InlineData("github.com:owner/name", "https://github.com/owner/name")]
+    [InlineData("ssh://git@git.example.com:2222/group/sub/name.git", "https://git.example.com/group/sub/name")]
+    // Never the token that a clone may have left in the address.
+    [InlineData("https://user:secret@github.com/owner/name.git/", "https://github.com/owner/name")]
+    [InlineData("http://intranet:8080/owner/name", "http://intranet:8080/owner/name")]
+    [InlineData("../origin.git", null)]
+    [InlineData("/Volumes/x/a:b.git", null)]
+    [InlineData(@"C:\repos\a.git", null)]
+    [InlineData("C:/repos/a.git", null)]
+    [InlineData("file:///tmp/a.git", null)]
+    [InlineData("work:owner/name.git", null)]
+    [InlineData("javascript://x.com/%0aalert(1)", null)]
+    [InlineData("git@a.com/evil:x", null)]
+    [InlineData("git@github.com:", null)]
+    public void Finds_the_site_of_a_remote(string address, string? site) => Assert.Equal(site, Git.SiteOf(address)?.AbsoluteUri);
+
+    [Theory]
+    [InlineData("github.com", "/blob/main/a%20b%23%3F.txt", "/tree/abc", "/commit/abc")]
+    [InlineData("gitlab.example.com", "/-/blob/main/a%20b%23%3F.txt", "/-/tree/abc", "/-/commit/abc")]
+    [InlineData("bitbucket.org", "/src/main/a%20b%23%3F.txt", "/src/abc", "/commits/abc")]
+    [InlineData("codeberg.org", "/src/branch/main/a%20b%23%3F.txt", "/src/commit/abc", "/commit/abc")]
+    public void Writes_the_address_of_a_page_as_each_site_does(string host, string file, string folder, string commit)
+    {
+        var site = Git.SiteOf($"git@{host}:o/n.git")!;
+        var start = $"https://{host}/o/n";
+        Assert.Equal(start + file, Git.FilesPage(site, "main", isBranch: true, "a b#?.txt", isFolder: false));
+        Assert.Equal(start + folder, Git.FilesPage(site, "abc", isBranch: false, "", isFolder: true));
+        Assert.Equal(start + commit, Git.CommitPage(site, "abc"));
+    }
+
+    [Fact]
+    public void Opens_only_what_the_remote_has()
+    {
+        using var box = new Sandbox();
+        MakeWorkAndOrigin(box);
+        var work = box.PathOf("work");
+        Assert.Throws<GitException>(() => Git.WebPage(work)); // a folder of the disk is no site
+        // Pushed to a folder, then said to be on a site: nothing goes out.
+        void OnSite(string remote = "origin") => Git.SetRemoteUrl(remote, $"git@github.com:{remote}/n.git", work);
+        string Head() => Git_(box, "work", "rev-parse", "HEAD").Trim();
+        OnSite();
+        Assert.Equal("https://github.com/origin/n", Git.WebPage(work));
+        Assert.Throws<GitException>(() => Git.WebPage(work, "a.txt"));
+        Git.SetRemoteUrl("origin", "../origin.git", work);
+        box.File("work/src/x.txt", "x");
+        Git_(box, "work", "add", "-A");
+        Git_(box, "work", "commit", "-q", "-m", "x");
+        Assert.True(Git.Push(work).Succeeded);
+        OnSite();
+        var pushed = Head();
+        Assert.Equal("https://github.com/origin/n/tree/main", Git.WebPage(work));
+        Assert.Equal("https://github.com/origin/n/blob/main/src/x.txt", Git.WebPage(work, "src/x.txt"));
+        Assert.Equal("https://github.com/origin/n/tree/main/src", Git.WebPage(work, "src"));
+        Assert.Equal("https://github.com/origin/n/commit/" + pushed, Git.WebPage(work, commit: pushed));
+
+        // A branch that follows nothing: the same files, by their commit.
+        Git.CreateBranch("topic", work);
+        Assert.Equal($"https://github.com/origin/n/blob/{pushed}/a.txt", Git.WebPage(work, "a.txt"));
+        box.File("work/new.txt", "n");
+        Git_(box, "work", "add", "-A");
+        Git_(box, "work", "commit", "-q", "-m", "n");
+        var local = Head();
+        Assert.Throws<GitException>(() => Git.WebPage(work, "new.txt"));
+        Assert.Throws<GitException>(() => Git.WebPage(work, commit: local));
+        // The remote that has the commit, not the first one.
+        G(box, "init", "-q", "--bare", "fork.git");
+        Git.AddRemote("fork", "../fork.git", work);
+        Git_(box, "work", "push", "-q", "fork", "topic");
+        OnSite("fork");
+        Assert.Equal("https://github.com/fork/n/commit/" + local, Git.WebPage(work, commit: local));
+    }
+
     [Fact]
     public void Shows_differences()
     {

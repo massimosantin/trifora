@@ -1405,3 +1405,17 @@
 "Invia al remote" = "Push to the Remote";
 "Eliminare il tag «%@»?" = "Delete the tag “%@”?";
 "I remote sono più di uno e nessuno si chiama origin: invia il tag dalla riga di comando." = "There are several remotes and none is called origin: push the tag from the command line.";
+"Non ci sono modifiche da mettere da parte." = "There are no changes to stash.";
+"«%@» non è un file di testo." = "“%@” is not a text file.";
+"Il repository non ha remote." = "The repository has no remotes.";
+"Il remote «%@» non è su un sito che si possa aprire." = "The remote “%@” is not on a website that can be opened.";
+"«%@» non è ancora sul remote: prima va inviato con Push." = "“%@” is not on the remote yet: push it first.";
+"Autori delle righe — %@" = "Authors of the Lines — %@";
+"non in un commit" = "not committed";
+"Il file è vuoto." = "The file is empty.";
+"… il resto è stato tagliato: usa git blame dalla riga di comando." = "… the rest was cut: use git blame on the command line.";
+"Metti da parte i file scelti…" = "Stash Chosen Files…";
+"Metti da parte i file scelti" = "Stash Chosen Files";
+"Le modifiche di %@ vengono tolte dalla cartella e conservate: si riprendono dal menu Stash. Le altre restano dove sono. Descrizione (facoltativa):" = "The changes of %@ are taken out of the folder and kept: take them back from the Stash menu. The others stay where they are. Description (optional):";
+"Mostra gli autori delle righe (blame)" = "Show Authors of the Lines (Blame)";
+"Apri sul sito del remote" = "Open on the Remote's Website";

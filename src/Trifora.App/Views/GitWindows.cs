@@ -1,8 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using Trifora.App.Model;
@@ -187,6 +189,89 @@ public sealed class DiffWindow : Window
         Content = editor;
         GitMenus.ClosesOnEscape(this);
         Opened += (_, _) => editor.Focus();
+    }
+}
+
+/// <summary>Dims what comes before the text of a line, more where the commit is the one of the line above.</summary>
+internal sealed class BlameColorizer(GitBlameSession session) : DocumentColorizingTransformer
+{
+    private static readonly IBrush Faint = new SolidColorBrush(((ISolidColorBrush)SourceStyle.Dimmed).Color, 0.6).ToImmutable();
+
+    protected override void ColorizeLine(DocumentLine line)
+    {
+        var index = line.LineNumber - 1;
+        if (index >= session.Shown)
+        {
+            ChangeLinePart(line.Offset, line.EndOffset, element => element.TextRunProperties.SetForegroundBrush(SourceStyle.Dimmed));
+            return;
+        }
+        var repeats = index > 0 && session.Lines[index - 1].Commit == session.Lines[index].Commit;
+        ChangeLinePart(line.Offset, line.Offset + session.NumberStart,
+            element => element.TextRunProperties.SetForegroundBrush(repeats ? Faint : SourceStyle.Dimmed));
+        ChangeLinePart(line.Offset + session.NumberStart, line.Offset + session.TextStart,
+            element => element.TextRunProperties.SetForegroundBrush(Faint));
+        if (session.CommitAt(index) is { } commit)
+        {
+            ChangeLinePart(line.Offset, line.Offset + commit.ShortHash.Length,
+                element => element.TextRunProperties.SetForegroundBrush(new SolidColorBrush(SourceStyle.Palette.Accent).ToImmutable()));
+        }
+    }
+}
+
+/// <summary>Git → Show Authors of the Lines. A click on a commit shows what it changed in the differences window, and this one stays; Esc closes.</summary>
+public sealed class BlameWindow : Window
+{
+    private static readonly Cursor Hand = new(StandardCursorType.Hand);
+    private readonly GitBlameSession _session;
+    private readonly TextEditor _editor;
+
+    public BlameWindow(Workspace workspace, GitBlameSession session)
+    {
+        _session = session;
+        Title = session.Title;
+        Width = 900;
+        Height = 640;
+        MinWidth = 420;
+        MinHeight = 240;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        _editor = SourceStyle.MakeEditor(workspace.Settings);
+        _editor.ShowLineNumbers = false;
+        _editor.WordWrap = false;
+        _editor.Document = new TextDocument(session.Text);
+        var view = _editor.TextArea.TextView;
+        view.LineTransformers.Add(new BlameColorizer(session));
+        // Before the text area, which would start a selection.
+        view.AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(view).Properties.IsLeftButtonPressed && CommitAt(e.GetPosition(view), onName: true) is { } commit)
+            {
+                e.Handled = true;
+                _ = _session.ShowCommit(commit);
+            }
+        }, RoutingStrategies.Tunnel);
+        view.PointerMoved += (_, e) =>
+        {
+            var position = e.GetPosition(view);
+            view.Cursor = CommitAt(position, onName: true) is null ? null : Hand;
+            var tip = CommitAt(position, onName: false) is { } commit ? session.Describe(commit) : null;
+            if (ToolTip.GetTip(view) as string != tip)
+            {
+                // Closed first: one already open would stay where the last commit was.
+                ToolTip.SetIsOpen(view, false);
+                ToolTip.SetTip(view, tip);
+            }
+        };
+        Content = _editor;
+        GitMenus.ClosesOnEscape(this);
+        Opened += (_, _) => _editor.Focus();
+    }
+
+    /// <summary>The commit at a point of the text: on its name only, or anywhere before the number of the line.</summary>
+    private GitCommit? CommitAt(Point point, bool onName)
+    {
+        var view = _editor.TextArea.TextView;
+        return view.GetPositionFloor(point + view.ScrollOffset) is { } position && _session.CommitAt(position.Line - 1) is { } commit
+            && position.Column <= (onName ? commit.ShortHash.Length : _session.NumberStart) ? commit : null;
     }
 }
 
@@ -466,6 +551,7 @@ public sealed class GitHistoryWindow : Window
             {
                 PaneView.Item(L("Apri il commit"), Open),
                 PaneView.Item(L("Mostra differenze"), ShowDiff),
+                PaneView.Item(L("Apri sul sito del remote"), () => _ = _session.OpenOnSite(commit)),
                 new Separator(),
                 PaneView.Item(L("Nuovo branch da qui…"), () => _ = _session.NewBranch(commit)),
                 PaneView.Item(L("Nuovo tag qui…"), () => _ = _session.NewTag(commit)),

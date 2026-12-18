@@ -263,6 +263,127 @@ public class GitTests
         status.Close();
     }
 
+    /// <summary>G-80: what is chosen goes into the stash, what is staged elsewhere stays staged.</summary>
+    [AvaloniaFact]
+    public async Task Stash_the_chosen_files_only()
+    {
+        using var bench = GitBench.Repository();
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        GitMenuItem Item() => ws.GitMenu(GitList.Stashes).Single(i => i.Title == L("Metti da parte i file scelti…"));
+        bench.Left.SetCursor("clean.txt");
+        Assert.Null(Item().Action);
+        bench.Left.SetMarks(["modified.txt", "untracked.txt", "src"]);
+        // Cancelled: nothing moves.
+        await Item().Action!();
+        Assert.Empty(Git.Stashes(bench.PathOf("left")));
+
+        bench.Dialogs.Texts.Enqueue("some");
+        await Item().Action!();
+        Assert.Empty(bench.Dialogs.Errors);
+        Assert.Equal("On main: some", Git.Stashes(bench.PathOf("left")).Single().Message);
+        Assert.Equal("one\n", File.ReadAllText(bench.PathOf("left/modified.txt")));
+        Assert.Equal("one\n", File.ReadAllText(bench.PathOf("left/src/deep.txt")));
+        Assert.False(File.Exists(bench.PathOf("left/untracked.txt")));
+        Assert.Equal("A  added.txt\nMM both.txt\nM  staged.txt\n", bench.G("left", "status", "--porcelain"));
+        Assert.Empty(bench.Left.Marked);
+    }
+
+    /// <summary>G-77: each line with its commit; a click shows the commit and this window stays.</summary>
+    [AvaloniaFact]
+    public async Task Blame_lists_the_lines_with_their_commits()
+    {
+        using var bench = GitBench.Repository(b =>
+        {
+            b.File("left/lines.txt", "first\nsecond\n");
+            b.G("left", "add", "lines.txt");
+            b.G("left", "commit", "-q", "-m", "lines", "--", "lines.txt");
+            b.File("left/lines.txt", "first\nsecond\na\rb\n");
+        });
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        foreach (var name in (string[])["untracked.txt", "src"])
+        {
+            bench.Left.SetCursor(name);
+            Assert.False(ws.CanExecute(CommandId.GitBlame), name);
+        }
+        bench.Left.SetMarks(["lines.txt", "clean.txt"]);
+        Assert.False(ws.CanExecute(CommandId.GitBlame));
+        bench.Left.MarkAll(false);
+        bench.Left.SetCursor("lines.txt");
+        Assert.True(ws.CanExecute(CommandId.GitBlame));
+        await ws.Execute(CommandId.GitBlame);
+
+        var blame = ws.GitBlameSession!;
+        var commit = Git.Log(bench.PathOf("left"), 1)[0];
+        var lines = blame.Text.Split('\n');
+        Assert.Equal(3, lines.Length);
+        Assert.StartsWith(commit.Hash[..8] + "  " + commit.Date.LocalDateTime.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "  Test", lines[0], StringComparison.Ordinal);
+        Assert.Equal(["first", "second", "a b"], lines.Select(l => l[blame.TextStart..]));
+        Assert.Equal(["1", "2", "3"], lines.Select(l => l[blame.NumberStart..blame.TextStart].Trim()));
+        Assert.Contains(L("non in un commit"), lines[2], StringComparison.Ordinal);
+        Assert.Null(blame.CommitAt(2));
+        Assert.Null(blame.CommitAt(3));
+
+        // A click on the name of the commit, not beside it.
+        var window = new Views.BlameWindow(ws, blame);
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var view = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<AvaloniaEdit.Rendering.TextView>().Single();
+        void Click(int line, int column)
+        {
+            var place = view.GetVisualPosition(new AvaloniaEdit.TextViewPosition(line, column), AvaloniaEdit.Rendering.VisualYPosition.LineMiddle) + new Avalonia.Point(2, 0);
+            var point = Avalonia.VisualExtensions.TranslatePoint(view, place, window)!.Value;
+            Avalonia.Headless.HeadlessWindowExtensions.MouseDown(window, point, Avalonia.Input.MouseButton.Left);
+            Avalonia.Headless.HeadlessWindowExtensions.MouseUp(window, point, Avalonia.Input.MouseButton.Left);
+        }
+        Click(1, blame.TextStart + 1);
+        Click(3, 3);
+        Assert.Null(ws.GitDiffSession);
+        Click(2, 3);
+        await Bench.WaitFor(() => ws.GitDiffSession is not null);
+        Assert.Contains("+second", ws.GitDiffSession!.Text, StringComparison.Ordinal);
+        Assert.True(window.IsVisible);
+        window.Close();
+    }
+
+    /// <summary>G-78, G-79: the page of what is chosen opens in the browser; what was not pushed is an error.</summary>
+    [AvaloniaFact]
+    public async Task Open_on_the_website_of_the_remote()
+    {
+        using var bench = RepositoryWithTrash(out var platform, b =>
+        {
+            GitBench.Run(b.Root, ["init", "-q", "--bare", "origin.git"]);
+            b.G("left", "remote", "add", "origin", "../origin.git");
+            b.G("left", "push", "-q", "-u", "origin", "main");
+            b.G("left", "remote", "set-url", "origin", "https://user:secret@github.com/o/n.git");
+        });
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        bench.Left.SetMarks(["clean.txt", "src"]);
+        Assert.False(ws.CanExecute(CommandId.GitOpenOnSite));
+        bench.Left.MarkAll(false);
+        foreach (var name in (string[])["clean.txt", "src", ".."])
+        {
+            bench.Left.SetCursor(name);
+            await ws.Execute(CommandId.GitOpenOnSite);
+        }
+        Assert.Equal(["https://github.com/o/n/blob/main/clean.txt", "https://github.com/o/n/tree/main/src", "https://github.com/o/n/tree/main"], platform.Opened);
+
+        bench.Left.SetCursor("untracked.txt");
+        await ws.Execute(CommandId.GitOpenOnSite);
+        Assert.Equal([L("«%@» non è ancora sul remote: prima va inviato con Push.", "untracked.txt")], bench.Dialogs.Errors);
+        Assert.Equal(3, platform.Opened.Count);
+
+        bench.Left.SetCursor("..");
+        await ws.Execute(CommandId.GitHistory);
+        var history = ws.GitHistorySession!;
+        await history.Loaded;
+        await history.OpenOnSite(history.Commits[0]);
+        Assert.Equal("https://github.com/o/n/commit/" + history.Commits[0].Hash, platform.Opened[^1]);
+        history.Close();
+    }
+
     [AvaloniaFact]
     public async Task Stop_tracking_leaves_the_file_on_disk()
     {
@@ -754,10 +875,10 @@ public class GitTests
         Assert.False(File.Exists(bench.PathOf("left/untracked.txt")));
         Assert.True(File.Exists(bench.PathOf("left/trace.log")));
         var stashes = ws.GitMenu(GitList.Stashes);
-        Assert.StartsWith("On main: half an idea — ", stashes[3].Title, StringComparison.Ordinal);
-        await stashes[1].Action!();
+        Assert.StartsWith("On main: half an idea — ", stashes[4].Title, StringComparison.Ordinal);
+        await stashes[2].Action!();
         Assert.True(File.Exists(bench.PathOf("left/untracked.txt")));
-        Assert.Null(ws.GitMenu(GitList.Stashes)[1].Action);
+        Assert.Null(ws.GitMenu(GitList.Stashes)[2].Action);
 
         bench.Dialogs.Texts.Enqueue("origin");
         bench.Dialogs.Texts.Enqueue("../elsewhere.git");

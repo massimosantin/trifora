@@ -169,13 +169,16 @@ those of the system Trifora runs on.
   (Ctrl+Shift+K) or amend the last commit. Discard changes: the files go to
   the trash as they were. Create or clone a repository, add files to
   `.gitignore`, stop tracking them; fetch, pull and push; switch, create,
-  merge and delete branches; stash; tags; add and remove remotes; list and
-  make worktrees. A merge or a rebase that stopped is continued or aborted.
+  merge and delete branches; stash every change or those of the chosen
+  files; tags; add and remove remotes; list and make worktrees. A merge or a
+  rebase that stopped is continued or aborted. A file, a folder or a commit
+  opens on the website of the remote (GitHub, GitLab, Bitbucket, Gitea).
 - **History, branches and conflicts.** The history of the repository, of a
   folder or of a file opens in a window (Alt+Shift+L): Enter opens a commit
   as a folder, its files as they were, and Alt+F3 shows what it changed; a
   right click makes a branch or a tag there, applies the commit to the
-  current branch (cherry-pick) or undoes it (revert).
+  current branch (cherry-pick) or undoes it (revert). Blame shows who last
+  changed each line of a file, and a click on the commit what else it changed.
   Compare with Branch or Commit lists the files that differ from a branch,
   a tag or a commit and opens the folder as it was there in the other
   panel. Resolve Conflict shows one conflict at a time, ours and theirs side

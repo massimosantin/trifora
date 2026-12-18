@@ -16,7 +16,7 @@ public enum UiRequest
     FindFiles, SearchInFiles, SynchronizeFolders, BackgroundChanged, Operations,
     MultiRename, Checksums, DiskUsage, CleanUpBuildFolders, ChangeAttributes,
     GoToFile, EditUserCommands,
-    GitCommit, GitDiff, GitStatus, GitHistory, GitMerge,
+    GitCommit, GitDiff, GitBlame, GitStatus, GitHistory, GitMerge,
 }
 
 /// <summary>A piece of the command output: what was run, what it wrote, how it ended.</summary>

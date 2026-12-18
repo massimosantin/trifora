@@ -207,6 +207,9 @@ public sealed record GitTag(string Name, DateTimeOffset Date);
 public sealed record GitWorktree(
     string Path, string? Head, string? Branch, bool IsMain, bool IsBare = false, bool IsLocked = false, bool IsPrunable = false);
 
+/// <summary>A line of a file and the commit that last changed it; null when that change is not in a commit yet.</summary>
+public sealed record GitBlameLine(GitCommit? Commit, string Text);
+
 /// <summary>Changes put aside with <c>git stash</c>.</summary>
 /// <param name="Name">How git names it: <c>stash@{0}</c> is the latest.</param>
 /// <param name="Message">What it says about itself: <c>On main: message</c>.</param>
@@ -1546,6 +1549,49 @@ public static class Git
         Succeed(arguments, root);
     }
 
+    /// <summary>
+    /// Puts aside only the changes of <paramref name="paths"/> (a folder
+    /// stands for what is inside); what is staged elsewhere stays staged.
+    /// </summary>
+    /// <remarks>
+    /// Git alone would copy into the stash everything staged, whatever the
+    /// paths, and stop halfway on a staged deletion or rename: the index is
+    /// emptied of changes first, and put back as it was after.
+    /// </remarks>
+    public static void Stash(IReadOnlyList<string> paths, string message, string root)
+    {
+        var (restored, removed) = Discardable(paths, Status(root), root);
+        var tracked = restored.SelectMany(e => e.OriginalPath is { } original ? (string[])[e.Path, original] : [e.Path]).ToList();
+        if (tracked.Count + removed.Count == 0)
+        {
+            throw new GitException(GitErrorKind.Failed, L("Non ci sono modifiche da mettere da parte."));
+        }
+        var index = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, Succeed(["rev-parse", "--git-path", "index"], root).TrimEnd('\r', '\n')));
+        var saved = File.ReadAllBytes(index);
+        string Latest() => Run(["rev-parse", "-q", "--verify", "refs/stash"], root).Text;
+        var before = Latest();
+        try
+        {
+            Succeed(["restore", "--staged", "."], root);
+            var trimmed = message.Trim();
+            WithPaths(["stash", "push", "--include-untracked", .. trimmed.Length > 0 ? (string[])["-m", trimmed] : []],
+                [.. tracked, .. removed], root, CommitTimeout);
+            // Git is content with nothing to do, as when only the index differs.
+            if (Latest() == before)
+            {
+                throw new GitException(GitErrorKind.Failed, L("Non ci sono modifiche da mettere da parte."));
+            }
+        }
+        finally
+        {
+            // Written beside and renamed: never half an index.
+            var partial = index + ".trifora";
+            File.WriteAllBytes(partial, saved);
+            File.Move(partial, index, overwrite: true);
+        }
+        Unstage(tracked, root);
+    }
+
     /// <summary>Brings the changes of a stash back. With <paramref name="keep"/> the stash stays; otherwise it is dropped, unless bringing it back met a conflict.</summary>
     public static void ApplyStash(string name, bool keep, string root) => Succeed(["stash", keep ? "apply" : "pop", Checked(name)], root);
 
@@ -1650,6 +1696,187 @@ public static class Git
     {
         var result = Run(["show", reference + ":" + path], root);
         return result.Status == 0 ? result.Output : null;
+    }
+
+    /// <summary>Who last changed each line of a file, as it is on disk now.</summary>
+    public static IReadOnlyList<GitBlameLine> Blame(string path, string root)
+    {
+        var result = Run(["blame", "--porcelain", "--", path], root);
+        if (result.Status != 0)
+        {
+            throw Failure(result);
+        }
+        if (TextSniffer.IsBinary(result.Output.AsSpan(0, Math.Min(result.Output.Length, TextSniffer.SampleSize))))
+        {
+            throw new GitException(GitErrorKind.Failed, L("«%@» non è un file di testo.", System.IO.Path.GetFileName(path)));
+        }
+        return ParseBlame(result.Text);
+    }
+
+    /// <summary>
+    /// Reads the output of <c>git blame --porcelain</c>: for each line of the
+    /// file the hash, what git knows of the commit the first time it is
+    /// named, then the line after a tab.
+    /// </summary>
+    internal static IReadOnlyList<GitBlameLine> ParseBlame(string text)
+    {
+        var lines = new List<GitBlameLine>();
+        var commits = new Dictionary<string, GitCommit>();
+        var fields = new Dictionary<string, string>();
+        string? hash = null;
+        foreach (var raw in text.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (hash is null)
+            {
+                hash = raw.Split(' ')[0];
+            }
+            else if (raw[0] != '\t')
+            {
+                if (raw.Split(' ', 2) is [var name, var value])
+                {
+                    fields[name] = value;
+                }
+            }
+            else
+            {
+                if (!commits.ContainsKey(hash) && hash.Any(c => c != '0'))
+                {
+                    _ = long.TryParse(fields.GetValueOrDefault("author-time"), CultureInfo.InvariantCulture, out var seconds);
+                    commits[hash] = new GitCommit(hash, hash[..Math.Min(8, hash.Length)], fields.GetValueOrDefault("summary") ?? "",
+                        fields.GetValueOrDefault("author") ?? "", DateTimeOffset.FromUnixTimeSeconds(seconds), []);
+                }
+                lines.Add(new GitBlameLine(commits.GetValueOrDefault(hash), raw.EndsWith('\r') ? raw[1..^1] : raw[1..]));
+                hash = null;
+                fields.Clear();
+            }
+        }
+        return lines;
+    }
+
+    // On the site of the remote
+
+    /// <summary>
+    /// The page of a repository on the site its remote is on, from the
+    /// address git uses: <c>git@host:owner/name.git</c>, <c>ssh://</c>,
+    /// <c>https://</c>. Null for a folder of a disk and for a host that is
+    /// only a name in the configuration of ssh. A user name or a token in
+    /// it is left out.
+    /// </summary>
+    internal static Uri? SiteOf(string address)
+    {
+        string scheme = "https", host, path;
+        if (address.Contains("://", StringComparison.Ordinal))
+        {
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Host.Length == 0)
+            {
+                return null;
+            }
+            host = uri.Host;
+            if (uri.Scheme is "http" or "https")
+            {
+                scheme = uri.Scheme;
+                host = uri.IsDefaultPort ? host : host + ":" + uri.Port.ToString(CultureInfo.InvariantCulture);
+            }
+            else if (uri.Scheme is not ("ssh" or "git" or "git+ssh" or "ssh+git") || !host.Contains('.'))
+            {
+                return null;
+            }
+            path = Uri.UnescapeDataString(uri.AbsolutePath);
+        }
+        else
+        {
+            // A slash before the colon makes it the path of a folder.
+            var colon = address.IndexOf(':', StringComparison.Ordinal);
+            if (colon < 0 || address[..colon].Contains('/'))
+            {
+                return null;
+            }
+            host = address[..colon].Split('@')[^1];
+            if (!host.Contains('.') || !host.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))
+            {
+                return null;
+            }
+            path = address[(colon + 1)..];
+        }
+        path = path.Trim('/');
+        path = path.EndsWith(".git", StringComparison.Ordinal) ? path[..^4] : path;
+        return path.Length > 0 && Uri.TryCreate($"{scheme}://{host}/{Escaped(path)}", UriKind.Absolute, out var site) ? site : null;
+    }
+
+    private static string Escaped(string path) => string.Join('/', path.Split('/').Select(Uri.EscapeDataString));
+
+    /// <summary>The address of the page of a commit. Sites are told by their name: one that is none of those known is taken to be like GitHub.</summary>
+    internal static string CommitPage(Uri site, string hash) =>
+        site.AbsoluteUri + (IsGitLab(site) ? "/-/commit/" : IsBitbucket(site) ? "/commits/" : "/commit/") + hash;
+
+    /// <summary>The address of the page of a file or folder in a branch or in a commit; an empty path is the root.</summary>
+    internal static string FilesPage(Uri site, string reference, bool isBranch, string path, bool isFolder)
+    {
+        var kind = isFolder ? "tree" : "blob";
+        return site.AbsoluteUri
+            + (IsGitLab(site) ? $"/-/{kind}/" : IsBitbucket(site) ? "/src/" : IsGitea(site) ? (isBranch ? "/src/branch/" : "/src/commit/") : $"/{kind}/")
+            + Escaped(reference) + (path.Length == 0 ? "" : "/" + Escaped(path));
+    }
+
+    // Uri gives the host in lower case.
+    private static bool IsGitLab(Uri site) => site.Host.Contains("gitlab", StringComparison.Ordinal);
+
+    private static bool IsBitbucket(Uri site) => site.Host == "bitbucket.org";
+
+    private static bool IsGitea(Uri site) => ((string[])["codeberg", "gitea", "forgejo"]).Any(name => site.Host.Contains(name, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Where a file or folder (empty for the whole repository), or a commit,
+    /// is seen on the site of the remote: on the branch followed, or else in
+    /// the commit checked out. An error when the remote does not have it, as
+    /// far as the last fetch or push knows.
+    /// </summary>
+    public static string WebPage(string root, string path = "", string? commit = null)
+    {
+        var remotes = Remotes(root);
+        if (remotes.Count == 0)
+        {
+            throw new GitException(GitErrorKind.Failed, L("Il repository non ha remote."));
+        }
+        Uri Site(GitRemote remote) => SiteOf(remote.Url)
+            ?? throw new GitException(GitErrorKind.Failed, L("Il remote «%@» non è su un sito che si possa aprire.", remote.Name));
+        // What is at the path in a reference: whether it is a folder, null when nothing is.
+        bool? IsFolder(string reference)
+        {
+            if (path.Length == 0)
+            {
+                return Run(["rev-parse", "-q", "--verify", reference + "^{commit}"], root).Status == 0 ? true : null;
+            }
+            var entry = Run(["--literal-pathspecs", "ls-tree", reference, "--", path], root);
+            return entry.Status != 0 || entry.Output.Length == 0 ? null
+                : !entry.Text.StartsWith("100", StringComparison.Ordinal) && !entry.Text.StartsWith("120", StringComparison.Ordinal);
+        }
+
+        // The branch followed: the remote, the branch there, the one here that mirrors it.
+        var head = Run(["symbolic-ref", "-q", "HEAD"], root);
+        string[] followed = head.Status != 0 ? []
+            : Succeed(["for-each-ref", "--format=%(upstream:remotename)%09%(upstream:remoteref)%09%(upstream)", head.Text.Trim()], root).TrimEnd('\r', '\n').Split('\t');
+        const string Heads = "refs/heads/";
+        if (commit is null && followed.Length == 3 && followed[1].StartsWith(Heads, StringComparison.Ordinal)
+            && remotes.FirstOrDefault(r => r.Name == followed[0]) is { } upstream && IsFolder(followed[2]) is { } there)
+        {
+            return FilesPage(Site(upstream), followed[1][Heads.Length..], isBranch: true, path, there);
+        }
+
+        // Which remote has the commit: the one followed, origin, the others.
+        var ordered = remotes.OrderBy(r => r.Name == followed.FirstOrDefault() ? 0 : r.Name == "origin" ? 1 : 2).ToList();
+        var hash = commit ?? Run(["rev-parse", "-q", "--verify", "HEAD"], root).Text.Trim();
+        if (hash.Length > 0 && (commit is null ? IsFolder(hash) : true) is { } folder
+            && ordered.Find(r => Succeed(["for-each-ref", "--count=1", "--contains", hash, $"refs/remotes/{r.Name}/"], root).Length > 0) is { } holder)
+        {
+            return commit is null ? FilesPage(Site(holder), hash, isBranch: false, path, folder) : CommitPage(Site(holder), hash);
+        }
+        if (commit is not null || path.Length > 0)
+        {
+            throw new GitException(GitErrorKind.Failed, L("«%@» non è ancora sul remote: prima va inviato con Push.",
+                commit is null ? System.IO.Path.GetFileName(path) : commit[..Math.Min(8, commit.Length)]));
+        }
+        return Site(ordered[0]).AbsoluteUri;
     }
 
     /// <summary>Reads the output of <c>git log -z</c> in <see cref="LogFormat"/>.</summary>

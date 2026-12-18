@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `1a0358e` (after 0.8.0, 2026-12-17). When a feature lands in
+**Reference:** Bifora `34fc4f7` (after 0.8.1, 2026-12-17). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -69,6 +69,9 @@ Decided on 2026-11-29:
   (0.7.17 to 0.8.0), as listed in "Bifora 0.7.17 to 0.8.0" below.
   Tested on macOS and Windows; the Linux VM has no git, so its git tests
   are skipped there.
+- **Wave 16, done (2026-12-18):** Bifora from `1a0358e` to `34fc4f7`
+  (0.8.1), as listed in "Bifora 0.8.1" below.
+  Tested on macOS and Windows; the Linux VM has no git.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -324,6 +327,17 @@ Bifora `1dea837..1a0358e`, read on 2026-12-17.
 | Stop Tracking, also offered by Add to .gitignore (`a69a93e`) | 17 G-56, G-69 | done | Tested |
 | The settings window wide enough for every section; For Developers in four pages (`2b47801`) | 12f E-00 | n/a | Trifora lists its sections down the side, and For Developers is one page |
 | Glossary, specification, manual, versions, appcast (`11d5068`, `76618d0`, `7c247a0`, `f9a32f5`, `678250c`, `134f572`, `3b144d3`, `bd4a176`, `505bdb2`, `dd58a14`, `a640146`, `522e1cf`, `1a0358e`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.8.1 (wave 16)
+
+Bifora `1a0358e..34fc4f7`, read on 2026-12-18.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| Show Authors of the Lines (Blame): each line of a file with the commit that last changed it; a click shows what else that commit changed (`791e311`) | 17 G-77 | done | Tested, but for the tooltip |
+| Open on the Remote's Website: a file, a folder or a commit, on GitHub, GitLab, Bitbucket or Gitea, never with the credentials of the remote's address (`791e311`) | 17 G-78, G-79, 12t RM-08 | done | For a commit, in the right click of the history window. Tested |
+| Stash Chosen Files, in the Stash list and in the right click (`791e311`) | 17 G-80, 12t RM-01 | done | Tested |
+| Glossary, specification, manual, version, appcast (`9571771`, `ce61fb5`, `34fc4f7`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

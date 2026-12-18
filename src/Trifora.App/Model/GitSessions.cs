@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using Trifora.Core;
 using static Trifora.Core.Texts;
@@ -95,6 +96,89 @@ public sealed class GitDiffSession
             : line.StartsWith('-') ? DiffLineKind.Removed
             : DiffLineKind.Plain;
     }
+}
+
+/// <summary>
+/// The lines of a file, each after the commit that last changed it, with its
+/// date and author.
+/// </summary>
+/// <remarks>As Bifora's window of the authors, in <c>GitCommands.swift</c>.</remarks>
+public sealed class GitBlameSession
+{
+    private readonly Workspace _workspace;
+    private readonly string _root;
+
+    internal GitBlameSession(Workspace workspace, string root, string name, IReadOnlyList<GitBlameLine> lines)
+    {
+        _workspace = workspace;
+        _root = root;
+        Title = L("Autori delle righe — %@", name);
+        Lines = lines;
+        Text = Render();
+    }
+
+    public string Title { get; }
+    public IReadOnlyList<GitBlameLine> Lines { get; }
+
+    /// <summary>What the window shows, as plain text: one line for each of <see cref="Lines"/>, and a note when there are none or too many.</summary>
+    public string Text { get; }
+
+    /// <summary>How many characters of a line come before its number, and before its text.</summary>
+    public int NumberStart { get; private set; }
+    public int TextStart { get; private set; }
+
+    /// <summary>The commit of a line, from 0; null when it is not in one yet, and for the note at the end.</summary>
+    public GitCommit? CommitAt(int line) => line >= 0 && line < Lines.Count && line < Shown ? Lines[line].Commit : null;
+
+    /// <summary>How many lines of the file are shown: longer ones are cut, as the differences are.</summary>
+    public int Shown { get; private set; }
+
+    private string Render()
+    {
+        if (Lines.Count == 0)
+        {
+            return L("Il file è vuoto.");
+        }
+        var pending = L("non in un commit");
+        var width = Math.Min(20, Math.Max(pending.Length, Lines.Max(l => l.Commit?.Author.Length ?? 0)));
+        var digits = Lines.Count.ToString(CultureInfo.InvariantCulture).Length;
+        // The short name of a commit, its date, its author.
+        NumberStart = 8 + 2 + 10 + 2 + width;
+        TextStart = NumberStart + 2 + digits + 2;
+        var text = new StringBuilder();
+        foreach (var line in Lines)
+        {
+            if (text.Length >= GitDiffSession.Limit)
+            {
+                return text.Append(L("… il resto è stato tagliato: usa git blame dalla riga di comando.")).ToString();
+            }
+            var author = line.Commit?.Author ?? pending;
+            text.Append(line.Commit is { } commit
+                    ? $"{commit.ShortHash,-8}  {commit.Date.LocalDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}  "
+                    : new string(' ', 22))
+                .Append(author.Length > width ? author[..width] : author.PadRight(width))
+                .Append("  ").Append((++Shown).ToString(CultureInfo.InvariantCulture).PadLeft(digits)).Append("  ")
+                // A return inside a line would make two of it.
+                .Append(line.Text.Replace('\r', ' '));
+            if (Shown < Lines.Count)
+            {
+                text.Append('\n');
+            }
+        }
+        return text.ToString();
+    }
+
+    /// <summary>What a commit changed, in the differences window. Whole: the file may have had another name then.</summary>
+    public async Task ShowCommit(GitCommit commit)
+    {
+        if (await _workspace.RunGit(() => Git.Show(commit.Hash, _root)) is { } patch)
+        {
+            _workspace.ShowDiff([new DiffSection(commit.ShortHash, patch)], commit.ShortHash);
+        }
+    }
+
+    /// <summary>The tooltip of a commit: its message, its author, its date.</summary>
+    public string Describe(GitCommit commit) => $"{commit.Subject}\n{commit.Author}, {_workspace.Formatter.Date(commit.Date.LocalDateTime)}";
 }
 
 /// <summary>
@@ -501,6 +585,8 @@ public sealed class GitHistorySession
             });
         });
     }
+
+    public Task OpenOnSite(GitCommit commit) => _workspace.OpenOnSite(Root, commit: commit.Hash);
 
     // From a commit: a branch, a tag, its changes applied or undone
 

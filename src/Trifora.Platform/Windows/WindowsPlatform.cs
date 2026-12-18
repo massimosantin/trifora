@@ -99,11 +99,12 @@ internal sealed partial class WindowsPlatform : IPlatform
     public IReadOnlyList<Place> Favourites()
     {
         var home = Paths.Home;
+        // Not verified: a folder that is not there would have an empty path.
         return
         [
             new Place(L("Inizio"), home),
-            new Place(L("Scrivania"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)),
-            new Place(L("Documenti"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
+            new Place(L("Scrivania"), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.DoNotVerify)),
+            new Place(L("Documenti"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments, Environment.SpecialFolderOption.DoNotVerify)),
             new Place(L("Download"), Path.Combine(home, "Downloads")),
         ];
     }

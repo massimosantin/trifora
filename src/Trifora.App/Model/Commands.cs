@@ -42,7 +42,8 @@ public enum CommandId
     CopyAsContext, LaunchAgent,
     // Git, and the recent changes of the View menu
     GitInit, GitClone, GitStage, GitUnstage, GitStageAll, GitIgnore, GitCommit, GitStatus, GitDiff, GitShowChanges, GitHistory,
-    GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, GitDiscard, GitUntrack, GitContinue, GitAbort, ToggleRecentMark,
+    GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, GitDiscard, GitUntrack, GitContinue, GitAbort,
+    GitStashChosen, GitBlame, GitOpenOnSite, ToggleRecentMark,
     // View: the toolbar's own window
     CustomizeToolbar,
     // Commands: the terminal under the panels, and the toolbar's button for the pane of the command line
@@ -256,6 +257,9 @@ public static class Commands
         yield return new(CommandId.GitPush, L("Push"), null, null);
         yield return new(CommandId.GitDiscard, L("Scarta le modifiche…"), null, null);
         yield return new(CommandId.GitUntrack, L("Smetti di tracciare…"), null, null);
+        yield return new(CommandId.GitStashChosen, L("Metti da parte i file scelti…"), null, null);
+        yield return new(CommandId.GitBlame, L("Mostra gli autori delle righe (blame)"), null, null);
+        yield return new(CommandId.GitOpenOnSite, L("Apri sul sito del remote"), null, null);
         // Named after what stopped, while something is (Workspace.GitTitle).
         yield return new(CommandId.GitContinue, GitTexts.ContinueTitle(null), null, null);
         yield return new(CommandId.GitAbort, GitTexts.AbortTitle(null), null, null);
@@ -352,9 +356,9 @@ public static class Commands
                 C(CommandId.GitStage), C(CommandId.GitUnstage), C(CommandId.GitStageAll), C(CommandId.GitDiscard),
                 C(CommandId.GitIgnore), C(CommandId.GitUntrack), separator,
                 C(CommandId.GitCommit), C(CommandId.GitContinue), C(CommandId.GitAbort), separator,
-                C(CommandId.GitStatus), C(CommandId.GitDiff), C(CommandId.GitShowChanges), C(CommandId.GitHistory),
+                C(CommandId.GitStatus), C(CommandId.GitDiff), C(CommandId.GitShowChanges), C(CommandId.GitHistory), C(CommandId.GitBlame),
                 C(CommandId.GitCompare), C(CommandId.GitResolveConflict), separator,
-                C(CommandId.GitFetch), C(CommandId.GitPull), C(CommandId.GitPush), separator,
+                C(CommandId.GitFetch), C(CommandId.GitPull), C(CommandId.GitPush), C(CommandId.GitOpenOnSite), separator,
                 new GitListEntry(L("Branch"), GitList.Branches), new GitListEntry(L("Stash"), GitList.Stashes), new GitListEntry(L("Tag"), GitList.Tags),
                 new GitListEntry(L("Remote"), GitList.Remotes), new GitListEntry(L("Worktree"), GitList.Worktrees),
             ]),

@@ -38,6 +38,7 @@ public sealed partial class Workspace
         CommandId.GitCommit, CommandId.GitStatus, CommandId.GitDiff, CommandId.GitShowChanges, CommandId.GitHistory,
         CommandId.GitCompare, CommandId.GitResolveConflict, CommandId.GitFetch, CommandId.GitPull, CommandId.GitPush,
         CommandId.GitDiscard, CommandId.GitUntrack, CommandId.GitContinue, CommandId.GitAbort,
+        CommandId.GitStashChosen, CommandId.GitBlame, CommandId.GitOpenOnSite,
         CommandId.ToggleRecentMark,
     ];
 
@@ -80,6 +81,9 @@ public sealed partial class Workspace
 
     public GitCommitSession? GitCommitSession { get; private set; }
     public GitDiffSession? GitDiffSession { get; private set; }
+
+    /// <summary>What the window of the authors of the lines shows.</summary>
+    public GitBlameSession? GitBlameSession { get; private set; }
     public GitStatusSession? GitStatusSession { get; private set; }
     public GitHistorySession? GitHistorySession { get; private set; }
     public MergeSession? MergeSession { get; private set; }
@@ -305,10 +309,10 @@ public sealed partial class Workspace
             CommandId.GitStage or CommandId.GitUnstage or CommandId.GitIgnore => GitTargets(panel).Count > 0,
             CommandId.GitStageAll => status.ChangeCount > 0,
             CommandId.GitCommit => status.CanCommit || status.CanAmend,
-            // Before the first commit there is nothing to go back to.
-            CommandId.GitDiscard => status.Commit is not null && GitTargets(panel).Any(t => t.State is { } state
-                && (state.Entry?.Kind is GitStateKind.Changed or GitStateKind.Untracked
-                    || (state.Folder & (GitFolderChanges.Staged | GitFolderChanges.Unstaged)) != 0)),
+            CommandId.GitDiscard => HasChangedTargets(panel, status),
+            CommandId.GitStashChosen => HasChangedTargets(panel, status) && status.Pending is null,
+            CommandId.GitBlame => BlameTarget(panel) is not null,
+            CommandId.GitOpenOnSite => GitTargets(panel).Count <= 1,
             CommandId.GitUntrack => TrackedTargets(panel).Count > 0,
             CommandId.GitContinue or CommandId.GitAbort => status.Pending is not null && !OperationRunning,
             CommandId.GitFetch or CommandId.GitPull or CommandId.GitPush => !OperationRunning,
@@ -316,6 +320,11 @@ public sealed partial class Workspace
             _ => true,
         };
     }
+
+    /// <summary>Whether the chosen files have changes to take away: before the first commit there is nothing to go back to.</summary>
+    private bool HasChangedTargets(FilePanel panel, GitStatus status) => status.Commit is not null && GitTargets(panel).Any(t => t.State is { } state
+        && (state.Entry?.Kind is GitStateKind.Changed or GitStateKind.Untracked
+            || (state.Folder & (GitFolderChanges.Staged | GitFolderChanges.Unstaged)) != 0));
 
     private bool IsGitChecked(CommandId id) =>
         id == CommandId.ToggleRecentMark && Settings.HighlightsRecentChanges && Settings.RecentChangesMark is not null;
@@ -378,6 +387,24 @@ public sealed partial class Workspace
                 break;
             case CommandId.GitHistory:
                 OpenHistory();
+                break;
+            case CommandId.GitBlame:
+                await GitBlame();
+                break;
+            case CommandId.GitStashChosen:
+                await StashChosen();
+                break;
+            case CommandId.GitOpenOnSite:
+                var chosen = GitTargets(Active);
+                if (GitRootOf(Active) is { } siteRoot && chosen.Count <= 1)
+                {
+                    // On "..", the folder shown.
+                    await OpenOnSite(siteRoot, chosen.Count == 1 ? chosen[0].Path : GitDirectoryPath(Active));
+                }
+                else
+                {
+                    _dialogs.Beep();
+                }
                 break;
             case CommandId.GitCompare:
                 await GitCompare();
@@ -906,6 +933,34 @@ public sealed partial class Workspace
         Requested?.Invoke(UiRequest.GitHistory);
     }
 
+    /// <summary>The one file chosen, when git tracks it.</summary>
+    private string? BlameTarget(FilePanel panel) =>
+        GitRootOf(panel) is { } root && GitTargets(panel).Count == 1 && TrackedTargets(panel) is [var path] && File.Exists(Git.FullPath(root, path)) ? path : null;
+
+    /// <summary>Git → Show Authors of the Lines: who last changed each line of the chosen file, in a window of its own.</summary>
+    private async Task GitBlame()
+    {
+        if (GitRootOf(Active) is not { } root || BlameTarget(Active) is not { } path)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        if (await RunGit(() => Git.Blame(path, root)) is { } lines)
+        {
+            GitBlameSession = new GitBlameSession(this, root, Path.GetFileName(path), lines);
+            Requested?.Invoke(UiRequest.GitBlame);
+        }
+    }
+
+    /// <summary>The page of a file, a folder or a commit on the website of the remote, in the browser.</summary>
+    internal async Task OpenOnSite(string root, string path = "", string? commit = null)
+    {
+        if (await RunGit(() => Git.WebPage(root, path, commit)) is { } page)
+        {
+            Platform.Open(page);
+        }
+    }
+
     // Compare with a branch or a commit
 
     /// <summary>
@@ -1238,6 +1293,7 @@ public sealed partial class Workspace
         var items = new List<GitMenuItem>
         {
             new(L("Metti da parte le modifiche…"), () => StashPush(root)),
+            new(L("Metti da parte i file scelti…"), CanExecute(CommandId.GitStashChosen) ? StashChosen : null),
             // With nothing put aside there is nothing to take back: no action, dimmed.
             new(L("Riprendi le ultime messe da parte"), stashes.Count == 0 ? null : () => RunGit(() => Git.ApplyStash(stashes[0].Name, keep: false, root))),
         };
@@ -1269,6 +1325,26 @@ public sealed partial class Workspace
         if (message is not null)
         {
             await RunGit(() => Git.Stash(message, root));
+        }
+    }
+
+    /// <summary>Puts aside the changes of the chosen files only.</summary>
+    private async Task StashChosen()
+    {
+        var panel = Active;
+        var paths = GitTargets(panel).Select(t => t.Path).ToList();
+        if (GitRootOf(panel) is not { } root || paths.Count == 0)
+        {
+            _dialogs.Beep();
+            return;
+        }
+        var name = paths.Count == 1 ? $"«{Path.GetFileName(paths[0])}»" : L("%d elementi", paths.Count);
+        var message = await _dialogs.AskText(L("Metti da parte i file scelti"),
+            L("Le modifiche di %@ vengono tolte dalla cartella e conservate: si riprendono dal menu Stash. Le altre restano dove sono. Descrizione (facoltativa):", name),
+            "", L("Metti da parte"));
+        if (message is not null && await RunGit(() => Git.Stash(paths, message, root)))
+        {
+            panel.MarkAll(false);
         }
     }
 

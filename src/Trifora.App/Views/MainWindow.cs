@@ -565,7 +565,7 @@ public sealed partial class MainWindow : Window
             case UiRequest.EditUserCommands:
                 ShowSettings("commands");
                 break;
-            case UiRequest.GitCommit or UiRequest.GitDiff or UiRequest.GitStatus or UiRequest.GitHistory or UiRequest.GitMerge:
+            case UiRequest.GitCommit or UiRequest.GitDiff or UiRequest.GitBlame or UiRequest.GitStatus or UiRequest.GitHistory or UiRequest.GitMerge:
                 ShowGitWindow(request);
                 break;
             case UiRequest.ToggleToolbar:
