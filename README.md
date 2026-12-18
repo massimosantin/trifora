@@ -157,20 +157,25 @@ those of the system Trifora runs on.
   asks for an administrator's password in the system's own window.
 - **Recent folders** (Alt+Down) and **bookmarks** (Ctrl+D; Ctrl+Shift+B adds
   the folder shown), shared by both panels and kept between launches.
-- **Git at a glance.** Inside a repository the panel shows the branch next to
-  the path, with the commits to push and to pull, and a column with the state
-  of every file: modified, staged, untracked, in conflict. Folders with
-  changes inside are marked, ignored files are dimmed, and everything follows
-  the repository as it changes.
+- **Git at a glance.** The git features are off until you turn them on in
+  Settings → For Developers. Then, inside a repository, the panel shows the
+  branch next to the path, with the commits to push and to pull, and a
+  column with the state of every file: modified, staged, untracked, in
+  conflict. Folders with changes inside are marked, ignored files are
+  dimmed, and everything follows the repository as it changes.
 - **Git from the menu.** Status in a window (Alt+Shift+I); stage and
   unstage the marked files (Alt+Shift+S, Alt+Shift+U), show what changed as
   a coloured patch (Alt+F3), list every changed file (Alt+Shift+G), commit
-  (Ctrl+Shift+K). Create or clone a repository, add files to `.gitignore`;
-  fetch, pull and push; switch, create and delete branches; stash; add and
-  remove remotes; list and make worktrees.
+  (Ctrl+Shift+K) or amend the last commit. Discard changes: the files go to
+  the trash as they were. Create or clone a repository, add files to
+  `.gitignore`, stop tracking them; fetch, pull and push; switch, create,
+  merge and delete branches; stash; tags; add and remove remotes; list and
+  make worktrees. A merge or a rebase that stopped is continued or aborted.
 - **History, branches and conflicts.** The history of the repository, of a
   folder or of a file opens in a window (Alt+Shift+L): Enter opens a commit
-  as a folder, its files as they were, and Alt+F3 shows what it changed.
+  as a folder, its files as they were, and Alt+F3 shows what it changed; a
+  right click makes a branch or a tag there, applies the commit to the
+  current branch (cherry-pick) or undoes it (revert).
   Compare with Branch or Commit lists the files that differ from a branch,
   a tag or a commit and opens the folder as it was there in the other
   panel. Resolve Conflict shows one conflict at a time, ours and theirs side

@@ -72,7 +72,12 @@ public sealed class ToolbarView : Grid
     public event Action? ArrangementChanged;
 
     /// <summary>The items shown, in order: buttons by their identifiers, and spaces.</summary>
-    public IReadOnlyList<string> Arrangement => ToolbarItems.Arrangement(_workspace.Settings.ToolbarButtons);
+    public IReadOnlyList<string> Arrangement => ToolbarItems.Arrangement(_workspace.Settings.ToolbarButtons, _workspace.Settings.ShowsGit);
+
+    /// <summary>The items that can be added, as Customize Toolbar lists them.</summary>
+    public IReadOnlyList<string> Available => ToolbarItems.Available(Arrangement, _workspace.Settings.ShowsGit);
+
+    private IReadOnlyList<string> Defaults => ToolbarItems.DefaultsWith(_workspace.Settings.ShowsGit);
 
     /// <summary>The buttons shown, by the command they run (tests).</summary>
     public IReadOnlyDictionary<CommandId, List<Control>> Buttons => _buttons;
@@ -80,14 +85,15 @@ public sealed class ToolbarView : Grid
     /// <summary>Shows these items and keeps them in the settings; the defaults are kept as "none chosen".</summary>
     public void SetArrangement(IReadOnlyList<string> items)
     {
-        _workspace.Settings.ToolbarButtons = items.SequenceEqual(ToolbarItems.Defaults) ? null : items.ToList();
+        _workspace.Settings.ToolbarButtons = items.SequenceEqual(Defaults) ? null : items.ToList();
         Rebuild();
         ArrangementChanged?.Invoke();
     }
 
-    public void RestoreDefaults() => SetArrangement(ToolbarItems.Defaults);
+    public void RestoreDefaults() => SetArrangement(Defaults);
 
-    private void Rebuild()
+    /// <summary>Makes the buttons again, as the settings have them now.</summary>
+    public void Rebuild()
     {
         Children.Clear();
         ColumnDefinitions.Clear();

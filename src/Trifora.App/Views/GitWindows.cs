@@ -195,7 +195,6 @@ public sealed class CommitWindow : Window
 {
     public CommitWindow(GitCommitSession session)
     {
-        Title = session.Title;
         Width = 520;
         SizeToContent = SizeToContent.Height;
         CanResize = false;
@@ -210,9 +209,15 @@ public sealed class CommitWindow : Window
         var all = new CheckBox
         {
             Content = L("Includi tutte le modifiche, anche i file nuovi"),
-            IsChecked = session.IncludeAll,
-            IsEnabled = session.CanChangeIncludeAll,
         };
+        var amend = new CheckBox { Content = L("Correggi l'ultimo commit invece di farne uno nuovo"), IsVisible = session.Last is not null };
+        var warning = new TextBlock
+        {
+            Text = L("È già su un remote: dopo la correzione git rifiuta il push, che va forzato dalla riga di comando."),
+            TextWrapping = TextWrapping.Wrap, FontSize = 12, LineHeight = 17, Foreground = Brushes.IndianRed,
+            IsVisible = session.Last?.IsOnRemote == true,
+        };
+        var heading = new TextBlock { FontWeight = FontWeight.SemiBold };
         var commit = new Button { Content = L("Commit"), IsEnabled = false, IsDefault = false };
         var cancel = new Button { Content = L("Annulla"), IsCancel = true };
         message.TextChanged += (_, _) =>
@@ -220,7 +225,25 @@ public sealed class CommitWindow : Window
             session.Message = message.Text ?? "";
             commit.IsEnabled = session.CanCommit;
         };
+        void ShowChoices()
+        {
+            Title = heading.Text = session.Title;
+            message.Text = session.Message;
+            amend.IsChecked = session.Amend;
+            amend.IsEnabled = session.CanChangeAmend;
+            all.IsChecked = session.IncludeAll;
+            all.IsEnabled = session.CanChangeIncludeAll;
+            // Kept in the layout: the dialog does not change size.
+            warning.Opacity = session.Amend ? 1 : 0;
+            commit.IsEnabled = session.CanCommit;
+        }
+        ShowChoices();
         all.IsCheckedChanged += (_, _) => session.IncludeAll = all.IsChecked == true;
+        amend.IsCheckedChanged += (_, _) =>
+        {
+            session.Amend = amend.IsChecked == true;
+            ShowChoices();
+        };
         async Task Commit()
         {
             commit.IsEnabled = false;
@@ -249,10 +272,12 @@ public sealed class CommitWindow : Window
             Spacing = 10,
             Children =
             {
-                new TextBlock { Text = session.Title, FontWeight = FontWeight.SemiBold },
+                heading,
                 new TextBlock { Text = session.Summary, TextWrapping = TextWrapping.Wrap },
                 message,
                 all,
+                amend,
+                warning,
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, commit } },
             },
         };
@@ -335,6 +360,7 @@ public sealed class GitStatusWindow : Window
                 new Separator(),
                 Item(L("Aggiungi allo stage"), () => _ = _session.Stage(rows)),
                 Item(L("Togli dallo stage"), () => _ = _session.Unstage(rows)),
+                Item(L("Scarta le modifiche…"), () => _ = _session.Discard(rows)),
                 new Separator(),
                 Item(L("Copia percorso"), () => _workspace.ClipboardText = string.Join('\n', rows.Select(_session.FullPath))),
             },
@@ -416,6 +442,7 @@ public sealed class GitHistoryWindow : Window
                 e.Handled = true;
             }
         };
+        _rows.ContextRequested += (_, _) => _rows.ContextMenu = RowMenu();
         session.Changed += ShowRows;
         Closed += (_, _) =>
         {
@@ -424,6 +451,40 @@ public sealed class GitHistoryWindow : Window
         };
         GitMenus.ClosesOnEscape(this);
         ShowRows();
+    }
+
+    /// <summary>What can be done with, and made from, the commit chosen.</summary>
+    private ContextMenu? RowMenu()
+    {
+        if (Selected() is not { } commit)
+        {
+            return null;
+        }
+        return new ContextMenu
+        {
+            ItemsSource = new List<Control>
+            {
+                PaneView.Item(L("Apri il commit"), Open),
+                PaneView.Item(L("Mostra differenze"), ShowDiff),
+                new Separator(),
+                PaneView.Item(L("Nuovo branch da qui…"), () => _ = _session.NewBranch(commit)),
+                PaneView.Item(L("Nuovo tag qui…"), () => _ = _session.NewTag(commit)),
+                PaneView.Item(L("Applica al branch in uso (cherry-pick)…"), () => _ = Replay(GitPending.CherryPick, commit), _session.CanReplay),
+                PaneView.Item(L("Annulla con un nuovo commit (revert)…"), () => _ = Replay(GitPending.Revert, commit), _session.CanReplay),
+                new Separator(),
+                PaneView.Item(L("Copia l'hash"), () => _workspace.ClipboardText = commit.Hash),
+                PaneView.Item(L("Copia il messaggio"), () => _workspace.ClipboardText = commit.Subject),
+            },
+        };
+    }
+
+    /// <summary>The main window comes forward: it shows what git said, and the conflicts if it stopped.</summary>
+    private async Task Replay(GitPending kind, GitCommit commit)
+    {
+        if (await _session.Replay(kind, commit))
+        {
+            (Owner as Window)?.Activate();
+        }
     }
 
     private GitCommit? Selected() => (_rows.SelectedItem as Control)?.Tag as GitCommit;

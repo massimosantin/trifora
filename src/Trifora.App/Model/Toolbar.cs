@@ -112,25 +112,44 @@ public static class ToolbarItems
 
     public static ToolbarButton? Button(string id) => All.FirstOrDefault(b => b.Id == id);
 
+    /// <summary>The git buttons are there only when the git features are on.</summary>
+    private static bool IsGit(string id) => Button(id) is { } button && Workspace.IsGitFeature(button.Command);
+
+    /// <summary><see cref="Defaults"/>, without the git buttons when git is off.</summary>
+    public static IReadOnlyList<string> DefaultsWith(bool git) => git ? Defaults : Defaults.Where(id => !IsGit(id)).ToList();
+
+    /// <summary>The usual git buttons back, before the flexible space, when an arrangement has none: git was turned on.</summary>
+    public static List<string> WithGit(IReadOnlyList<string> arrangement)
+    {
+        var list = arrangement.ToList();
+        if (!list.Any(IsGit))
+        {
+            var start = list.IndexOf(FlexibleSpace);
+            list.InsertRange(start < 0 ? list.Count : start, Defaults.Where(IsGit));
+        }
+        return list;
+    }
+
     public static bool IsSpace(string id) => id is Space or FlexibleSpace;
 
     /// <summary>
     /// The arrangement to show: the one saved, without what this version does
     /// not know and without a button twice; the defaults when none is saved.
+    /// The git buttons only with <paramref name="git"/>.
     /// </summary>
-    public static IReadOnlyList<string> Arrangement(IReadOnlyList<string>? saved)
+    public static IReadOnlyList<string> Arrangement(IReadOnlyList<string>? saved, bool git = true)
     {
         if (saved is null)
         {
-            return Defaults;
+            return DefaultsWith(git);
         }
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        return saved.Where(id => IsSpace(id) || (Button(id) is not null && seen.Add(id))).ToList();
+        return saved.Where(id => IsSpace(id) || (Button(id) is not null && (git || !IsGit(id)) && seen.Add(id))).ToList();
     }
 
     /// <summary>The buttons not on the toolbar, in the order of the list; the spaces are always there to add.</summary>
-    public static IReadOnlyList<string> Available(IReadOnlyList<string> arrangement) =>
-        [.. All.Select(b => b.Id).Where(id => !arrangement.Contains(id)), Space, FlexibleSpace];
+    public static IReadOnlyList<string> Available(IReadOnlyList<string> arrangement, bool git = true) =>
+        [.. All.Select(b => b.Id).Where(id => !arrangement.Contains(id) && (git || !IsGit(id))), Space, FlexibleSpace];
 
     /// <summary>What a row of Customize Toolbar says for an item.</summary>
     public static string Title(string id) => id switch

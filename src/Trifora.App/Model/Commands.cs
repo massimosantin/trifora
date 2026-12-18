@@ -42,7 +42,7 @@ public enum CommandId
     CopyAsContext, LaunchAgent,
     // Git, and the recent changes of the View menu
     GitInit, GitClone, GitStage, GitUnstage, GitStageAll, GitIgnore, GitCommit, GitStatus, GitDiff, GitShowChanges, GitHistory,
-    GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, ToggleRecentMark,
+    GitCompare, GitResolveConflict, GitFetch, GitPull, GitPush, GitDiscard, GitUntrack, GitContinue, GitAbort, ToggleRecentMark,
     // View: the toolbar's own window
     CustomizeToolbar,
     // Commands: the terminal under the panels, and the toolbar's button for the pane of the command line
@@ -254,6 +254,11 @@ public static class Commands
         yield return new(CommandId.GitFetch, L("Fetch"), null, null);
         yield return new(CommandId.GitPull, L("Pull"), null, null);
         yield return new(CommandId.GitPush, L("Push"), null, null);
+        yield return new(CommandId.GitDiscard, L("Scarta le modifiche…"), null, null);
+        yield return new(CommandId.GitUntrack, L("Smetti di tracciare…"), null, null);
+        // Named after what stopped, while something is (Workspace.GitTitle).
+        yield return new(CommandId.GitContinue, GitTexts.ContinueTitle(null), null, null);
+        yield return new(CommandId.GitAbort, GitTexts.AbortTitle(null), null, null);
         yield return new(CommandId.ToggleRecentMark, L("Evidenzia le modifiche da adesso"), null, null);
     }
 
@@ -274,9 +279,10 @@ public static class Commands
     /// The menu bar, with only the commands Trifora has so far. What Settings →
     /// Containers turns off is not there: Open a Docker Container without
     /// <paramref name="docker"/>, Open a Kubernetes Pod and Commands →
-    /// Kubernetes without <paramref name="kubernetes"/>.
+    /// Kubernetes without <paramref name="kubernetes"/>. Nor is the Git menu
+    /// without <paramref name="git"/> (Settings → For Developers).
     /// </summary>
-    public static IReadOnlyList<MenuDefinition> Menus(bool docker = true, bool kubernetes = false)
+    public static IReadOnlyList<MenuDefinition> Menus(bool docker = true, bool kubernetes = false, bool git = true)
     {
         static CommandEntry C(CommandId id) => new(id);
         var separator = new SeparatorEntry();
@@ -343,12 +349,13 @@ public static class Commands
             new("Git",
             [
                 C(CommandId.GitInit), C(CommandId.GitClone), separator,
-                C(CommandId.GitStage), C(CommandId.GitUnstage), C(CommandId.GitStageAll), C(CommandId.GitIgnore), separator,
-                C(CommandId.GitCommit), separator,
+                C(CommandId.GitStage), C(CommandId.GitUnstage), C(CommandId.GitStageAll), C(CommandId.GitDiscard),
+                C(CommandId.GitIgnore), C(CommandId.GitUntrack), separator,
+                C(CommandId.GitCommit), C(CommandId.GitContinue), C(CommandId.GitAbort), separator,
                 C(CommandId.GitStatus), C(CommandId.GitDiff), C(CommandId.GitShowChanges), C(CommandId.GitHistory),
                 C(CommandId.GitCompare), C(CommandId.GitResolveConflict), separator,
                 C(CommandId.GitFetch), C(CommandId.GitPull), C(CommandId.GitPush), separator,
-                new GitListEntry(L("Branch"), GitList.Branches), new GitListEntry(L("Stash"), GitList.Stashes),
+                new GitListEntry(L("Branch"), GitList.Branches), new GitListEntry(L("Stash"), GitList.Stashes), new GitListEntry(L("Tag"), GitList.Tags),
                 new GitListEntry(L("Remote"), GitList.Remotes), new GitListEntry(L("Worktree"), GitList.Worktrees),
             ]),
             new(L("Vai"),
@@ -375,15 +382,19 @@ public static class Commands
                 .. OperatingSystem.IsMacOS() ? Array.Empty<MenuEntry>() : [separator, C(CommandId.CheckForUpdates), C(CommandId.About)],
             ]),
         ];
+        if (!git)
+        {
+            menus.RemoveAll(m => m.Title == "Git");
+        }
         return menus;
     }
 
-    /// <summary>The command a key gesture stands for on this system, if any.</summary>
-    public static CommandId? ForGesture(Key key, KeyModifiers modifiers)
+    /// <summary>The command a key gesture stands for on this system, if any; those of git only with <paramref name="git"/>.</summary>
+    public static CommandId? ForGesture(Key key, KeyModifiers modifiers, bool git = true)
     {
         foreach (var info in All.Values)
         {
-            if (info.Gesture is { } gesture && gesture.Key == key && gesture.KeyModifiers == modifiers)
+            if (info.Gesture is { } gesture && gesture.Key == key && gesture.KeyModifiers == modifiers && (git || !Workspace.IsGitFeature(info.Id)))
             {
                 return info.Id;
             }

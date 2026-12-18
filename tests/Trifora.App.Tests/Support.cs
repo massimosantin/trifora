@@ -122,6 +122,8 @@ internal sealed class Bench : IDisposable
         {
             Left = new SavedSide([new SavedTab(Path.Combine(Root, "left"))]),
             Right = new SavedSide([new SavedTab(Path.Combine(Root, "right"))]),
+            // Off in a fresh installation: on here, for the tests of what it shows.
+            ShowsGit = true,
         };
         Workspace = new Workspace(settings, Dialogs, platform ?? Trifora.Platform.CurrentPlatform.Instance, action => Dispatcher.UIThread.Post(action));
         // A test never opens the browser: in an SSH session with no display xdg-open waits for good.

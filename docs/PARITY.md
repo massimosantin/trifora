@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `1dea837` (after 0.7.16, 2026-12-11). When a feature lands in
+**Reference:** Bifora `1a0358e` (after 0.8.0, 2026-12-17). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -65,6 +65,10 @@ Decided on 2026-11-29:
 - **Wave 14, done (2026-12-11):** Bifora from `5e17f05` to `1dea837`
   (0.7.12 to 0.7.16), as listed in "Bifora 0.7.12 to 0.7.16" below. WebDAV
   and the shares of a real server were not tried by hand on any system.
+- **Wave 15, done (2026-12-17):** Bifora from `1dea837` to `1a0358e`
+  (0.7.17 to 0.8.0), as listed in "Bifora 0.7.17 to 0.8.0" below.
+  Tested on macOS and Windows; the Linux VM has no git, so its git tests
+  are skipped there.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -302,6 +306,24 @@ Bifora `5e17f05..1dea837`, read on 2026-12-11.
 | The app signed with Bifora's own certificate (`34d4b0f`) | — | n/a | Trifora's packages are made by Velopack |
 | A drag that starts on a marked file carries all the marked ones, each an item of its own, and the picture shows how many (`c870dbe`, `a847603`) | 11 DD-04 | done | Trifora already dragged every marked file as an item of its own, and one not marked alone. The picture under the pointer is the system's: Avalonia draws none of its own |
 | Specification, manual, versions, appcast (`724ed62`, `1a4aab8`, `c3c3459`, `ac2deef`, `ebc3b7a`, `7ed2be0`, `7eea7a2`, `928a1dd`, `7940cca`, `12067a7`, `8d8a10b`, `c49e6e0`, `26aecba`, `c1d26a8`, `1dea837`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.7.17 to 0.8.0 (wave 15)
+
+Bifora `1dea837..1a0358e`, read on 2026-12-17.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| A file that still holds conflict markers is neither staged nor committed; a merge with everything resolved is completed by its commit, even when nothing differs; Status says so (`46e9dc3`) | 12za MC-08, MC-09 | done | Tested |
+| The git features are off until turned on in Settings → For Developers: menu, toolbar buttons, keys, states in the panels (`10fe39d`) | 17 G-10 | done | Who used Trifora before keeps them on, see DECISIONS.md. The Git page is gone, its settings are in For Developers. Tested |
+| Discard Changes, from the panel and the Status window (`c6928a2`) | 17 G-64 – G-66 | done | Tested with a trash of the test's own; see DECISIONS.md |
+| Amend the last commit, with a warning when a remote has it (`c6928a2`) | 17 G-67, G-68 | done | Tested |
+| Continue and Abort a merge, rebase, cherry-pick or revert, named in the menu (`c6928a2`) | 12za MC-10 – MC-12 | done | Tested |
+| Merge a branch into the current one; the history of another branch (`a69a93e`) | 17 G-70, G-74 | done | Tested |
+| Tags: new, history, push, delete (`a69a93e`) | 17 G-75, G-76 | done | Tested |
+| From a commit of the history: new branch, new tag, cherry-pick, revert, copy its hash or message (`a69a93e`) | 17 G-71 – G-73 | done | In the right click of the history window, see DECISIONS.md. Tested, but for the two copies |
+| Stop Tracking, also offered by Add to .gitignore (`a69a93e`) | 17 G-56, G-69 | done | Tested |
+| The settings window wide enough for every section; For Developers in four pages (`2b47801`) | 12f E-00 | n/a | Trifora lists its sections down the side, and For Developers is one page |
+| Glossary, specification, manual, versions, appcast (`11d5068`, `76618d0`, `7c247a0`, `f9a32f5`, `678250c`, `134f572`, `3b144d3`, `bd4a176`, `505bdb2`, `dd58a14`, `a640146`, `522e1cf`, `1a0358e`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

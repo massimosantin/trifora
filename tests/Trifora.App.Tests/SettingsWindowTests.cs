@@ -20,7 +20,7 @@ public class SettingsWindowTests
         // All the sections are there at once, however narrow the window: tabs used to fall off its edge.
         var list = window.GetVisualDescendants().OfType<ListBox>().First();
         var titles = list.Items.Cast<StackPanel>().Select(row => row.Children.OfType<TextBlock>().Single().Text!).ToList();
-        Assert.Equal(12, titles.Count);
+        Assert.Equal(11, titles.Count);
         Assert.Equal(titles.Order(StringComparer.CurrentCulture), titles);
         Assert.All(list.Items.Cast<StackPanel>(), row => Assert.IsType<Viewbox>(row.Children[0]));
 
@@ -37,6 +37,29 @@ public class SettingsWindowTests
         var again = new SettingsWindow(bench.Workspace, () => { });
         Assert.Equal("terminal", again.CurrentPage);
         again.Close();
+    }
+
+    /// <summary>G-10: the git features are off in a fresh installation; Settings → For Developers turns them on, and the menus are made again.</summary>
+    [AvaloniaFact]
+    public void Git_is_turned_on_for_developers()
+    {
+        Assert.False(new Trifora.App.Model.AppSettings().ShowsGit);
+        using var bench = new Bench();
+        bench.Workspace.Settings.ShowsGit = false;
+        var rebuilt = 0;
+        bench.Workspace.CommandKeysChanged += () => rebuilt++;
+        var window = new SettingsWindow(bench.Workspace, () => { });
+        window.Show();
+        window.ShowPage("developers");
+        Dispatcher.UIThread.RunJobs();
+        var git = window.GetVisualDescendants().OfType<CheckBox>().Single(b => b.Content as string == L("Attiva le funzioni git"));
+        Assert.False(git.IsChecked);
+        git.IsChecked = true;
+        Assert.True(bench.Workspace.Settings.ShowsGit);
+        Assert.Equal(1, rebuilt);
+        // The files changed lately are on the same page.
+        Assert.Contains(window.GetVisualDescendants().OfType<CheckBox>(), b => b.Content as string == L("Evidenzia i file modificati da poco"));
+        window.Close();
     }
 
     /// <summary>K-01: Settings → Containers turns the pods on, and the menus are made again with them.</summary>

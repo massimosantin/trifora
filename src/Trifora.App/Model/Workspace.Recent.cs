@@ -49,7 +49,7 @@ public sealed partial class Workspace
     /// <summary>Dates of archives come in UTC, those of folders in local time.</summary>
     private static DateTime? Local(DateTime? date) => date is { Kind: DateTimeKind.Utc } utc ? utc.ToLocalTime() : date;
 
-    /// <summary>Settings → Git, or View → Highlight Changes from Now: the rows are looked at again.</summary>
+    /// <summary>Settings → For Developers, or View → Highlight Changes from Now: the rows are looked at again.</summary>
     public void RecentSettingsChanged()
     {
         FollowRecentChanges();

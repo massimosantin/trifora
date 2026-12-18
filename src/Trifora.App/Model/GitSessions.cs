@@ -98,20 +98,26 @@ public sealed class GitDiffSession
 }
 
 /// <summary>
-/// The question asked before a commit: the message, and whether to commit
-/// every change or only what is staged.
+/// The question asked before a commit: the message, whether to commit
+/// every change or only what is staged, and whether to make the last commit
+/// again instead of a new one.
 /// </summary>
 /// <remarks>As Bifora's <c>CommitDialog</c> in <c>GitCommands.swift</c>.</remarks>
 public sealed class GitCommitSession
 {
     private readonly Workspace _workspace;
     private readonly string _root;
+    private readonly GitStatus _status;
     private bool _includeAll;
+    private bool _amend;
 
-    internal GitCommitSession(Workspace workspace, string root, GitStatus status)
+    /// <param name="last">The commit that can be made again; null when none can.</param>
+    internal GitCommitSession(Workspace workspace, string root, GitStatus status, (string Message, bool IsOnRemote)? last)
     {
         _workspace = workspace;
         _root = root;
+        _status = status;
+        Last = last;
         Staged = status.Entries.Count(e => e.State is { Kind: GitStateKind.Changed, Staged: not null });
         NotStaged = status.Entries.Count(e => e.State.Kind switch
         {
@@ -119,19 +125,59 @@ public sealed class GitCommitSession
             GitStateKind.Untracked or GitStateKind.Conflicted => true,
             _ => false,
         });
-        Branch = status.Branch;
-        // With nothing staged there is only "everything" to commit.
-        _includeAll = Staged == 0;
+        _includeAll = status.CommitsEverything;
+        // With nothing to commit, correcting the last one is all there is.
+        if (last is not null && !status.CanCommit)
+        {
+            SetAmend(true);
+        }
     }
 
-    public string? Branch { get; }
+    public string? Branch => _status.Branch;
     public int Staged { get; }
     public int NotStaged { get; }
 
-    public string Title => L("Commit su %@", Branch ?? L("nessun branch"));
-    public string Summary => L("File in stage: %d. Con modifiche non in stage: %d.", Staged, NotStaged);
+    /// <summary>The message of the last commit, and whether a remote already has it; null when it cannot be made again.</summary>
+    public (string Message, bool IsOnRemote)? Last { get; }
+
+    public string Title => Amend ? L("Correggi l'ultimo commit su %@", Branch ?? L("nessun branch")) : L("Commit su %@", Branch ?? L("nessun branch"));
+    public string Summary => L("File in stage: %d. Con modifiche non in stage: %d.", Staged, NotStaged)
+        + (_status.IsMerging ? "\n" + L("Questo commit completa il merge.") : "");
 
     public string Message { get; set; } = "";
+
+    /// <summary>Make the last commit again instead of a new one.</summary>
+    public bool Amend
+    {
+        get => _amend;
+        set
+        {
+            if (CanChangeAmend)
+            {
+                SetAmend(value);
+            }
+        }
+    }
+
+    public bool CanChangeAmend => Last is not null && _status.CanCommit;
+
+    /// <summary>Correcting the last commit starts from its message, and may take nothing else in.</summary>
+    private void SetAmend(bool amend)
+    {
+        _amend = amend;
+        if (amend && Message.Length == 0)
+        {
+            Message = Last!.Value.Message;
+        }
+        else if (!amend && Message == Last!.Value.Message)
+        {
+            Message = "";
+        }
+        if (_status.CommitsEverything)
+        {
+            _includeAll = !amend;
+        }
+    }
 
     /// <summary>Stage every change of the working tree first.</summary>
     public bool IncludeAll
@@ -146,8 +192,8 @@ public sealed class GitCommitSession
         }
     }
 
-    /// <summary>With nothing staged, every change is committed: it cannot be unticked.</summary>
-    public bool CanChangeIncludeAll => Staged > 0 && NotStaged > 0;
+    /// <summary>With nothing staged, a new commit takes every change: it cannot be unticked.</summary>
+    public bool CanChangeIncludeAll => (Amend || !_status.CommitsEverything) && NotStaged > 0;
 
     public bool CanCommit => Message.Trim().Length > 0;
 
@@ -160,6 +206,7 @@ public sealed class GitCommitSession
         }
         var message = Message.Trim();
         var all = IncludeAll;
+        var amend = Amend;
         var root = _root;
         if (all && !await _workspace.ChangedFilesHaveNoSecrets(root))
         {
@@ -171,7 +218,7 @@ public sealed class GitCommitSession
             {
                 Git.StageAll(root);
             }
-            Git.Commit(message, root);
+            Git.Commit(message, root, amend);
         });
     }
 }
@@ -246,7 +293,12 @@ public sealed class GitStatusSession
             Summary = L("Lettura dello stato in corso…");
             return;
         }
-        BranchLine = string.Join(" — ", GitTexts.BranchLines(status));
+        BranchLine = string.Join(" — ", [.. GitTexts.BranchLines(status), .. status.Pending switch
+        {
+            null => (string[])[],
+            GitPending.Merge => [L("Merge da completare con un commit")],
+            { } pending => [L("Interrotto: %@. Risolti i conflitti, Git → Continua", Git.CommandOf(pending))],
+        }]);
         if (Rows.Count == 0)
         {
             Summary = L("Nessuna modifica: la cartella di lavoro è pulita.");
@@ -296,6 +348,10 @@ public sealed class GitStatusSession
         return paths.Count == 0 ? Task.FromResult(false) : _workspace.RunGit(() => Git.Unstage(paths, Root));
     }
 
+    /// <summary>The files of the rows back to the last commit, after a question.</summary>
+    public Task<bool> Discard(IReadOnlyList<GitStatusRow> rows) =>
+        _monitor.Status is { } status ? _workspace.DiscardChanges(rows.Select(r => r.Entry.Path).ToList(), status, Root) : Task.FromResult(false);
+
     public string FullPath(GitStatusRow row) => Git.FullPath(Root, row.Entry.Path);
 
     /// <summary>Go to File: the active panel to the folder of the file, the cursor on it.</summary>
@@ -325,8 +381,8 @@ public sealed class GitStatusSession
 }
 
 /// <summary>
-/// The history of a repository, or of some of its files: the commits,
-/// newest first. A commit opens as a folder in the panel beside; its
+/// The history of a repository, of some of its files, or of a branch or tag
+/// not checked out: the commits, newest first. A commit opens as a folder in the panel beside; its
 /// differences open in the differences window.
 /// </summary>
 /// <remarks>
@@ -346,12 +402,13 @@ public sealed class GitHistorySession
     private bool _closed;
     private TaskCompletionSource _loaded = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal GitHistorySession(Workspace workspace, GitLocation location, IReadOnlyList<string> paths, bool follow, Side target)
+    internal GitHistorySession(Workspace workspace, GitLocation location, IReadOnlyList<string> paths, bool follow, Side target, string? reference = null)
     {
         _workspace = workspace;
         Root = location.Root;
         Scope = paths;
         Follow = follow;
+        Reference = reference;
         _target = target;
         _monitor = workspace.Acquire(location);
         _monitor.Changed += OnChanged;
@@ -365,8 +422,11 @@ public sealed class GitHistorySession
     /// <summary>Goes on through the renames of the file (a single file only).</summary>
     public bool Follow { get; }
 
+    /// <summary>The branch or tag; null for what is checked out.</summary>
+    public string? Reference { get; }
+
     /// <summary>What the history is of.</summary>
-    public string Subject => string.Join(", ", Scope);
+    public string Subject => Reference ?? string.Join(", ", Scope);
 
     public string Title => Subject.Length == 0
         ? L("%@ — cronologia", Workspace.Abbreviate(Root))
@@ -404,6 +464,10 @@ public sealed class GitHistorySession
     /// <summary>Reads the commits in the background.</summary>
     public void Load()
     {
+        if (_closed)
+        {
+            return;
+        }
         var token = ++_token;
         if (_loaded.Task.IsCompleted)
         {
@@ -417,7 +481,7 @@ public sealed class GitHistorySession
             string? error = null;
             try
             {
-                commits = Git.Log(Root, Limit, Scope, Follow);
+                commits = Git.Log(Root, Limit, Scope, Follow, Reference);
             }
             catch (GitException e)
             {
@@ -437,6 +501,19 @@ public sealed class GitHistorySession
             });
         });
     }
+
+    // From a commit: a branch, a tag, its changes applied or undone
+
+    public Task NewBranch(GitCommit commit) => _workspace.NewBranch(Root, commit.ShortHash, commit.Hash);
+
+    public Task NewTag(GitCommit commit) => _workspace.NewTag(Root, commit.ShortHash, commit.Hash);
+
+    /// <summary>Whether a commit can be applied or undone now: nothing is halfway, nothing is running.</summary>
+    public bool CanReplay => _monitor.Status is { Pending: null } && !_workspace.GitBusy && !_workspace.OperationRunning;
+
+    /// <summary>Applies a commit to the branch checked out (<see cref="GitPending.CherryPick"/>), or undoes it there (<see cref="GitPending.Revert"/>). False when the user stops.</summary>
+    public async Task<bool> Replay(GitPending kind, GitCommit commit) =>
+        _monitor.Status is { } status && await _workspace.Replay(kind, commit, status, Root);
 
     /// <summary>Return on a commit: its files, as they were, as a folder in the panel beside; from the history of a file, on that file.</summary>
     public async Task<bool> Open(GitCommit commit)

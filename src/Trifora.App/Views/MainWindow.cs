@@ -162,6 +162,7 @@ public sealed partial class MainWindow : Window
         _workspace.CommandKeysChanged += () =>
         {
             BuildMenus();
+            _toolbar.Rebuild();
             UpdateCommandStates();
         };
         _workspace.Changed += UpdateCommandStates;
@@ -310,7 +311,7 @@ public sealed partial class MainWindow : Window
         {
             return;
         }
-        if (Commands.ForGesture(e.Key, e.KeyModifiers) is { } id)
+        if (Commands.ForGesture(e.Key, e.KeyModifiers, _workspace.Settings.ShowsGit) is { } id)
         {
             e.Handled = true;
             _ = Run(id);
@@ -556,7 +557,7 @@ public sealed partial class MainWindow : Window
                 _ = new AttributesWindow(attributes).ShowDialog(this);
                 break;
             case UiRequest.Shortcuts:
-                new ShortcutsWindow().Show(this);
+                new ShortcutsWindow(_workspace.Settings.ShowsGit).Show(this);
                 break;
             case UiRequest.GoToFile:
                 ShowGoToFile();
@@ -703,7 +704,7 @@ public sealed partial class MainWindow : Window
     {
         // Made again when the keys change (the place of the command line): the items of before are let go.
         _menuItems.Clear();
-        var menus = Commands.Menus(_workspace.Settings.ShowsDocker, _workspace.Settings.ShowsKubernetes);
+        var menus = Commands.Menus(_workspace.Settings.ShowsDocker, _workspace.Settings.ShowsKubernetes, _workspace.Settings.ShowsGit);
         if (OperatingSystem.IsMacOS())
         {
             _nativeMenu = new NativeMenu();
@@ -800,12 +801,14 @@ public sealed partial class MainWindow : Window
         {
             var enabled = _workspace.CanExecute(id);
             var isChecked = _workspace.IsChecked(id);
+            var title = _workspace.GitTitle(id);
             foreach (var item in items)
             {
                 switch (item)
                 {
                     case NativeMenuItem native:
                         native.IsEnabled = enabled;
+                        native.Header = title ?? native.Header;
                         if (IsToggle(id))
                         {
                             native.ToggleType = MenuItemToggleType.CheckBox;
@@ -814,6 +817,7 @@ public sealed partial class MainWindow : Window
                         break;
                     case MenuItem managed:
                         managed.IsEnabled = enabled;
+                        managed.Header = title ?? managed.Header;
                         if (IsToggle(id))
                         {
                             managed.ToggleType = MenuItemToggleType.CheckBox;

@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>The Git submenu of a row inside a repository: Stage, Unstage, Show Diff, Show History, Add to .gitignore, Resolve Conflict.</summary>
+    /// <summary>The Git submenu of a row inside a repository: Stage, Unstage, Discard Changes, Show Diff, Show History, Add to .gitignore, Stop Tracking, Resolve Conflict.</summary>
     private void AddGitItems(List<Control> items)
     {
         if (_workspace.GitLocationOf(_workspace.Active) is null || _workspace.Active.InArchive)
@@ -42,8 +42,8 @@ public sealed partial class MainWindow
             Header = "Git",
             ItemsSource = new List<Control>
             {
-                Command(CommandId.GitStage), Command(CommandId.GitUnstage), Command(CommandId.GitDiff), Command(CommandId.GitHistory),
-                Command(CommandId.GitIgnore), Command(CommandId.GitResolveConflict),
+                Command(CommandId.GitStage), Command(CommandId.GitUnstage), Command(CommandId.GitDiscard), Command(CommandId.GitDiff), Command(CommandId.GitHistory),
+                Command(CommandId.GitIgnore), Command(CommandId.GitUntrack), Command(CommandId.GitResolveConflict),
             },
         });
     }

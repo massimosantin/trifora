@@ -286,6 +286,20 @@ public static class GitTexts
         _ => Texts.L("copiato"),
     };
 
+    /// <summary>
+    /// The menu items that go on with what git stopped halfway, or abandon
+    /// it; they name it while there is one, with a capital in English.
+    /// </summary>
+    public static string ContinueTitle(GitPending? pending) => pending is not { } kind ? Texts.L("Continua ciò che si è interrotto")
+        // A merge goes on with the dialog of its commit.
+        : Texts.L("Continua il %1$@", Git.CommandOf(kind), Capitalized(kind)) + (kind == GitPending.Merge ? "…" : "");
+
+    public static string AbortTitle(GitPending? pending) => pending is not { } kind ? Texts.L("Abbandona ciò che si è interrotto…")
+        : Texts.L("Abbandona il %1$@…", Git.CommandOf(kind), Capitalized(kind));
+
+    private static string Capitalized(GitPending pending) =>
+        System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(Git.CommandOf(pending));
+
     private static string Short(string? commit) => commit is null ? "HEAD" : commit[..Math.Min(7, commit.Length)];
 
     /// <summary>The branch as shown in the header of a panel: its name, the commits to push and to pull, how many paths have changed.</summary>

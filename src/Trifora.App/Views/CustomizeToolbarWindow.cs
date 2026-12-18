@@ -148,7 +148,7 @@ public sealed class CustomizeToolbarWindow : Window
     {
         _filling = true;
         var shown = _toolbar.Arrangement;
-        _availableIds = ToolbarItems.Available(shown).ToList();
+        _availableIds = _toolbar.Available.ToList();
         _available.ItemsSource = _availableIds.Select(Row).ToList();
         _shown.ItemsSource = shown.Select(Row).ToList();
         _shown.SelectedIndex = select is { } index && shown.Count > 0 ? Math.Clamp(index, 0, shown.Count - 1) : -1;
@@ -200,7 +200,7 @@ public sealed class CustomizeToolbarWindow : Window
         }
         var id = shown[index];
         _toolbar.SetArrangement(ToolbarItems.RemoveAt(shown, index));
-        Fill(index, ToolbarItems.IsSpace(id) ? null : ToolbarItems.Available(_toolbar.Arrangement).ToList().IndexOf(id));
+        Fill(index, ToolbarItems.IsSpace(id) ? null : _toolbar.Available.ToList().IndexOf(id));
     }
 
     public void RemoveSelected() => RemoveAt(_shown.SelectedIndex);

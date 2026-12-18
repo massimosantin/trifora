@@ -51,7 +51,6 @@ public sealed partial class SettingsWindow : Window
             ("agents", L("Agenti"), "sparkles", AgentsPage()),
             ("commands", L("Comandi"), "command", CommandsPage()),
             ("developers", L("Per sviluppatori"), "code", DevelopersPage()),
-            ("git", "Git", "git-branch", GitPage()),
             ("updates", L("Aggiornamenti"), "circle-arrow-down", UpdatesPage()),
             ("containers", L("Contenitori"), "package", ContainersPage()),
         };
@@ -451,14 +450,15 @@ public sealed partial class SettingsWindow : Window
 /// <summary>Help → Keyboard Shortcuts: every key of the menus, and the keys of the file list; typing filters.</summary>
 public sealed class ShortcutsWindow : Window
 {
-    public ShortcutsWindow()
+    /// <param name="git">Whether the git features are on: their keys are listed only then.</param>
+    public ShortcutsWindow(bool git = true)
     {
         Title = L("Scorciatoie da tastiera");
         Width = 560;
         Height = 600;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var rows = Commands.All.Values
-            .Where(c => c.Gesture is not null)
+            .Where(c => c.Gesture is not null && (git || !Workspace.IsGitFeature(c.Id)))
             .Select(c => (Title: c.Title, Keys: Commands.Describe(c.Gesture!)))
             .Concat(ListKeys())
             .DistinctBy(r => r.Title + r.Keys)

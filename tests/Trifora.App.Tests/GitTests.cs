@@ -61,7 +61,7 @@ internal static class GitBench
     /// staged, one untracked, a file changed in a subfolder, and an ignored
     /// folder and pattern.
     /// </summary>
-    public static Bench Repository(Action<Bench>? more = null) => new(b =>
+    public static Bench Repository(Action<Bench>? more = null, Trifora.Platform.IPlatform? platform = null) => new(b =>
     {
         Require();
         b.G("left", "init", "-q");
@@ -85,7 +85,7 @@ internal static class GitBench
         b.File("left/build/out.o", "o");
         b.File("left/trace.log", "l");
         more?.Invoke(b);
-    });
+    }, platform);
 
     public static Task Ready(Bench bench, FilePanel panel) => Bench.WaitFor(() => bench.Workspace.GitStatusOf(panel) is not null);
 
@@ -172,14 +172,347 @@ public class GitTests
         using var bench = GitBench.Repository();
         var ws = bench.Workspace;
         await GitBench.Ready(bench, bench.Left);
-        ws.Settings.ShowsGitStatus = false;
+        ws.Settings.ShowsGit = false;
         ws.GitSettingsChanged();
         Assert.Null(ws.GitHeader(bench.Left));
         Assert.Null(GitBench.State(bench, bench.Left, "modified.txt"));
-        ws.Settings.ShowsGitStatus = true;
+        // Nor a command of git, inside a repository or outside; the changes from now are not git's.
+        ws.SetActive(Side.Right);
+        Assert.False(ws.CanExecute(CommandId.GitInit));
+        Assert.True(ws.CanExecute(CommandId.ToggleRecentMark));
+        ws.SetActive(Side.Left);
+        Assert.False(ws.CanExecute(CommandId.GitStage));
+        ws.Settings.ShowsGit = true;
         ws.GitSettingsChanged();
         await GitBench.Ready(bench, bench.Left);
         Assert.NotNull(ws.GitHeader(bench.Left));
+    }
+
+    /// <summary>G-10: turned off, git has no menu, no buttons and no keys; turned on, the usual buttons are back.</summary>
+    [AvaloniaFact]
+    public void G10_git_off_leaves_no_menu_no_buttons_and_no_keys()
+    {
+        using var bench = new Bench();
+        var ws = bench.Workspace;
+        ws.Settings.ShowsGit = false;
+        var main = new Views.MainWindow(ws);
+        main.Show();
+        Assert.DoesNotContain(CommandId.GitStatus, main.Toolbar.Buttons.Keys);
+        Assert.DoesNotContain(main.Toolbar.Available, id => id.StartsWith("git", StringComparison.Ordinal));
+        Assert.DoesNotContain(Commands.Menus(git: false), m => m.Title == "Git");
+        var key = Commands.Info(CommandId.GitStage).Gesture!;
+        Assert.Null(Commands.ForGesture(key.Key, key.KeyModifiers, git: false));
+        Assert.Equal(CommandId.GitStage, Commands.ForGesture(key.Key, key.KeyModifiers));
+
+        // The defaults put back while git is off are still "none chosen".
+        main.Toolbar.RestoreDefaults();
+        Assert.Null(ws.Settings.ToolbarButtons);
+        // Arranged while git is off: turned on, the buttons come before the flexible space.
+        main.Toolbar.SetArrangement(["goBack", ToolbarItems.FlexibleSpace, "openTerminalHere"]);
+        ws.Settings.ShowsGit = true;
+        ws.GitSettingsChanged();
+        Assert.Contains(CommandId.GitStatus, main.Toolbar.Buttons.Keys);
+        Assert.Equal("gitShowStatus", main.Toolbar.Arrangement[1]);
+        Assert.Equal([ToolbarItems.FlexibleSpace, "openTerminalHere"], main.Toolbar.Arrangement.TakeLast(2));
+        main.Close();
+    }
+
+    /// <summary>The trash of the tests: what goes there, and nothing in the user's own.</summary>
+    private static Bench RepositoryWithTrash(out RecordingPlatform trash, Action<Bench>? more = null)
+    {
+        trash = new RecordingPlatform();
+        return GitBench.Repository(more, trash);
+    }
+
+    [AvaloniaFact]
+    public async Task Discard_takes_the_chosen_files_back_to_the_last_commit()
+    {
+        using var bench = RepositoryWithTrash(out var trash);
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        bench.Left.SetCursor("clean.txt");
+        Assert.False(ws.CanExecute(CommandId.GitDiscard));
+        bench.Left.SetMarks(["both.txt", "untracked.txt", "src"]);
+        Assert.True(ws.CanExecute(CommandId.GitDiscard));
+
+        // No: nothing changes.
+        await ws.Execute(CommandId.GitDiscard);
+        Assert.Equal([L("Scartare le modifiche di %d elementi?", 3)], bench.Dialogs.Asked);
+        Assert.Empty(trash.Trashed);
+        Assert.Equal("three\n", File.ReadAllText(bench.PathOf("left/both.txt")));
+
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await ws.Execute(CommandId.GitDiscard);
+        Assert.Empty(bench.Dialogs.Errors);
+        Assert.Equal("one\n", File.ReadAllText(bench.PathOf("left/both.txt")));
+        Assert.Equal("one\n", File.ReadAllText(bench.PathOf("left/src/deep.txt")));
+        Assert.False(File.Exists(bench.PathOf("left/untracked.txt")));
+        Assert.Equal(["both.txt", "deep.txt", "untracked.txt"], trash.Trashed.Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal));
+        Assert.Empty(bench.Left.Marked);
+        // What was not chosen is as it was.
+        Assert.Equal("two\n", File.ReadAllText(bench.PathOf("left/modified.txt")));
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.ChangeCount == 3);
+
+        // From the rows of the status window too.
+        await ws.Execute(CommandId.GitStatus);
+        var status = ws.GitStatusSession!;
+        bench.Dialogs.Confirmations.Enqueue(true);
+        Assert.True(await status.Discard([status.Rows.Single(r => r.Entry.Path == "modified.txt")]));
+        Assert.Equal(L("Scartare le modifiche di «%@»?", "modified.txt"), bench.Dialogs.Asked[^1]);
+        Assert.Equal("one\n", File.ReadAllText(bench.PathOf("left/modified.txt")));
+        status.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Stop_tracking_leaves_the_file_on_disk()
+    {
+        using var bench = GitBench.Repository();
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        bench.Left.SetCursor("untracked.txt");
+        Assert.False(ws.CanExecute(CommandId.GitUntrack));
+        bench.Left.SetCursor("clean.txt");
+        Assert.True(ws.CanExecute(CommandId.GitUntrack));
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await ws.Execute(CommandId.GitUntrack);
+        Assert.Equal([L("Smettere di tracciare «%@»?", "clean.txt")], bench.Dialogs.Asked);
+        Assert.True(File.Exists(bench.PathOf("left/clean.txt")));
+        Assert.DoesNotContain("clean.txt", bench.G("left", "ls-files"), StringComparison.Ordinal);
+    }
+
+    [AvaloniaFact]
+    public async Task Amend_starts_from_the_last_message_and_is_all_there_is_with_nothing_to_commit()
+    {
+        using var bench = GitBench.Repository(b => b.G("left", "reset", "-q"));
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        await ws.Execute(CommandId.GitCommit);
+        var commit = ws.GitCommitSession!;
+        Assert.True(commit.CanChangeAmend);
+        Assert.True(commit.IncludeAll);
+        Assert.False(commit.CanChangeIncludeAll);
+        // Ticked: the last message, and only it unless asked; unticked: as before.
+        commit.Amend = true;
+        Assert.Equal("one", commit.Message);
+        Assert.Equal(L("Correggi l'ultimo commit su %@", "main"), commit.Title);
+        Assert.False(commit.IncludeAll);
+        Assert.True(commit.CanChangeIncludeAll);
+        commit.Amend = false;
+        Assert.Equal("", commit.Message);
+        Assert.True(commit.IncludeAll);
+        // A message already written is kept.
+        commit.Message = "everything";
+        commit.Amend = true;
+        commit.IncludeAll = true;
+        Assert.Equal("everything", commit.Message);
+        Assert.True(await commit.Commit());
+        Assert.Equal(["everything"], Git.Log(bench.PathOf("left"), 10).Select(c => c.Subject));
+
+        // Nothing to commit: the dialog corrects the last one, and cannot do otherwise.
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.ChangeCount == 0);
+        Assert.True(ws.CanExecute(CommandId.GitCommit));
+        Assert.False(ws.CanExecute(CommandId.GitStageAll));
+        await ws.Execute(CommandId.GitCommit);
+        commit = ws.GitCommitSession!;
+        Assert.True(commit.Amend);
+        commit.Amend = false;
+        Assert.True(commit.Amend);
+        Assert.Equal("everything", commit.Message);
+        Assert.False(commit.Last!.Value.IsOnRemote);
+    }
+
+    [AvaloniaFact]
+    public async Task The_commit_window_follows_the_choice_to_amend()
+    {
+        using var bench = GitBench.Repository();
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        await ws.Execute(CommandId.GitCommit);
+        var window = new Views.CommitWindow(ws.GitCommitSession!);
+        window.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var amend = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.CheckBox>()
+            .Single(b => b.Content as string == L("Correggi l'ultimo commit invece di farne uno nuovo"));
+        var message = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(window).OfType<Avalonia.Controls.TextBox>().Single();
+        amend.IsChecked = true;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal("one", message.Text);
+        Assert.Equal(L("Correggi l'ultimo commit su %@", "main"), window.Title);
+        message.Text = "";
+        amend.IsChecked = false;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(L("Commit su %@", "main"), window.Title);
+        window.Close();
+    }
+
+    /// <summary>A conflict in <c>app.txt</c> between <c>main</c>, checked out, and <c>side</c>; nothing has been merged yet.</summary>
+    private static void Diverged(Bench b)
+    {
+        GitBench.Require();
+        b.File("left/app.txt", "base\n");
+        b.G("left", "init", "-q");
+        b.G("left", "add", "-A");
+        b.G("left", "commit", "-q", "-m", "base");
+        b.G("left", "switch", "-q", "-c", "side");
+        b.File("left/app.txt", "side\n");
+        b.G("left", "commit", "-q", "-am", "side");
+        b.G("left", "switch", "-q", "main");
+        b.File("left/app.txt", "main\n");
+        b.G("left", "commit", "-q", "-am", "main");
+    }
+
+    [AvaloniaFact]
+    public async Task Merge_a_branch_from_the_menu_then_abandon_it_or_complete_it()
+    {
+        using var bench = new Bench(Diverged);
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        Assert.False(ws.CanExecute(CommandId.GitContinue));
+        Assert.Equal(L("Continua ciò che si è interrotto"), ws.GitTitle(CommandId.GitContinue));
+
+        async Task Merge()
+        {
+            bench.Dialogs.Confirmations.Enqueue(true);
+            await ws.GitMenu(GitList.Branches).Single(i => i.Title == L("Unisci in «%@»", "main")).Children!.Single().Action!();
+            Assert.Equal(L("Unire «%1$@» in «%2$@»?", "side", "main"), bench.Dialogs.Asked[^1]);
+            await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.IsMerging);
+        }
+        await Merge();
+        Assert.Contains("git merge --no-edit side", ws.OutputText(), StringComparison.Ordinal);
+        Assert.True(ws.OutputVisible);
+        Assert.Equal(L("Continua il %1$@", "merge", "Merge") + "…", ws.GitTitle(CommandId.GitContinue));
+        await ws.Execute(CommandId.GitStatus);
+        Assert.Contains(L("Merge da completare con un commit"), ws.GitStatusSession!.BranchLine, StringComparison.Ordinal);
+        ws.GitStatusSession.Close();
+
+        // The conflict is open: no commit, and the file is named.
+        await ws.Execute(CommandId.GitContinue);
+        Assert.Contains("app.txt", bench.Dialogs.Errors.Single(), StringComparison.Ordinal);
+        Assert.Null(ws.GitCommitSession);
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await ws.Execute(CommandId.GitAbort);
+        Assert.Equal(L("Abbandonare il %@?", "merge"), bench.Dialogs.Asked[^1]);
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.Pending is null);
+        Assert.Equal("main\n", File.ReadAllText(bench.PathOf("left/app.txt")));
+
+        // Resolved with our lines: nothing differs, and the commit still completes the merge.
+        await Merge();
+        bench.File("left/app.txt", "main\n");
+        bench.G("left", "add", "app.txt");
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.ChangeCount == 0);
+        await ws.Execute(CommandId.GitContinue);
+        var commit = ws.GitCommitSession!;
+        Assert.EndsWith(L("Questo commit completa il merge."), commit.Summary, StringComparison.Ordinal);
+        Assert.False(commit.CanChangeAmend);
+        commit.Message = "merge side";
+        Assert.True(await commit.Commit());
+        Assert.Equal(2, bench.G("left", "log", "-1", "--format=%P").Trim().Split(' ').Length);
+    }
+
+    [AvaloniaFact]
+    public async Task A_rebase_that_stopped_goes_on_from_the_menu()
+    {
+        using var bench = new Bench(b =>
+        {
+            Diverged(b);
+            GitBench.Run(b.PathOf("left"), ["rebase", "-q", "side"], check: false);
+        });
+        var ws = bench.Workspace;
+        var main = new Views.MainWindow(ws);
+        main.Show();
+        await GitBench.Ready(bench, bench.Left);
+        Assert.Equal(GitPending.Rebase, ws.GitStatusOf(bench.Left)!.Pending);
+        Assert.False(ws.GitStatusOf(bench.Left)!.CanAmend);
+        Assert.Equal(L("Abbandona il %1$@…", "rebase", "Rebase"), ws.GitTitle(CommandId.GitAbort));
+        bench.File("left/app.txt", "both\n");
+        bench.G("left", "add", "app.txt");
+        await ws.Execute(CommandId.GitContinue);
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.Pending is null);
+        Assert.Equal("main\nside\nbase\n", bench.G("left", "log", "--format=%s"));
+        main.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task The_history_of_a_branch_gives_its_commits_to_the_one_in_use()
+    {
+        using var bench = new Bench(b =>
+        {
+            Diverged(b);
+            b.G("left", "switch", "-q", "side");
+            b.File("left/extra.txt", "x\n");
+            b.G("left", "add", "-A");
+            b.G("left", "commit", "-q", "-m", "extra");
+            b.G("left", "switch", "-q", "main");
+        });
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        await ws.GitMenu(GitList.Branches).Single(i => i.Title == L("Mostra la cronologia di")).Children!.Single().Action!();
+        var history = ws.GitHistorySession!;
+        await history.Loaded;
+        Assert.Equal(["extra", "side", "base"], history.Commits.Select(c => c.Subject));
+        Assert.Equal(L("%1$@ — cronologia di %2$@", Workspace.Abbreviate(bench.PathOf("left")), "side"), history.Title);
+
+        // Its commit on the branch in use, then undone there.
+        var extra = history.Commits[0];
+        Assert.True(history.CanReplay);
+        Assert.False(await history.Replay(GitPending.CherryPick, extra));
+        bench.Dialogs.Confirmations.Enqueue(true);
+        Assert.True(await history.Replay(GitPending.CherryPick, extra));
+        Assert.True(File.Exists(bench.PathOf("left/extra.txt")));
+        bench.Dialogs.Confirmations.Enqueue(true);
+        Assert.True(await history.Replay(GitPending.Revert, extra));
+        Assert.Equal(L("Annullare %1$@ in «%2$@»?", extra.ShortHash, "main"), bench.Dialogs.Asked[^1]);
+        Assert.False(File.Exists(bench.PathOf("left/extra.txt")));
+        Assert.Empty(bench.Dialogs.Errors);
+
+        // One in conflict stops: no other until it is settled.
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await history.Replay(GitPending.CherryPick, history.Commits.First(c => c.Subject == "side"));
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.Pending == GitPending.CherryPick);
+        Assert.False(history.CanReplay);
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await ws.Execute(CommandId.GitAbort);
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.Pending is null);
+
+        // A tag and a branch made from a commit show in the open history at once.
+        bench.Dialogs.Texts.Enqueue("old");
+        bench.Dialogs.Texts.Enqueue("");
+        await history.NewTag(history.Commits[^1]);
+        await Bench.WaitFor(() => history.Commits[^1].Refs.Contains("tag: old"));
+        bench.Dialogs.Texts.Enqueue("again");
+        await history.NewBranch(history.Commits[^1]);
+        await Bench.WaitFor(() => ws.GitStatusOf(bench.Left)!.Branch == "again" && history.Commits[^1].Refs.Any(r => r.EndsWith("again", StringComparison.Ordinal)));
+        history.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Tags_are_made_sent_and_deleted_from_the_menu()
+    {
+        using var bench = GitBench.Repository(b =>
+        {
+            GitBench.Run(b.Root, ["init", "-q", "--bare", "origin.git"]);
+            b.G("left", "remote", "add", "origin", "../origin.git");
+        });
+        var ws = bench.Workspace;
+        await GitBench.Ready(bench, bench.Left);
+        Assert.Equal([L("Nuovo tag…")], ws.GitMenu(GitList.Tags).Select(i => i.Title));
+        bench.Dialogs.Texts.Enqueue("v1");
+        bench.Dialogs.Texts.Enqueue("The first");
+        await ws.GitMenu(GitList.Tags)[0].Action!();
+        Assert.Equal(L("Nome del tag da dare a %@:", "main"), bench.Dialogs.Asked[0].Split('|')[1]);
+        var tag = ws.GitMenu(GitList.Tags)[2];
+        Assert.StartsWith("v1 — ", tag.Title, StringComparison.Ordinal);
+        await tag.Children!.Single(i => i.Title == L("Invia al remote")).Action!();
+        Assert.Equal("v1\n", GitBench.Run(bench.PathOf("origin.git"), ["tag"]));
+        await tag.Children!.Single(i => i.Title == L("Mostra cronologia")).Action!();
+        await ws.GitHistorySession!.Loaded;
+        Assert.Equal("v1", ws.GitHistorySession.Reference);
+        Assert.Equal(["one"], ws.GitHistorySession.Commits.Select(c => c.Subject));
+        ws.GitHistorySession.Close();
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await tag.Children!.Single(i => i.Title == L("Elimina…")).Action!();
+        Assert.Equal([L("Nuovo tag…")], ws.GitMenu(GitList.Tags).Select(i => i.Title));
+        Assert.Equal("v1\n", GitBench.Run(bench.PathOf("origin.git"), ["tag"]));
     }
 
     [AvaloniaFact]
@@ -471,12 +804,18 @@ public class GitTests
         await ws.Execute(CommandId.GitIgnore);
         Assert.EndsWith("/drafts/\n", File.ReadAllText(bench.PathOf("left/.gitignore")), StringComparison.Ordinal);
         await Bench.WaitFor(() => GitBench.State(bench, bench.Left, "drafts")?.Entry?.Kind == GitStateKind.Ignored);
-        Assert.Empty(bench.Dialogs.Told);
-        // A file git tracks: the line, and a word that it is still tracked.
+        Assert.Empty(bench.Dialogs.Asked);
+        // A file git tracks: the line, then whether to stop tracking it. No leaves it tracked.
         bench.Left.SetCursor("clean.txt");
         await ws.Execute(CommandId.GitIgnore);
-        Assert.Equal([L("Già seguiti da git: %d", 1)], bench.Dialogs.Told);
+        Assert.Equal([L("Già seguiti da git: %d. Smettere di tracciarli?", 1)], bench.Dialogs.Asked);
         Assert.EndsWith("/clean.txt\n", File.ReadAllText(bench.PathOf("left/.gitignore")), StringComparison.Ordinal);
+        Assert.Contains("clean.txt", bench.G("left", "ls-files"), StringComparison.Ordinal);
+
+        bench.Dialogs.Confirmations.Enqueue(true);
+        await ws.Execute(CommandId.GitIgnore);
+        Assert.DoesNotContain("clean.txt", bench.G("left", "ls-files"), StringComparison.Ordinal);
+        Assert.True(File.Exists(bench.PathOf("left/clean.txt")));
     }
 
     [AvaloniaFact]

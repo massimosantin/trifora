@@ -1175,6 +1175,402 @@ public sealed class GitRepositoryTests
         using var outside = new Sandbox();
         Assert.False(Git.HoldsTrackedFiles(outside.PathOf("bin")));
     }
+
+    /// <summary>A merge of <c>side</c> into <c>main</c> stopped on a conflict in <c>src/b.txt</c>.</summary>
+    private static void MakeConflict(Sandbox box)
+    {
+        MakeRepository(box);
+        Configure(box);
+        G(box, "config", "core.autocrlf", "false");
+        G(box, "checkout", "-q", "-b", "side");
+        box.File("src/b.txt", "side\n");
+        G(box, "commit", "-q", "-am", "side");
+        G(box, "checkout", "-q", "main");
+        box.File("src/b.txt", "main\n");
+        G(box, "commit", "-q", "-am", "main");
+        Git.Run([.. GitTesting.Neutral, "merge", "-q", "side"], box.Root);
+    }
+
+    [Fact]
+    public void Refuses_to_stage_conflict_markers()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        box.File("a.txt", "changed");
+        Assert.Contains("src/b.txt", Assert.Throws<GitException>(() => Git.StageAll(box.Root)).Said, StringComparison.Ordinal);
+        Assert.Throws<GitException>(() => Git.Stage(["src/b.txt"], box.Root));
+        Assert.Throws<GitException>(() => Git.Stage(["src"], box.Root));
+        Assert.Equal([".M a.txt", "UU src/b.txt"], Short(box));
+        // The rest of the repository is not held back.
+        Git.Stage(["a.txt"], box.Root);
+        Assert.Equal(["M. a.txt", "UU src/b.txt"], Short(box));
+
+        // One marker left behind is enough, whatever the line endings.
+        box.File("src/b.txt", "main\r\n>>>>>>> side\r\n");
+        Assert.Throws<GitException>(() => Git.StageAll(box.Root));
+        // Put right by hand, it is staged as any other.
+        box.File("src/b.txt", "both\n");
+        Git.StageAll(box.Root);
+        Assert.Equal(["M. a.txt", "M. src/b.txt"], Short(box));
+    }
+
+    [Fact]
+    public void Stages_the_markers_of_a_file_not_in_conflict()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        box.File("a.txt", "<<<<<<< an example\n");
+        Git.StageAll(box.Root);
+        Assert.Equal(["M. a.txt"], Short(box));
+    }
+
+    [Fact]
+    public void Completes_a_merge_that_changes_nothing()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        var status = Git.Status(box.Root);
+        Assert.True(status.IsMerging && status.CanCommit && status.CommitsEverything);
+
+        // Resolved with the lines of the branch checked out: nothing differs.
+        box.File("src/b.txt", "main\n");
+        Git.Stage(["src/b.txt"], box.Root);
+        status = Git.Status(box.Root);
+        Assert.Equal(0, status.ChangeCount);
+        Assert.True(status.IsMerging && status.CanCommit && !status.CommitsEverything);
+
+        Git.Commit("merge side", box.Root);
+        // The monitor compares statuses: one that only stopped merging is another.
+        Assert.NotEqual(status, Git.Status(box.Root));
+        status = Git.Status(box.Root);
+        Assert.False(status.IsMerging || status.CanCommit);
+        Assert.Equal(2, G(box, "log", "-1", "--format=%P").Trim().Split(' ').Length);
+    }
+
+    [Fact]
+    public void Abandons_a_merge()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        Git.Abort(GitPending.Merge, box.Root);
+        var status = Git.Status(box.Root);
+        Assert.Null(status.Pending);
+        Assert.Equal(0, status.ChangeCount);
+        Assert.Equal("main\n", box.Read("src/b.txt"));
+    }
+
+    /// <summary>A rebase of <c>main</c> on <c>side</c> stopped on a conflict in <c>src/b.txt</c>.</summary>
+    private static void MakeRebaseConflict(Sandbox box)
+    {
+        MakeConflict(box);
+        G(box, "merge", "--abort");
+        Git.Run([.. GitTesting.Neutral, "rebase", "-q", "side"], box.Root);
+    }
+
+    [Fact]
+    public void Goes_on_with_a_rebase_or_abandons_it()
+    {
+        using var box = new Sandbox();
+        MakeRebaseConflict(box);
+        var status = Git.Status(box.Root);
+        Assert.Equal(GitPending.Rebase, status.Pending);
+        Assert.False(status.IsMerging || status.CanAmend);
+        // With the conflict open it does not go on.
+        Assert.False(Git.Resume(GitPending.Rebase, box.Root).Succeeded);
+
+        Git.Abort(GitPending.Rebase, box.Root);
+        status = Git.Status(box.Root);
+        Assert.Null(status.Pending);
+        Assert.Equal("main", status.Branch);
+        Assert.Equal("main\n", box.Read("src/b.txt"));
+
+        Git.Run([.. GitTesting.Neutral, "rebase", "-q", "side"], box.Root);
+        box.File("src/b.txt", "both\n");
+        Git.Stage(["src/b.txt"], box.Root);
+        Assert.True(Git.Resume(GitPending.Rebase, box.Root).Succeeded);
+        status = Git.Status(box.Root);
+        Assert.True(status.Pending is null && status.Branch == "main" && status.CanAmend);
+        Assert.Equal("main\nside\none\n", G(box, "log", "--format=%s"));
+    }
+
+    [Fact]
+    public void Goes_on_with_a_rebase_that_changes_nothing()
+    {
+        using var box = new Sandbox();
+        MakeRebaseConflict(box);
+        box.File("src/b.txt", "side\n");
+        Git.Stage(["src/b.txt"], box.Root);
+        Assert.True(Git.Resume(GitPending.Rebase, box.Root).Succeeded);
+        Assert.Null(Git.Status(box.Root).Pending);
+        Assert.Equal("side\none\n", G(box, "log", "--format=%s"));
+    }
+
+    [Fact]
+    public void Merges_a_branch()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        Git.Abort(GitPending.Merge, box.Root);
+        // One that stops on a conflict, one that does not, one that is not there.
+        Assert.False(Git.Merge("side", box.Root).Succeeded);
+        Assert.True(Git.Status(box.Root).IsMerging);
+        Git.Abort(GitPending.Merge, box.Root);
+
+        G(box, "switch", "-q", "-c", "topic", "HEAD~1");
+        box.File("topic.txt", "t");
+        G(box, "add", "-A");
+        G(box, "commit", "-q", "-m", "topic");
+        G(box, "switch", "-q", "main");
+        Assert.True(Git.Merge("topic", box.Root).Succeeded);
+        Assert.True(box.Exists("topic.txt"));
+        Assert.Equal("Merge branch 'topic'\n", G(box, "log", "-1", "--format=%s"));
+        Assert.False(Git.Merge("nowhere", box.Root).Succeeded);
+        Assert.Throws<GitException>(() => Git.Merge("--abort", box.Root));
+    }
+
+    [Fact]
+    public void Applies_and_undoes_a_commit()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        G(box, "switch", "-q", "-c", "topic");
+        box.File("topic.txt", "t");
+        G(box, "add", "-A");
+        G(box, "commit", "-q", "-m", "topic");
+        var commit = Git.Log(box.Root, 1)[0].Hash;
+        G(box, "switch", "-q", "main");
+        G(box, "commit", "-q", "--allow-empty", "-m", "two");
+
+        // The history of a branch that is not checked out.
+        Assert.Equal(["topic", "one"], Git.Log(box.Root, 10, of: "topic").Select(c => c.Subject));
+        Assert.Equal(["two", "one"], Git.Log(box.Root, 10).Select(c => c.Subject));
+        Assert.Throws<GitException>(() => Git.Log(box.Root, 10, of: "nowhere"));
+
+        Assert.True(Git.Replay(GitPending.CherryPick, commit, box.Root).Succeeded);
+        Assert.True(box.Exists("topic.txt"));
+        // Again: there is nothing to add, and nothing is left halfway.
+        box.File("a.txt", "not committed");
+        Assert.False(Git.Replay(GitPending.CherryPick, commit, box.Root).Succeeded);
+        Assert.Null(Git.Status(box.Root).Pending);
+        Assert.Equal("not committed", box.Read("a.txt"));
+
+        Assert.True(Git.Replay(GitPending.Revert, commit, box.Root).Succeeded);
+        Assert.False(box.Exists("topic.txt"));
+        Assert.Equal("Revert \"topic\"", Git.Log(box.Root, 1)[0].Subject);
+        Assert.False(Git.Replay(GitPending.Revert, commit, box.Root).Succeeded);
+        Assert.Null(Git.Status(box.Root).Pending);
+    }
+
+    [Fact]
+    public void A_cherry_pick_in_conflict_goes_on_or_is_abandoned()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        Git.Abort(GitPending.Merge, box.Root);
+        Assert.False(Git.Replay(GitPending.CherryPick, "side", box.Root).Succeeded);
+        Assert.Equal(GitPending.CherryPick, Git.Status(box.Root).Pending);
+        // A second one does not throw the first away.
+        Assert.False(Git.Replay(GitPending.CherryPick, "side", box.Root).Succeeded);
+        Assert.Equal(GitPending.CherryPick, Git.Status(box.Root).Pending);
+        Git.Abort(GitPending.CherryPick, box.Root);
+        Assert.Null(Git.Status(box.Root).Pending);
+
+        Git.Replay(GitPending.CherryPick, "side", box.Root);
+        box.File("src/b.txt", "both\n");
+        Git.Stage(["src/b.txt"], box.Root);
+        Assert.True(Git.Resume(GitPending.CherryPick, box.Root).Succeeded);
+        Assert.Equal("side", Git.Log(box.Root, 1)[0].Subject);
+    }
+
+    [Fact]
+    public void Makes_a_branch_and_tags_from_a_commit()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        G(box, "config", "tag.gpgSign", "false");
+        Assert.Empty(Git.Tags(box.Root));
+        G(box, "commit", "-q", "--allow-empty", "-m", "two");
+        Git.CreateTag("plain", " ", box.Root, "HEAD~1");
+        Git.CreateTag("v1", "The first\n\nwith notes", box.Root);
+        Assert.Equal(["plain", "v1"], Git.Tags(box.Root).Select(t => t.Name).Order(StringComparer.Ordinal));
+        Assert.All(Git.Tags(box.Root), t => Assert.True(t.Date.Year >= 2026));
+        Assert.Equal("one\n", G(box, "log", "-1", "--format=%s", "plain"));
+        Assert.Equal("The first\n", G(box, "tag", "-l", "--format=%(contents:subject)", "v1"));
+        Assert.Throws<GitException>(() => Git.CreateTag("v1", "", box.Root));
+        Assert.Throws<GitException>(() => Git.CreateTag("--list", "", box.Root));
+
+        Assert.Throws<GitException>(() => Git.PushTag("v1", box.Root));
+        G(box, "init", "-q", "--bare", "remote.git");
+        G(box, "remote", "add", "elsewhere", box.PathOf("remote.git"));
+        Assert.True(Git.PushTag("v1", box.Root).Succeeded);
+        Assert.EndsWith("refs/tags/v1\n", G(box, "ls-remote", "--tags", "--refs", "elsewhere"), StringComparison.Ordinal);
+        Git.DeleteTag("v1", box.Root);
+        Assert.Equal(["plain"], Git.Tags(box.Root).Select(t => t.Name));
+
+        Git.CreateBranch("old", box.Root, "HEAD~1");
+        Assert.Equal("old", Git.Status(box.Root).Branch);
+        Assert.Equal(["one"], Git.Log(box.Root, 5).Select(c => c.Subject));
+    }
+
+    [Fact]
+    public void Stops_tracking_files_that_stay_on_disk()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Git.Untrack(["a.txt", "src"], box.Root);
+        Assert.Equal("a", box.Read("a.txt"));
+        Assert.True(box.Exists("src/b.txt"));
+        Assert.Equal(["?? a.txt", "?? src", "D. a.txt", "D. src/b.txt", "D. src/però è così.txt"], Short(box));
+        box.File("new.txt", "n");
+        Assert.Throws<GitException>(() => Git.Untrack(["new.txt"], box.Root));
+    }
+
+    [Fact]
+    public void Amends_the_last_commit()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        box.File("a.txt", "changed");
+        Git.Stage(["a.txt"], box.Root);
+        Git.Commit("tow\n\nbody", box.Root);
+        Assert.Equal("tow\n\nbody", Git.LastCommit(box.Root).Message);
+
+        // The message alone, then with a file that was left out.
+        Git.Commit("two", box.Root, amend: true);
+        box.File("new.txt", "n");
+        Git.Stage(["new.txt"], box.Root);
+        Git.Commit("two", box.Root, amend: true);
+        Assert.Equal("two\none\n", G(box, "log", "--format=%s"));
+        Assert.Equal("a.txt\nnew.txt\n", G(box, "show", "--name-only", "--format=", "HEAD"));
+
+        Assert.False(Git.LastCommit(box.Root).IsOnRemote);
+        G(box, "init", "-q", "--bare", "remote.git");
+        G(box, "remote", "add", "origin", box.PathOf("remote.git"));
+        G(box, "push", "-q", "origin", "main");
+        Assert.True(Git.LastCommit(box.Root).IsOnRemote);
+    }
+
+    /// <summary>Stands in for the trash: a folder git does not look at.</summary>
+    private static Action<string> Bin(Sandbox box) => path =>
+    {
+        var place = Path.Combine(box.Dir(".git/trash"), Path.GetFileName(path));
+        if (Directory.Exists(path))
+        {
+            Directory.Move(path, place);
+        }
+        else
+        {
+            File.Move(path, place);
+        }
+    };
+
+    [Fact]
+    public void Discards_changes_keeping_them_in_the_trash()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Configure(box);
+        box.File("we[i]rd.txt", "w");
+        box.File("old.txt", "a file long enough to be seen as renamed\n");
+        Git.StageAll(box.Root);
+        Git.Commit("two", box.Root);
+
+        box.File("a.txt", "staged");
+        G(box, "mv", "old.txt", "renamed.txt");
+        box.File("added.txt", "added");
+        Git.StageAll(box.Root);
+        box.File("a.txt", "on disk");
+        box.File("we[i]rd.txt", "changed");
+        box.File("src/b.txt", "changed");
+        File.Delete(box.PathOf("src/però è così.txt"));
+        box.File("fresh/one.txt", "1");
+        box.File("fresh/two.txt", "2");
+
+        // Only what is asked for, and only one file of a new folder.
+        Git.Discard(["a.txt", "fresh/one.txt", "src"], box.Root, Bin(box));
+        Assert.Equal([".M we[i]rd.txt", "?? fresh", "A. added.txt", "R. renamed.txt"], Short(box));
+        Assert.Equal("a", box.Read("a.txt"));
+        Assert.Equal("b", box.Read("src/b.txt"));
+        Assert.True(box.Exists("src/però è così.txt"));
+        Assert.Equal("on disk", box.Read(".git/trash/a.txt"));
+        Assert.Equal("changed", box.Read(".git/trash/b.txt"));
+        Assert.True(box.Exists("fresh/two.txt"));
+        Assert.False(box.Exists("fresh/one.txt"));
+
+        Git.Discard(["we[i]rd.txt", "renamed.txt", "added.txt", "fresh"], box.Root, Bin(box));
+        Assert.Empty(Short(box));
+        Assert.True(box.Exists("old.txt"));
+        Assert.False(box.Exists("renamed.txt") || box.Exists("added.txt") || box.Exists("fresh"));
+        Assert.Equal("added", box.Read(".git/trash/added.txt"));
+        Assert.True(box.Exists(".git/trash/fresh/two.txt"));
+    }
+
+    [Fact]
+    public void A_discard_that_fails_puts_the_files_back()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        box.File("a.txt", "mine");
+        box.File("src/b.txt", "mine too");
+        // Another git command holds the index.
+        box.File(".git/index.lock", "");
+        Assert.Throws<GitException>(() => Git.Discard(["a.txt"], box.Root, Bin(box)));
+        Assert.Equal("mine", box.Read("a.txt"));
+        File.Delete(box.PathOf(".git/index.lock"));
+
+        // The second file cannot go to the trash: the first comes back.
+        var trash = Bin(box);
+        Assert.Throws<IOException>(() => Git.Discard(["a.txt", "src"], box.Root, path =>
+        {
+            if (Path.GetFileName(path) == "b.txt")
+            {
+                throw new IOException("no trash here");
+            }
+            trash(path);
+        }));
+        Assert.Equal("mine", box.Read("a.txt"));
+        Assert.Equal("mine too", box.Read("src/b.txt"));
+    }
+
+    /// <summary>An untracked file where the folder of a committed one was: git would write over it, so it goes to the trash first.</summary>
+    [Fact]
+    public void Discard_saves_what_is_in_the_way_of_a_file_that_comes_back()
+    {
+        using var box = new Sandbox();
+        MakeRepository(box);
+        Directory.Delete(box.PathOf("src"), recursive: true);
+        box.File("src", "in the way");
+        Git.Discard(["src"], box.Root, Bin(box));
+        Assert.Empty(Short(box));
+        Assert.Equal("b", box.Read("src/b.txt"));
+        Assert.Equal("in the way", box.Read(".git/trash/src"));
+    }
+
+    [Fact]
+    public void Discard_leaves_conflicts_and_submodules_alone()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        Assert.Empty(Git.Discardable(["src"], Git.Status(box.Root), box.Root).Restored);
+
+        var status = new GitStatus { Entries = { new GitEntry("src", GitEntryState.Changed(null, GitChange.Modified)) } };
+        Assert.Empty(Git.Discardable(["src"], status, box.Root).Restored);
+    }
+
+    [Fact]
+    public void Sees_a_merge_in_a_linked_working_tree()
+    {
+        using var box = new Sandbox();
+        MakeConflict(box);
+        G(box, "merge", "--abort");
+        G(box, "worktree", "add", "-q", "-b", "other", "linked", "main");
+        Git.Run([.. GitTesting.Neutral, "merge", "-q", "side"], box.PathOf("linked"));
+        Assert.True(Git.Status(box.PathOf("linked")).IsMerging);
+        Assert.False(Git.Status(box.Root).IsMerging);
+    }
 }
 
 public sealed class MergeConflictsTests

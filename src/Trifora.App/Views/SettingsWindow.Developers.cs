@@ -30,8 +30,8 @@ public sealed partial class SettingsWindow
     }
 
     /// <summary>
-    /// Settings → For Developers: the editor of F4, and secrets. The agent's
-    /// settings, Bifora's third part of this page, come with the agents.
+    /// Settings → For Developers: the editor of F4, secrets, git and the files
+    /// changed lately. The agent's settings have a page of their own.
     /// </summary>
     /// <remarks>As Bifora's <c>DeveloperToolsSettings</c> (the editor) and <c>DeveloperFilesSettings</c> (secrets).</remarks>
     private Control DevelopersPage()
@@ -94,6 +94,7 @@ public sealed partial class SettingsWindow
                 Note(L("F4 apre i file, %@ la cartella come progetto; dal visualizzatore, dal confronto dei file e da Cerca nel testo, alla riga giusta.", folderKey)),
                 Label(L("Segreti:")), secrets,
                 Note(L("Nome in viola e una domanda prima che i file escano da qui, per esempio in un archivio.")),
+                GitSettings(),
             },
         };
     }

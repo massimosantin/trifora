@@ -136,7 +136,10 @@ public sealed class AppSettings
     public bool ShowsCloudState { get; set; } = true;
 
     // Git and recent changes
-    public bool ShowsGitStatus { get; set; } = true;
+    /// <summary>Whether the git features are there: the Git menu, its toolbar buttons, branch and file states in the panels. Off unless turned on.</summary>
+    /// <remarks>Saved under the name it had when it was only the state in the panels.</remarks>
+    [JsonPropertyName("ShowsGitStatus")]
+    public bool ShowsGit { get; set; }
     public bool HighlightsRecentChanges { get; set; }
     public double RecentChangesPeriodMinutes { get; set; } = 15;
     public DateTime? RecentChangesMark { get; set; }

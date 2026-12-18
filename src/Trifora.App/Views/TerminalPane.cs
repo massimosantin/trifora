@@ -23,9 +23,10 @@ public static class TerminalKeys
     /// app's and every other one the program's, menu keys included. On
     /// Windows and Linux, as in their terminals, a command of Trifora's on
     /// Ctrl+Shift with a letter or digit is the app's, except Ctrl+Shift+C, V
-    /// and A, which copy, paste and select in the terminal; and Alt+F4.
+    /// and A, which copy, paste and select in the terminal; and Alt+F4. The
+    /// keys of git are Trifora's only with <paramref name="git"/>.
     /// </summary>
-    public static bool BelongToApp(Key key, KeyModifiers modifiers)
+    public static bool BelongToApp(Key key, KeyModifiers modifiers, bool git = true)
     {
         if (key == Key.O && modifiers == KeyModifiers.Control)
         {
@@ -42,7 +43,7 @@ public static class TerminalKeys
         }
         if (modifiers == (KeyModifiers.Control | KeyModifiers.Shift) && key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9))
         {
-            return key is not (Key.C or Key.V or Key.A) && Commands.ForGesture(key, modifiers) is not null;
+            return key is not (Key.C or Key.V or Key.A) && Commands.ForGesture(key, modifiers, git) is not null;
         }
         return key == Key.F4 && modifiers == KeyModifiers.Alt;
     }
@@ -89,12 +90,15 @@ public sealed class TriforaTerminalView : TerminalView
     /// <summary>Ctrl+O at an idle prompt.</summary>
     public Action? Leave { get; set; }
 
+    /// <summary>Whether the git features are on, and their keys Trifora's.</summary>
+    public Func<bool>? GitKeys { get; set; }
+
     /// <summary>Whether the connection of the session is shown here.</summary>
     public bool Attached { get; set; }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (TerminalKeys.BelongToApp(e.Key, e.KeyModifiers))
+        if (TerminalKeys.BelongToApp(e.Key, e.KeyModifiers, GitKeys?.Invoke() != false))
         {
             // Not handled: it goes on to the window and its commands.
             return;
@@ -251,7 +255,7 @@ public sealed class TerminalPane : Border
 
     private TriforaTerminalView MakeView(TerminalSession session)
     {
-        var view = new TriforaTerminalView(session) { Leave = _workspace.LeaveTerminal };
+        var view = new TriforaTerminalView(session) { Leave = _workspace.LeaveTerminal, GitKeys = () => _workspace.Settings.ShowsGit };
         Style(view);
         view.PropertyChanged += (_, e) =>
         {

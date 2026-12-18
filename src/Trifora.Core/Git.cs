@@ -122,6 +122,9 @@ public sealed class GitStateIndex
     }
 }
 
+/// <summary>What git stopped halfway, usually on a conflict, and waits to go on with or to abandon.</summary>
+public enum GitPending { Merge, Rebase, CherryPick, Revert }
+
 /// <summary>The state of a repository: where it is and what has changed.</summary>
 public sealed class GitStatus : IEquatable<GitStatus>
 {
@@ -142,16 +145,33 @@ public sealed class GitStatus : IEquatable<GitStatus>
 
     public List<GitEntry> Entries { get; init; } = [];
 
+    /// <summary>What git has begun and not finished.</summary>
+    public GitPending? Pending { get; set; }
+
+    /// <summary>A merge has begun and waits for its commit.</summary>
+    public bool IsMerging => Pending == GitPending.Merge;
+
+    /// <summary>Whether the last commit can be made again: there is one, and it is not the one something stopped halfway is building on.</summary>
+    public bool CanAmend => Commit is not null && Pending is null;
+
     /// <summary>How many paths differ from the last commit, ignored ones aside.</summary>
     public int ChangeCount => Entries.Count(e => e.State.Kind != GitStateKind.Ignored);
 
+    /// <summary>Whether there is something to commit. A merge resolved with the files as they were changes nothing, yet its commit completes it.</summary>
+    public bool CanCommit => ChangeCount > 0 || IsMerging;
+
+    /// <summary>With nothing staged a commit can only take every change, unless it completes a merge whose conflicts are all resolved.</summary>
+    public bool CommitsEverything =>
+        !Entries.Any(e => e.State is { Kind: GitStateKind.Changed, Staged: not null })
+        && !(IsMerging && Entries.All(e => e.State.Kind != GitStateKind.Conflicted));
+
     public bool Equals(GitStatus? other) =>
         other is not null && Branch == other.Branch && Commit == other.Commit && Upstream == other.Upstream
-        && Ahead == other.Ahead && Behind == other.Behind && Entries.SequenceEqual(other.Entries);
+        && Ahead == other.Ahead && Behind == other.Behind && Pending == other.Pending && Entries.SequenceEqual(other.Entries);
 
     public override bool Equals(object? obj) => Equals(obj as GitStatus);
 
-    public override int GetHashCode() => HashCode.Combine(Branch, Commit, Upstream, Ahead, Behind, Entries.Count);
+    public override int GetHashCode() => HashCode.Combine(Branch, Commit, Upstream, Ahead, Behind, Pending, Entries.Count);
 }
 
 /// <summary>One commit of the history.</summary>
@@ -174,6 +194,10 @@ public sealed record GitRemote(string Name, string Url, string? PushUrl);
 /// <param name="Name"><c>main</c> for a local branch, <c>origin/main</c> for one of a remote.</param>
 /// <param name="Upstream">The remote branch a local one follows.</param>
 public sealed record GitBranch(string Name, bool IsRemote, bool IsCurrent, string? Upstream);
+
+/// <summary>A name given to a commit.</summary>
+/// <param name="Date">When it was made; for a tag with no message, the date of its commit.</param>
+public sealed record GitTag(string Name, DateTimeOffset Date);
 
 /// <summary>A working tree of a repository: the main one, or one added with <c>git worktree add</c>.</summary>
 /// <param name="Head">The commit checked out; null in a bare repository.</param>
@@ -707,9 +731,13 @@ public static class Git
     private static GitException Failure(ToolResult result) => new(GitErrorKind.Failed, result.Errors.Trim());
 
     /// <summary>Paths handed to git on its standard input: as many as needed, and taken as they are, with no meaning given to <c>*</c> or <c>[</c>.</summary>
-    private static void WithPaths(IReadOnlyList<string> command, IReadOnlyList<string> paths, string root) =>
+    private static void WithPaths(IReadOnlyList<string> command, IReadOnlyList<string> paths, string root, TimeSpan? timeout = null) =>
         Succeed(["--literal-pathspecs", .. command, "--pathspec-from-file=-", "--pathspec-file-nul"], root,
-            Encoding.UTF8.GetBytes(string.Concat(paths.Select(p => p + "\0"))));
+            Encoding.UTF8.GetBytes(string.Concat(paths.Select(p => p + "\0"))), timeout);
+
+    /// <summary>Whether <paramref name="path"/> is one of <paramref name="chosen"/>, or inside one.</summary>
+    private static bool IsAmong(string path, IEnumerable<string> chosen) =>
+        chosen.Any(c => path == c || path.StartsWith(c + "/", StringComparison.Ordinal));
 
     /// <summary>A name or an address typed by the user, given to git as an argument: it must not be empty, nor read as an option.</summary>
     private static string Checked(string value)
@@ -738,7 +766,24 @@ public static class Git
         {
             throw Failure(result);
         }
-        return ParseStatus(result.Output);
+        var status = ParseStatus(result.Output);
+        status.Pending = Locate(root) is { } location ? PendingIn(location.GitDirectory) : null;
+        return status;
+    }
+
+    /// <summary>What is halfway, from the files git leaves in its directory. A rebase comes first: it leaves those of the others too.</summary>
+    private static GitPending? PendingIn(string gitDirectory)
+    {
+        foreach (var (mark, pending) in ((string, GitPending)[])[
+            ("rebase-merge", GitPending.Rebase), ("rebase-apply/rebasing", GitPending.Rebase), ("MERGE_HEAD", GitPending.Merge),
+            ("CHERRY_PICK_HEAD", GitPending.CherryPick), ("REVERT_HEAD", GitPending.Revert)])
+        {
+            if (System.IO.Path.Exists(FullPath(gitDirectory, mark)))
+            {
+                return pending;
+            }
+        }
+        return null;
     }
 
     /// <summary>Reads the output of <c>git status --porcelain=v2 -z --branch</c>.</summary>
@@ -923,14 +968,57 @@ public static class Git
     /// </summary>
     public static void Stage(IReadOnlyList<string> paths, string root)
     {
-        if (paths.Count > 0)
+        if (paths.Count == 0)
         {
-            WithPaths(["add", "-A"], paths, root);
+            return;
+        }
+        RefuseConflictMarkers(ConflictedPaths(root).Where(file => IsAmong(file, paths)), root);
+        WithPaths(["add", "-A"], paths, root);
+    }
+
+    /// <summary>The files a merge left in conflict, by path from the root.</summary>
+    private static string[] ConflictedPaths(string root) =>
+        Succeed(["diff", "--name-only", "--diff-filter=U", "-z"], root).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Staging a file in conflict tells git that it is resolved: throws,
+    /// naming them, when some of <paramref name="paths"/> still hold the
+    /// markers git wrote.
+    /// </summary>
+    public static void RefuseConflictMarkers(IEnumerable<string> paths, string root)
+    {
+        var open = paths.Where(path => HoldsConflictMarkers(FullPath(root, path))).ToList();
+        if (open.Count == 0)
+        {
+            return;
+        }
+        var names = string.Join('\n', open.Take(8)) + (open.Count > 8 ? "\n" + L("… e altri %d", open.Count - 8) : "");
+        throw new GitException(GitErrorKind.Failed,
+            L("Ci sono ancora segni di conflitto in:\n%@\n\nRisolvi prima i conflitti, con Git → Risolvi conflitto… o nell'editor.", names));
+    }
+
+    private static bool HoldsConflictMarkers(string file)
+    {
+        try
+        {
+            // As bytes: the file may be in any encoding.
+            var content = File.ReadAllBytes(file).AsSpan();
+            return content.StartsWith("<<<<<<< "u8) || content.StartsWith(">>>>>>> "u8)
+                || content.IndexOf("\n<<<<<<< "u8) >= 0 || content.IndexOf("\n>>>>>>> "u8) >= 0;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Deleted on one side, or a folder: nothing to look into.
+            return false;
         }
     }
 
     /// <summary>Adds every change of the working tree to the index.</summary>
-    public static void StageAll(string root) => Succeed(["add", "-A"], root);
+    public static void StageAll(string root)
+    {
+        RefuseConflictMarkers(ConflictedPaths(root), root);
+        Succeed(["add", "-A"], root);
+    }
 
     /// <summary>Takes the changes of <paramref name="paths"/> back out of the index; the files stay as they are. Git refuses paths it does not know.</summary>
     public static void Unstage(IReadOnlyList<string> paths, string root)
@@ -944,14 +1032,172 @@ public static class Git
     }
 
     /// <summary>
+    /// Makes git forget <paramref name="paths"/> (a folder stands for what is
+    /// inside) and leaves the files on disk: the next commit removes them
+    /// from the repository. Git refuses one whose staged content is nowhere else.
+    /// </summary>
+    public static void Untrack(IReadOnlyList<string> paths, string root)
+    {
+        if (paths.Count > 0)
+        {
+            WithPaths(["rm", "--cached", "-r", "-q"], paths, root);
+        }
+    }
+
+    /// <summary>
     /// Commits what is in the index. Returns the short name of the new
     /// commit. Hooks run as from the command line, and what they print is the
-    /// error when one of them refuses the commit.
+    /// error when one of them refuses the commit. With <paramref name="amend"/>
+    /// the new commit takes the place of the last one.
     /// </summary>
-    public static string Commit(string message, string root)
+    public static string Commit(string message, string root, bool amend = false)
     {
-        Succeed(["commit", "-q", "-m", message], root, timeout: CommitTimeout);
+        Succeed(["commit", "-q", .. amend ? (string[])["--amend"] : [], "-m", message], root, timeout: CommitTimeout);
         return Succeed(["rev-parse", "--short", "HEAD"], root).Trim();
+    }
+
+    /// <summary>The whole message of the last commit, and whether a branch of a remote already has it.</summary>
+    public static (string Message, bool IsOnRemote) LastCommit(string root) =>
+        (Succeed(["log", "-1", "--format=%B"], root).Trim(),
+            Succeed(["for-each-ref", "--count=1", "--contains", "HEAD", "refs/remotes"], root).Length > 0);
+
+    // Discarding changes
+
+    /// <summary>
+    /// What discarding the changes of <paramref name="paths"/> (a folder
+    /// stands for what is inside) does: <c>Restored</c> go back to the last
+    /// commit, <c>Removed</c> are untracked and leave the folder. Files in
+    /// conflict are left out, as are folders that take the place of a file,
+    /// submodules among them.
+    /// </summary>
+    public static (IReadOnlyList<GitEntry> Restored, IReadOnlyList<string> Removed) Discardable(
+        IReadOnlyList<string> paths, GitStatus status, string root)
+    {
+        var restored = new List<GitEntry>();
+        var removed = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in status.Entries)
+        {
+            var chosen = IsAmong(entry.Path, paths);
+            if (entry.State.Kind == GitStateKind.Changed && chosen && FileNode.Of(FullPath(root, entry.Path))?.Kind != NodeKind.Directory)
+            {
+                restored.Add(entry);
+            }
+            else if (entry.State.Kind == GitStateKind.Untracked)
+            {
+                if (chosen)
+                {
+                    removed.Add(entry.Path);
+                }
+                else if (entry.IsDirectory)
+                {
+                    // Something inside a folder git does not look into.
+                    removed.UnionWith(paths.Where(p => p.StartsWith(entry.Path + "/", StringComparison.Ordinal)));
+                }
+            }
+        }
+        // What is inside a folder that goes, goes with it.
+        return (restored, removed.Where(p => !removed.Any(other => p.StartsWith(other + "/", StringComparison.Ordinal)))
+            .Order(StringComparer.Ordinal).ToList());
+    }
+
+    /// <summary>
+    /// Takes <paramref name="paths"/> back to the last commit, staged changes
+    /// included, and untracked ones away. The files as they are go to the
+    /// trash first, with <paramref name="trash"/>; if git then fails, or one
+    /// cannot go there, those it was to write are put back.
+    /// </summary>
+    /// <remarks>
+    /// Windows does not say where a file is in its Recycle Bin, so what may
+    /// have to come back is copied aside first; untracked files, which git
+    /// does not write, go once it has succeeded.
+    /// </remarks>
+    public static void Discard(IReadOnlyList<string> paths, string root, Action<string> trash)
+    {
+        var (restored, removed) = Discardable(paths, Status(root), root);
+        // A folder or a file in the way of one that comes back goes before it.
+        var inTheWay = removed.Where(r => restored.Any(e => e.Path.StartsWith(r + "/", StringComparison.Ordinal)
+            || e.OriginalPath?.StartsWith(r + "/", StringComparison.Ordinal) == true)).ToList();
+        // A deleted file has nothing to save.
+        var first = restored.Select(e => e.Path).Concat(inTheWay).Select(p => FullPath(root, p)).Where(p => FileNode.Of(p) is not null).ToList();
+        var aside = Directory.CreateTempSubdirectory("Trifora-discard-").FullName;
+        try
+        {
+            string Saved(int index) => System.IO.Path.Join(aside, index.ToString(CultureInfo.InvariantCulture));
+            CopyAll(first.Select((path, index) => new TransferPair(path, Saved(index))).ToList());
+            try
+            {
+                first.ForEach(trash);
+                if (restored.Count > 0)
+                {
+                    // A renamed file comes back under its old name.
+                    WithPaths(["restore", "--source=HEAD", "--staged", "--worktree"],
+                        restored.SelectMany(e => e.OriginalPath is { } original ? (string[])[e.Path, original] : [e.Path]).ToList(), root, CommitTimeout);
+                }
+            }
+            catch
+            {
+                CopyAll(first.Select((path, index) => new TransferPair(Saved(index), path)).Where(p => FileNode.Of(p.Destination) is null).ToList());
+                throw;
+            }
+        }
+        finally
+        {
+            FileOperation.DeleteItem(aside);
+        }
+        foreach (var path in removed.Except(inTheWay))
+        {
+            trash(FullPath(root, path));
+        }
+    }
+
+    /// <summary>Copies files, links and folders, or throws the first error.</summary>
+    private static void CopyAll(IReadOnlyList<TransferPair> pairs)
+    {
+        if (FileOperation.Copy(pairs).Run().Failures is [var failure, ..])
+        {
+            throw new IOException(failure.Message);
+        }
+    }
+
+    // Going on with what stopped halfway, or abandoning it
+
+    /// <summary>The git command that goes on with it and abandons it.</summary>
+    public static string CommandOf(GitPending pending) => pending switch
+    {
+        GitPending.Merge => "merge",
+        GitPending.Rebase => "rebase",
+        GitPending.CherryPick => "cherry-pick",
+        _ => "revert",
+    };
+
+    /// <summary>Goes on with a rebase, cherry-pick or revert whose conflicts are resolved. It may stop again at the next commit.</summary>
+    public static GitReport Resume(GitPending pending, string root, GitCancellation? cancellation = null) =>
+        Report([CommandOf(pending), "--continue"], root, cancellation);
+
+    /// <summary>Goes back to how things were before it began.</summary>
+    public static void Abort(GitPending pending, string root) => Succeed([CommandOf(pending), "--abort"], root, timeout: CommitTimeout);
+
+    /// <summary>Merges a branch into what is checked out. It stops on a conflict.</summary>
+    public static GitReport Merge(string branch, string root, GitCancellation? cancellation = null) =>
+        Report(["merge", "--no-edit", Checked(branch)], root, cancellation);
+
+    /// <summary>
+    /// Makes on the branch checked out a commit with the changes of
+    /// <paramref name="commit"/> (<see cref="GitPending.CherryPick"/>), or one
+    /// that undoes them (<see cref="GitPending.Revert"/>).
+    /// </summary>
+    public static GitReport Replay(GitPending kind, string commit, string root, GitCancellation? cancellation = null)
+    {
+        var before = Status(root).Pending;
+        var report = Report([CommandOf(kind), .. kind == GitPending.Revert ? (string[])["--no-edit"] : [], commit], root, cancellation);
+        // Changes that are already there leave nothing to commit, and git
+        // waiting for an empty commit: what it said is enough.
+        if (!report.Succeeded && before is null && Status(root).Pending == kind && ConflictedPaths(root).Length == 0
+            && Run(["diff", "--cached", "--quiet"], root).Status == 0)
+        {
+            Abort(kind, root);
+        }
+        return report;
     }
 
     // Differences
@@ -1107,15 +1353,17 @@ public static class Git
             return Report(["push"], root, cancellation);
         }
         var branch = Succeed(["symbolic-ref", "--short", "-q", "HEAD"], root).Trim();
-        var names = Remotes(root).Select(r => r.Name).ToList();
-        var remote = names.Contains("origin") ? "origin" : names.Count == 1 ? names[0] : null;
-        if (remote is null)
-        {
-            throw new GitException(GitErrorKind.Failed, names.Count == 0
-                ? L("Il repository non ha un remote a cui inviare.")
-                : L("Il branch non segue un branch remoto e i remote sono più di uno: invialo la prima volta dalla riga di comando."));
-        }
+        var remote = DefaultRemote(root, L("Il branch non segue un branch remoto e i remote sono più di uno: invialo la prima volta dalla riga di comando."));
         return Report(["push", "-u", remote, branch], root, cancellation);
+    }
+
+    /// <summary>Where to send what follows no remote: <c>origin</c>, or the only remote there is. With <paramref name="several"/> and none of that name, that is the error.</summary>
+    private static string DefaultRemote(string root, string several)
+    {
+        var names = Remotes(root).Select(r => r.Name).ToList();
+        return names.Contains("origin") ? "origin"
+            : names.Count == 1 ? names[0]
+            : throw new GitException(GitErrorKind.Failed, names.Count == 0 ? L("Il repository non ha un remote a cui inviare.") : several);
     }
 
     // Branches
@@ -1150,8 +1398,9 @@ public static class Git
     /// <summary>Makes a local branch that follows a branch of a remote (<c>origin/topic</c> becomes <c>topic</c>) and checks it out.</summary>
     public static void TrackBranch(string remoteBranch, string root) => Succeed(["switch", "--track", Checked(remoteBranch)], root);
 
-    /// <summary>Makes a branch from the commit checked out and switches to it.</summary>
-    public static void CreateBranch(string name, string root) => Succeed(["switch", "-c", Checked(name)], root);
+    /// <summary>Makes a branch from <paramref name="commit"/>, or from the one checked out, and switches to it.</summary>
+    public static void CreateBranch(string name, string root, string? commit = null) =>
+        Succeed(["switch", "-c", Checked(name), .. commit is null ? (string[])[] : [commit]], root);
 
     /// <summary>Deletes a local branch. Without <paramref name="force"/> git refuses one whose commits are nowhere else; <see cref="IsUnmerged"/> tells that refusal apart.</summary>
     public static void DeleteBranch(string name, string root, bool force = false) => Succeed(["branch", force ? "-D" : "-d", Checked(name)], root);
@@ -1159,6 +1408,34 @@ public static class Git
     /// <summary>True for the error of <see cref="DeleteBranch"/> on a branch not merged.</summary>
     public static bool IsUnmerged(Exception error) =>
         error is GitException { Kind: GitErrorKind.Failed } git && git.Said.Contains("not fully merged", StringComparison.Ordinal);
+
+    // Tags
+
+    /// <summary>The tags, newest first.</summary>
+    public static IReadOnlyList<GitTag> Tags(string root) =>
+        Succeed(["for-each-ref", "--sort=-creatordate", "--format=%(refname:strip=2)%09%(creatordate:unix)", "refs/tags"], root)
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.TrimEnd('\r').Split('\t'))
+            .Select(fields => new GitTag(fields[0], DateTimeOffset.FromUnixTimeSeconds(
+                fields.Length > 1 && long.TryParse(fields[1], CultureInfo.InvariantCulture, out var seconds) ? seconds : 0)))
+            .ToList();
+
+    /// <summary>Gives a name to <paramref name="commit"/>, or to the one checked out. With a message the tag keeps it, with who made it and when.</summary>
+    public static void CreateTag(string name, string message, string root, string? commit = null)
+    {
+        var trimmed = message.Trim();
+        Succeed(["tag", .. trimmed.Length == 0 ? (string[])[] : ["-a", "-m", trimmed], Checked(name), .. commit is null ? (string[])[] : [commit]], root);
+    }
+
+    /// <summary>Deletes a tag of this repository, not those of the remotes.</summary>
+    public static void DeleteTag(string name, string root) => Succeed(["tag", "-d", Checked(name)], root);
+
+    /// <summary>Sends a tag to <c>origin</c>, or to the only remote there is.</summary>
+    public static GitReport PushTag(string name, string root, GitCancellation? cancellation = null)
+    {
+        var remote = DefaultRemote(root, L("I remote sono più di uno e nessuno si chiama origin: invia il tag dalla riga di comando."));
+        return Report(["push", remote, "refs/tags/" + Checked(name)], root, cancellation);
+    }
 
     // Working trees
 
@@ -1284,12 +1561,12 @@ public static class Git
     private const string LogFormat = "%H%x1f%h%x1f%an%x1f%at%x1f%D%x1f%s";
 
     /// <summary>
-    /// The commits that lead to what is checked out, newest first,
-    /// <paramref name="limit"/> at most. With <paramref name="paths"/> only
+    /// The commits that lead to <paramref name="of"/> (a branch, a tag), or
+    /// to what is checked out, newest first, <paramref name="limit"/> at most. With <paramref name="paths"/> only
     /// those that touched them; <paramref name="follow"/> goes on through
     /// the renames of a single file.
     /// </summary>
-    public static IReadOnlyList<GitCommit> Log(string root, int limit, IReadOnlyList<string>? paths = null, bool follow = false)
+    public static IReadOnlyList<GitCommit> Log(string root, int limit, IReadOnlyList<string>? paths = null, bool follow = false, string? of = null)
     {
         paths ??= [];
         List<string> arguments = ["--literal-pathspecs", "log", "-z", "--format=" + LogFormat, "-n", limit.ToString(CultureInfo.InvariantCulture)];
@@ -1297,11 +1574,15 @@ public static class Git
         {
             arguments.Add("--follow");
         }
+        if (of is not null)
+        {
+            arguments.Add(Checked(of));
+        }
         var result = Run([.. arguments, "--", .. paths], root);
         if (result.Status != 0)
         {
             // A repository with no commits has no history: not an error.
-            if (!HasCommits(root))
+            if (of is null && !HasCommits(root))
             {
                 return [];
             }

@@ -6,21 +6,21 @@ namespace Trifora.App.Views;
 
 public sealed partial class SettingsWindow
 {
-    /// <summary>What the panels show inside a repository, and the files changed lately.</summary>
+    /// <summary>The git features, off unless turned on, and the files changed lately: the end of Settings → For Developers.</summary>
     /// <remarks>As Bifora's <c>GitSettingsViewController</c>, and the recent changes of <c>DeveloperSettings.swift</c>.</remarks>
-    private Control GitPage()
+    private Control GitSettings()
     {
         var settings = _workspace.Settings;
-        var panel = new StackPanel { Spacing = 6 };
-        var status = new CheckBox { Content = L("Mostra lo stato di git nei pannelli"), IsChecked = settings.ShowsGitStatus, IsEnabled = Git.IsAvailable };
+        var panel = new StackPanel { Spacing = 4 };
+        var status = new CheckBox { Content = L("Attiva le funzioni git"), IsChecked = settings.ShowsGit, IsEnabled = Git.IsAvailable };
         status.IsCheckedChanged += (_, _) =>
         {
-            settings.ShowsGitStatus = status.IsChecked == true;
+            settings.ShowsGit = status.IsChecked == true;
             _workspace.GitSettingsChanged();
         };
-        panel.Children.Add(Label("Git"));
+        panel.Children.Add(Label("Git:"));
         panel.Children.Add(status);
-        panel.Children.Add(Note(L("Nelle cartelle di un repository: il branch accanto al percorso, una colonna con lo stato di ogni file e i file ignorati attenuati.")));
+        panel.Children.Add(Note(L("Il menu Git, i suoi pulsanti nella barra degli strumenti e, nelle cartelle di un repository, il branch accanto al percorso, una colonna con lo stato di ogni file e i file ignorati attenuati.")));
         if (!Git.IsAvailable)
         {
             panel.Children.Add(Note(OperatingSystem.IsMacOS()
