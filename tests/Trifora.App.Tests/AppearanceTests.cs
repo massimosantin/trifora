@@ -236,4 +236,28 @@ public class AppearanceTests
         Assert.Null(SourceStyle.Family);
         main.Close();
     }
+
+    [AvaloniaFact]
+    public void The_panels_follow_an_accent_the_system_tells_once_the_window_is_open()
+    {
+        using var bench = new Bench();
+        var main = new MainWindow(bench.Workspace);
+        main.Show();
+        Dispatcher.UIThread.RunJobs();
+        var before = main.LeftPane.Palette.Accent;
+        var orange = Color.Parse("#ED5B00");
+        Assert.NotEqual(orange, before);
+        try
+        {
+            Application.Current!.Resources["SystemAccentColor"] = orange;
+            Assert.Equal(orange, main.LeftPane.Palette.Accent);
+            Assert.Equal(orange, main.RightPane.Palette.Accent);
+        }
+        finally
+        {
+            Application.Current!.Resources.Remove("SystemAccentColor");
+        }
+        Assert.Equal(before, main.LeftPane.Palette.Accent);
+        main.Close();
+    }
 }

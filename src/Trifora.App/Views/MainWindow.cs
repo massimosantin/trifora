@@ -203,6 +203,14 @@ public sealed partial class MainWindow : Window
         Closing += OnClosing;
         ConnectUpdates();
         ActualThemeVariantChanged += (_, _) => ApplyAppearance();
+        // Linux tells the system's accent only after the window is open, and it can change at any time.
+        ResourcesChanged += (_, _) =>
+        {
+            if (_accent is not null && _accent != SystemAccent())
+            {
+                ApplyAppearance();
+            }
+        };
     }
 
     public Workspace Workspace => _workspace;
@@ -217,6 +225,12 @@ public sealed partial class MainWindow : Window
 
     // Appearance
 
+    /// <summary>The accent the panels wear; null until they are first dressed.</summary>
+    private Color? _accent;
+
+    private Color SystemAccent() =>
+        Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
+
     public void ApplyAppearance()
     {
         var settings = _workspace.Settings;
@@ -228,7 +242,8 @@ public sealed partial class MainWindow : Window
         };
         var theme = settings.UserThemes.FirstOrDefault(t => t.Id == settings.ThemeId) ?? global::Trifora.Core.Theme.BuiltInWithId(settings.ThemeId) ?? global::Trifora.Core.Theme.System;
         var dark = ActualThemeVariant == Avalonia.Styling.ThemeVariant.Dark;
-        var accent = Application.Current?.TryGetResource("SystemAccentColor", ActualThemeVariant, out var value) == true && value is Color c ? c : Colors.DodgerBlue;
+        var accent = SystemAccent();
+        _accent = accent;
         var palette = new Palette(theme, dark, accent) { MarksSecrets = settings.ProtectsSecrets };
         SourceStyle.Palette = palette;
         // A saved font that cannot be drawn (gone since, or one Skia cannot read) gives way to the default.
