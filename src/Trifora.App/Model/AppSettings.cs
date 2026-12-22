@@ -54,6 +54,8 @@ public sealed class AppSettings
     public List<Theme> UserThemes { get; set; } = [];
     /// <summary>"system", "light" or "dark".</summary>
     public string Appearance { get; set; } = "system";
+    /// <summary>How the locations dropdown and the bookmarks star are told from the tabs.</summary>
+    public HeaderStyle HeaderStyle { get; set; } = HeaderStyle.Soft;
     public string? PanelFont { get; set; }
     public double PanelFontSize { get; set; } = 13;
     public string? CommandFont { get; set; }
@@ -213,6 +215,21 @@ public sealed class AppSettings
             // Not being able to save settings must never stop the app.
         }
     }
+}
+
+/// <summary>The looks of the bar with the locations dropdown, the bookmarks star and the tabs, as Bifora's.</summary>
+public enum HeaderStyle
+{
+    /// <summary>The buttons of the system, next to the tabs.</summary>
+    Plain,
+    /// <summary>On a light wash of their colours, or on the colours themselves.</summary>
+    Soft, Full,
+    /// <summary>On a background of their own.</summary>
+    Zone,
+    /// <summary>Plain, with the tabs joined to the path bar below.</summary>
+    Attached,
+    /// <summary>The star in the path bar, a line between the dropdown and the tabs.</summary>
+    PathStar,
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

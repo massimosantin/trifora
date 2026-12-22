@@ -605,6 +605,7 @@
 "Manuale di Bifora" = "Bifora Manual";
 "Markdown" = "Markdown";
 "Menu" = "Menu";
+"Menu dei luoghi" = "Locations menu";
 "metterli in un archivio" = "putting them in an archive";
 "Metti da parte" = "Stash";
 "Metti da parte le modifiche" = "Stash Changes";
@@ -1350,6 +1351,14 @@
 "Segna sulle icone i file solo nel cloud e quelli su questo Mac" = "Mark on the icons the files only in the cloud and those on this Mac";
 "Nelle cartelle di iCloud Drive, OneDrive e degli altri servizi: una nuvoletta o una spunta." = "In the folders of iCloud Drive, OneDrive and the other services: a cloud or a tick.";
 "Cloud:" = "Cloud:";
+"Intestazione:" = "Header:";
+"Come si distinguono dalle schede il menu dei luoghi e la stella dei segnalibri. I loro colori si scelgono nella pagina Colori." = "How the Locations menu and the bookmark star are told from the tabs. Their colours are chosen in the Colours page.";
+"Normale" = "Plain";
+"Colori tenui" = "Soft colours";
+"Colori pieni" = "Full colours";
+"Zona a parte" = "Separate area";
+"Schede unite al percorso" = "Tabs joined to the path";
+"Stella nella barra del percorso" = "Star in the path bar";
 "Togli dall'elenco" = "Remove from List";
 "Accesso ai file:" = "File access:";
 "Completo" = "Full";

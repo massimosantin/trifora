@@ -67,10 +67,7 @@ public sealed partial class PaneView : DockPanel
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
         var bar = new DockPanel { Margin = new Thickness(2, 2, 2, 0), Height = 28 };
-        DockPanel.SetDock(_locations, Dock.Left);
-        DockPanel.SetDock(_star, Dock.Left);
-        bar.Children.Add(_locations);
-        bar.Children.Add(_star);
+        AddHeaderControls(bar);
         bar.Children.Add(tabsScroller);
 
         _header.Child = HeaderContent(_path);
@@ -224,7 +221,9 @@ public sealed partial class PaneView : DockPanel
         var production = _workspace.ShowsProduction(_panel);
         var line = !production && Palette.HeaderIsLine;
         _header.Background = production ? new SolidColorBrush(Color.FromRgb(0xFF, 0x3B, 0x30), active ? 1 : 0.55)
-            : line ? Brushes.Transparent : Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
+            // Tabs joined to the bar need it to have a colour: that of the lists.
+            : line ? (_workspace.Settings.HeaderStyle == HeaderStyle.Attached ? Palette.Brush(ThemeRole.PanelBackground) : Brushes.Transparent)
+            : Palette.Brush(active ? ThemeRole.HeaderActive : ThemeRole.HeaderInactive);
         _header.BorderThickness = new Thickness(0, 0, 0, line ? 2 : 0);
         _header.BorderBrush = line && active ? Palette.Brush(ThemeRole.HeaderActive) : Brushes.Transparent;
         _path.Foreground = production ? Brushes.White
@@ -249,6 +248,7 @@ public sealed partial class PaneView : DockPanel
             _filter.Text = _panel.Tab.Filter;
         }
         RebuildTabs();
+        RefreshHeaderStyle(active, production);
         RefreshGit();
         _status.Text = StatusText();
         _status.Foreground = Palette.Brush(ThemeRole.Dimmed);

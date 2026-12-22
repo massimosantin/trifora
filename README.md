@@ -265,8 +265,9 @@ those of the system Trifora runs on.
 - **Themes and fonts.** Settings → Appearance chooses light, dark or as the
   system, a theme of colours (System, Classic Blue, Solarized, High
   Contrast, or your own, exported and imported as JSON, the same as
-  Bifora's), colours for names by kind, and the fonts of the panels, of the
-  command line and of the viewer.
+  Bifora's), colours for names by kind, the fonts of the panels, of the
+  command line and of the viewer, and one of six looks for the header, which
+  tell the locations dropdown and the bookmarks star from the tabs.
 - **English and Italian**, chosen in the settings independently of the formats
   of dates, numbers and file sizes.
 

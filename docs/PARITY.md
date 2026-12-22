@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `c52da7f` (after 0.8.2, 2026-12-22). When a feature lands in
+**Reference:** Bifora `d5d674d` (after 0.8.3, 2026-12-22). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -76,6 +76,9 @@ Decided on 2026-11-29:
   (0.8.2), as listed in "Bifora 0.8.2" below.
   Tested on macOS, Windows and Linux; the Linux VM has no git, so its git
   tests are skipped there.
+- **Wave 18, done (2026-12-22):** Bifora from `c52da7f` to `d5d674d`
+  (0.8.3), as listed in "Bifora 0.8.3" below.
+  Tested on macOS and Linux; not on Windows yet.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -97,7 +100,7 @@ and Linux (see the notes).
 | 7. Locations dropdown | D-01 – D-08 | done | Volumes with free space, favourites, cloud drives and the network of each system (wave 4). Tested: D-01, D-04, D-06, D-08; D-07 (logging in to a real server) by hand |
 | 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens the terminal of the settings |
 | 9. Toolbar | B-01 – B-04 | done | Tested: B-01 – B-03. Customize Toolbar is a window of Trifora's own, with Bifora's 49 buttons and three more (wave 4) |
-| 12l4. Themes and fonts | TH-01 – TH-09 | done | Tested: all. Bifora's four pages with their previews and colour wells (wave 4) |
+| 12l4. Themes and fonts | TH-01 – TH-13 | done | Tested: all. Bifora's four pages with their previews and colour wells (wave 4) |
 | 12s. Menus and help | H-01 – H-05 | done | A test checks no two commands share a key. H-03: the README on GitHub, there is no PDF manual. H-06: n/a |
 | 12t. Right-click menus | R-01, R-02, R-04, R-06, R-07, R-09 | done | With Git, Copy as Context, Launch Agent Here and My Commands (wave 3); the Git submenu checked by hand |
 | 12u. Quick filter | Q-01 – Q-05 | done | Tested: Q-01, Q-02, Q-04 |
@@ -352,6 +355,15 @@ Bifora `34fc4f7..c52da7f`, read on 2026-12-22.
 | Security: no git command runs in a repository whose own configuration, or that of a submodule, makes git run commands, until the user accepts them; Go to File, the searches, Copy as Context and Clean Up Build Folders do without git there (`ca21c14`, `93a93f6`) | 17 G-81 | done | `GitTrust.cs`. Go to File and Copy as Context started git on their own: now they go through the same check. Tested |
 | Security: the folder of the ssh connections in `/tmp` must be this user's alone (`ca21c14`) | — | n/a | Trifora has no such folder: SSH.NET keeps its connections in the process, and passwords never go through a script |
 | Glossary, specification, manual, version, appcast (`9654dae`, `b3a66cc`, `990cebd`, `c52da7f`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.8.3 (wave 18)
+
+Bifora `c52da7f..d5d674d`, read on 2026-12-22.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| The locations dropdown and the star have two colours of the theme, and Settings → Appearance → Header chooses how they are told from the tabs: Plain, Soft colours (at first), Full colours, Separate area, Tabs joined to the path, Star in the path bar (`1f898e7`) | 12l4 TH-10 – TH-13 | done | `PaneView.Header.cs`. The same six looks and colours. With the System theme, whose path bar is a line, joined tabs give that bar the background of the lists (see DECISIONS.md). TH-13: no quick view in Trifora. Tested; every look seen in light and dark |
+| Specification, manual, version, appcast (`1f898e7`, `a73dd8d`, `4f54d06`, `d5d674d`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

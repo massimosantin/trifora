@@ -346,6 +346,7 @@ public sealed class AppearanceSettings : DockPanel
     private static readonly string[] Modes = ["system", "light", "dark"];
     private ComboBox? _themes;
     private ComboBox? _mode;
+    private ComboBox? _header;
     private Button? _rename;
     private Button? _delete;
     private List<string?> _themeIds = [];
@@ -400,6 +401,17 @@ public sealed class AppearanceSettings : DockPanel
             (null, ThemeNote()),
             (L("Anteprima:"), Preview(190)),
         };
+        _header = new ComboBox { ItemsSource = Enum.GetValues<HeaderStyle>().Select(HeaderTitle).ToList(), MinWidth = 220 };
+        ToolTip.SetTip(_header, L("Come si distinguono dalle schede il menu dei luoghi e la stella dei segnalibri. I loro colori si scelgono nella pagina Colori."));
+        _header.SelectionChanged += (_, _) =>
+        {
+            if (!_filling && _header.SelectedIndex >= 0)
+            {
+                Settings.HeaderStyle = (HeaderStyle)_header.SelectedIndex;
+                Applied();
+            }
+        };
+        rows.Add((L("Intestazione:"), _header));
         if (Workspace.HasCloudStates)
         {
             rows.Add((L("Cloud:"), CloudBox()));
@@ -424,12 +436,13 @@ public sealed class AppearanceSettings : DockPanel
 
     private void RefreshThemePage()
     {
-        if (_themes is null || _mode is null)
+        if (_themes is null || _mode is null || _header is null)
         {
             return;
         }
         _filling = true;
         _mode.SelectedIndex = Settings.Appearance switch { "light" => 1, "dark" => 2, _ => 0 };
+        _header.SelectedIndex = (int)Settings.HeaderStyle;
         // The ready-made themes, a line, the user's.
         var items = new List<object>();
         _themeIds = [];
@@ -850,6 +863,16 @@ public sealed class AppearanceSettings : DockPanel
 
     // Names
 
+    private static string HeaderTitle(HeaderStyle style) => style switch
+    {
+        HeaderStyle.Plain => L("Normale"),
+        HeaderStyle.Soft => L("Colori tenui"),
+        HeaderStyle.Full => L("Colori pieni"),
+        HeaderStyle.Zone => L("Zona a parte"),
+        HeaderStyle.Attached => L("Schede unite al percorso"),
+        _ => L("Stella nella barra del percorso"),
+    };
+
     private static string GroupTitle(ThemeRoleGroup group) => group switch
     {
         ThemeRoleGroup.Panels => L("Pannelli"),
@@ -875,6 +898,8 @@ public sealed class AppearanceSettings : DockPanel
         ThemeRole.HeaderActive => L("Pannello attivo"),
         ThemeRole.HeaderInactive => L("Pannello inattivo"),
         ThemeRole.HeaderText => L("Testo del pannello attivo"),
+        ThemeRole.Locations => L("Menu dei luoghi"),
+        ThemeRole.Bookmarks => L("Segnalibri"),
         ThemeRole.GitStaged => L("Nello stage"),
         ThemeRole.GitUnstaged => L("Non nello stage"),
         ThemeRole.GitConflict => L("In conflitto"),

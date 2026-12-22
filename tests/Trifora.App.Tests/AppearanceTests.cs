@@ -13,7 +13,7 @@ using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
-/// <summary>Bifora's TESTING.md, 12l4. Themes and fonts (TH-01 – TH-09), on Settings → Appearance and its four pages.</summary>
+/// <summary>Bifora's TESTING.md, 12l4. Themes and fonts (TH-01 – TH-09; TH-10 – TH-13 are in HeaderStyleTests), on Settings → Appearance and its four pages.</summary>
 public class AppearanceTests
 {
     private sealed class Host : IDisposable

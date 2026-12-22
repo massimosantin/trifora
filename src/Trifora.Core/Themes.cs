@@ -13,6 +13,8 @@ public enum ThemeRole
     PanelBackground, Text, Folder, Dimmed, Marked, Secret, BrokenLink, Cursor, CursorInactive, Recent,
     // The bar above each list.
     HeaderActive, HeaderInactive, HeaderText,
+    // The locations dropdown and the star, apart from the tabs.
+    Locations, Bookmarks,
     // The Git column.
     GitStaged, GitUnstaged, GitConflict,
     // The command line and its output.
@@ -42,7 +44,7 @@ public static class ThemeRoles
     public static ThemeRoleGroup Group(this ThemeRole role) => role switch
     {
         <= ThemeRole.Recent => ThemeRoleGroup.Panels,
-        <= ThemeRole.HeaderText => ThemeRoleGroup.Header,
+        <= ThemeRole.Bookmarks => ThemeRoleGroup.Header,
         <= ThemeRole.GitConflict => ThemeRoleGroup.Git,
         <= ThemeRole.OutputCommand => ThemeRoleGroup.CommandLine,
         <= ThemeRole.ViewerText => ThemeRoleGroup.Viewer,
@@ -170,6 +172,7 @@ public sealed record Theme
         [ThemeRole.BrokenLink] = C("#FF5555"),
         [ThemeRole.Cursor] = C("#00AAAAB3"), [ThemeRole.CursorInactive] = C("#00AAAA4D"), [ThemeRole.Recent] = C("#AAAA0040"),
         [ThemeRole.HeaderActive] = C("#00AAAA"), [ThemeRole.HeaderInactive] = C("#000060"), [ThemeRole.HeaderText] = C("#000000"),
+        [ThemeRole.Locations] = C("#00AAAA"), [ThemeRole.Bookmarks] = C("#AAAA00"),
         [ThemeRole.GitStaged] = C("#55FF55"), [ThemeRole.GitUnstaged] = C("#FFFF55"), [ThemeRole.GitConflict] = C("#FF5555"),
         [ThemeRole.CommandBackground] = C("#000000"), [ThemeRole.CommandText] = C("#AAAAAA"),
         [ThemeRole.OutputBackground] = C("#000000"), [ThemeRole.OutputText] = C("#AAAAAA"), [ThemeRole.OutputCommand] = C("#FFFF55"),
@@ -194,6 +197,7 @@ public sealed record Theme
                 [ThemeRole.BrokenLink] = C(orange),
                 [ThemeRole.Cursor] = Both("#268BD247", "#268BD259"), [ThemeRole.CursorInactive] = Both("#93A1A133", "#586E7540"), [ThemeRole.Recent] = C("#B5890033"),
                 [ThemeRole.HeaderActive] = C(blue), [ThemeRole.HeaderInactive] = Both("#EEE8D5", "#073642"), [ThemeRole.HeaderText] = Both("#FDF6E3", "#FDF6E3"),
+                [ThemeRole.Locations] = C(violet), [ThemeRole.Bookmarks] = C(yellow),
                 [ThemeRole.GitStaged] = C(green), [ThemeRole.GitUnstaged] = C(yellow), [ThemeRole.GitConflict] = C(red),
                 [ThemeRole.CommandBackground] = Both("#EEE8D5", "#073642"), [ThemeRole.CommandText] = Both("#586E75", "#93A1A1"),
                 [ThemeRole.OutputBackground] = Both("#FDF6E3", "#002B36"), [ThemeRole.OutputText] = Both("#657B83", "#839496"), [ThemeRole.OutputCommand] = C(blue),
@@ -214,6 +218,7 @@ public sealed record Theme
         [ThemeRole.BrokenLink] = Both("#CC5500", "#FFAA00"),
         [ThemeRole.Cursor] = Both("#0000FF40", "#FFFF0059"), [ThemeRole.CursorInactive] = Both("#00000026", "#FFFFFF33"), [ThemeRole.Recent] = Both("#FFCC0059", "#AA880066"),
         [ThemeRole.HeaderActive] = Both("#0000CC", "#FFFF00"), [ThemeRole.HeaderInactive] = Both("#DDDDDD", "#333333"), [ThemeRole.HeaderText] = Both("#FFFFFF", "#000000"),
+        [ThemeRole.Locations] = Both("#8800AA", "#FF77FF"), [ThemeRole.Bookmarks] = Both("#AA5500", "#FFAA00"),
         [ThemeRole.GitStaged] = Both("#007700", "#55FF55"), [ThemeRole.GitUnstaged] = Both("#AA5500", "#FFAA00"), [ThemeRole.GitConflict] = Both("#CC0000", "#FF5555"),
         [ThemeRole.CommandBackground] = Both("#FFFFFF", "#000000"), [ThemeRole.CommandText] = Both("#000000", "#FFFFFF"),
         [ThemeRole.OutputBackground] = Both("#FFFFFF", "#000000"), [ThemeRole.OutputText] = Both("#000000", "#FFFFFF"), [ThemeRole.OutputCommand] = Both("#0000CC", "#FFFF00"),

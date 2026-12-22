@@ -58,6 +58,19 @@ public sealed class Palette
 
     public IBrush Brush(ThemeRole role) => Cached(role.Key(), () => Color(role));
 
+    /// <summary>A text readable on a light wash of the colour of <paramref name="role"/>: that colour, towards black or white.</summary>
+    public Color TextOn(ThemeRole role)
+    {
+        var tint = Color(role);
+        var end = _dark ? 255 : 0;
+        byte Mix(byte value) => (byte)Math.Round(value * 0.45 + end * 0.55);
+        return Avalonia.Media.Color.FromRgb(Mix(tint.R), Mix(tint.G), Mix(tint.B));
+    }
+
+    /// <summary>Black or white, whichever reads better on <paramref name="fill"/>.</summary>
+    public static Color Contrasting(Color fill) =>
+        (0.299 * fill.R + 0.587 * fill.G + 0.114 * fill.B) / 255 > 0.55 ? Avalonia.Media.Color.FromArgb(0xCC, 0, 0, 0) : Colors.White;
+
     /// <summary>The colour a theme rule gives a name, or null.</summary>
     public IBrush? FileBrush(string name, bool isDirectory)
     {
@@ -104,6 +117,9 @@ public sealed class Palette
             ThemeRole.HeaderActive => accent,
             ThemeRole.HeaderInactive => Pick(0xFFE3E3E6, 0xFF3A3A3C),
             ThemeRole.HeaderText => Pick(0xFFFFFFFF, 0xFFFFFFFF),
+            // As Bifora: the indigo and the yellow of macOS.
+            ThemeRole.Locations => Pick(0xFF5856D6, 0xFF5E5CE6),
+            ThemeRole.Bookmarks => Pick(0xFFFFCC00, 0xFFFFD60A),
             ThemeRole.CommandBackground => Pick(0xFFFFFFFF, 0xFF262626),
             ThemeRole.CommandText or ThemeRole.OutputText or ThemeRole.ViewerText => Pick(0xFF1D1D1F, 0xFFE0E0E0),
             ThemeRole.OutputBackground or ThemeRole.ViewerBackground => Pick(0xFFF7F7F7, 0xFF1A1A1A),

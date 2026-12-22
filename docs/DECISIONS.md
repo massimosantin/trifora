@@ -172,7 +172,10 @@ Shift+↓, which marks too.
   bar with Mica and tabs and over a command bar as File Explorer's.) The
   active panel is told by a line of the accent under its path, the other's
   path dimmed, where Bifora has a coloured bar; a theme that gives the bar
-  its own colour keeps it, since that colour is part of the theme. The row
+  its own colour keeps it, since that colour is part of the theme. With the
+  header's look "Tabs joined to the path" the bar needs a colour for the
+  selected tab to join: without one of the theme's it has that of the file
+  lists, and keeps the line. The row
   under the cursor has rounded corners and, in the active panel, a bar of
   its colour on the left instead of a frame, in every theme. The function
   keys are flat, as the toolbar's buttons. On Windows 11 the font is Segoe
