@@ -1,6 +1,3 @@
-using System.Diagnostics;
-using System.Text;
-
 namespace Trifora.Core;
 
 /// <summary>The files Go to File looks among: those git knows in a repository, else those under a folder.</summary>
@@ -29,69 +26,25 @@ public static class ProjectFiles
         return found;
     }
 
-    /// <summary>The git of this computer; on macOS not the stand-in of /usr/bin, which offers to install the developer tools.</summary>
-    public static string? GitExecutable()
-    {
-        var locator = ProgramLocator.ForThisComputer();
-        if (Hosts.Current != HostSystem.MacOS)
-        {
-            return locator.OnPath("git");
-        }
-        foreach (var candidate in new[] { "/opt/homebrew/bin/git", "/usr/local/bin/git" })
-        {
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-        return File.Exists("/Library/Developer/CommandLineTools/usr/bin/git") || Directory.Exists("/Applications/Xcode.app") ? "/usr/bin/git" : null;
-    }
-
+    /// <summary>Through <see cref="Git.Run"/>, which refuses a repository that is not trusted; null when git cannot say.</summary>
     private static List<string>? GitFiles(string root, CancellationToken cancel)
     {
-        if (GitExecutable() is not { } git)
-        {
-            return null;
-        }
+        var cancellation = new GitCancellation();
+        using var registration = cancel.Register(cancellation.Cancel);
         try
         {
-            var info = new ProcessStartInfo(git)
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-                CreateNoWindow = true,
-                StandardOutputEncoding = Encoding.UTF8,
-            };
-            foreach (var argument in new[] { "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard" })
-            {
-                info.ArgumentList.Add(argument);
-            }
-            using var process = Process.Start(info);
-            if (process is null)
-            {
-                return null;
-            }
-            process.StandardInput.Close();
-            _ = process.StandardError.ReadToEndAsync(cancel);
-            var output = process.StandardOutput.ReadToEndAsync(cancel);
-            if (!process.WaitForExit(15_000) || cancel.IsCancellationRequested)
-            {
-                process.Kill(entireProcessTree: true);
-                return null;
-            }
-            if (process.ExitCode != 0)
+            var result = Git.Run(["ls-files", "-z", "--cached", "--others", "--exclude-standard"], root, timeout: TimeSpan.FromSeconds(15), cancellation: cancellation);
+            if (result.Status != 0)
             {
                 return null;
             }
             var separator = Path.DirectorySeparatorChar;
-            return output.Result.Split('\0', StringSplitOptions.RemoveEmptyEntries)
+            return result.Text.Split('\0', StringSplitOptions.RemoveEmptyEntries)
                 .Select(p => separator == '/' ? p : p.Replace('/', separator))
                 .Distinct(StringComparer.Ordinal)
                 .ToList();
         }
-        catch (Exception e) when (e is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or OperationCanceledException)
+        catch (GitException)
         {
             return null;
         }

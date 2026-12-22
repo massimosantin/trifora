@@ -18,6 +18,7 @@ namespace Trifora.App.Model;
 public sealed class GitRepositoryMonitor : IDisposable
 {
     private readonly Action<Action> _post;
+    private readonly Func<string, IReadOnlyList<string>, Task<bool>> _asksTrust;
     private readonly Lock _lock = new();
     private readonly List<FileSystemWatcher> _watchers = [];
     private readonly Timer _timer;
@@ -33,11 +34,13 @@ public sealed class GitRepositoryMonitor : IDisposable
     /// <summary>The wait after a change, so that a burst of them is read once.</summary>
     internal static TimeSpan Settle { get; set; } = TimeSpan.FromMilliseconds(250);
 
-    internal GitRepositoryMonitor(GitLocation location, Action<Action> post)
+    /// <param name="asksTrust">Asks, on the UI thread, whether to accept the commands of the configuration of the repository at this root.</param>
+    internal GitRepositoryMonitor(GitLocation location, Action<Action> post, Func<string, IReadOnlyList<string>, Task<bool>> asksTrust)
     {
         Root = location.Root;
         Location = location;
         _post = post;
+        _asksTrust = asksTrust;
         _timer = new Timer(_ => Run());
         Watch(Root);
         // The index and HEAD of a linked working tree are kept elsewhere.
@@ -141,17 +144,35 @@ public sealed class GitRepositoryMonitor : IDisposable
             _running = true;
         }
         var watch = Stopwatch.StartNew();
-        GitStatus? status;
+        GitStatus? status = null;
+        IReadOnlyList<string>? untrusted = null;
         try
         {
             status = Git.Status(Root);
         }
+        catch (GitException e) when (e.Kind == GitErrorKind.Untrusted)
+        {
+            untrusted = e.Settings;
+        }
         catch (Exception e) when (e is GitException or IOException or InvalidOperationException)
         {
-            status = null;
+            // No state, then.
         }
         var duration = watch.Elapsed;
-        _post(() => Finished(status, duration));
+        _post(() => _ = Answered(status, untrusted, duration));
+    }
+
+    private async Task Answered(GitStatus? status, IReadOnlyList<string>? untrusted, TimeSpan duration)
+    {
+        // Still running during the question: a second one cannot open.
+        if (untrusted is not null && await _asksTrust(Root, untrusted))
+        {
+            lock (_lock)
+            {
+                _stale = true;
+            }
+        }
+        Finished(status, duration);
     }
 
     private void Finished(GitStatus? status, TimeSpan duration)

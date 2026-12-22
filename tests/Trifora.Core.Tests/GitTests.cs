@@ -46,7 +46,7 @@ internal static class GitTesting
     /// <summary>Runs git as a person would, asserting it succeeds.</summary>
     public static string Run(string directory, params string[] arguments)
     {
-        var result = Git.Run([.. Neutral, .. arguments], directory);
+        var result = Git.Launch([.. Neutral, .. arguments], directory);
         Assert.True(result.Status == 0, "git " + string.Join(' ', arguments) + ": " + result.Errors);
         return result.Text;
     }

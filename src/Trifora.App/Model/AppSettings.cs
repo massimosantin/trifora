@@ -140,6 +140,8 @@ public sealed class AppSettings
     /// <remarks>Saved under the name it had when it was only the state in the panels.</remarks>
     [JsonPropertyName("ShowsGitStatus")]
     public bool ShowsGit { get; set; }
+    /// <summary>The repositories whose configuration runs commands and that the user trusted: root → the settings accepted, one a line. Other settings ask again.</summary>
+    public Dictionary<string, string> TrustedGitRepositories { get; set; } = [];
     public bool HighlightsRecentChanges { get; set; }
     public double RecentChangesPeriodMinutes { get; set; } = 15;
     public DateTime? RecentChangesMark { get; set; }

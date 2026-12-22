@@ -1419,3 +1419,8 @@
 "Le modifiche di %@ vengono tolte dalla cartella e conservate: si riprendono dal menu Stash. Le altre restano dove sono. Descrizione (facoltativa):" = "The changes of %@ are taken out of the folder and kept: take them back from the Stash menu. The others stay where they are. Description (optional):";
 "Mostra gli autori delle righe (blame)" = "Show Authors of the Lines (Blame)";
 "Apri sul sito del remote" = "Open on the Remote's Website";
+"Il repository «%@» fa eseguire dei comandi" = "The repository “%@” runs commands";
+"La cartella %@ non è solo tua: Bifora non vi apre connessioni ssh." = "The folder %@ is not yours alone: Bifora opens no ssh connections in it.";
+"La sua configurazione fa eseguire a git questi comandi, alcuni anche solo per leggerne lo stato:\n\n%@\n\nSe il repository non viene da una fonte di cui ti fidi, chi l'ha preparato può usarli per eseguire programmi sul tuo Mac. Senza fiducia, Bifora non usa git in questo repository." = "Its configuration makes git run these commands, some of them even just to read its state:\n\n%@\n\nIf the repository does not come from a source you trust, whoever prepared it can use them to run programs on your Mac. Without trust, Bifora does not use git in this repository.";
+"Fidati e usa git" = "Trust and Use Git";
+"La configurazione del repository «%@» fa eseguire dei comandi e non è stata accettata: git non è stato eseguito." = "The configuration of the repository “%@” runs commands and was not accepted: git was not run.";

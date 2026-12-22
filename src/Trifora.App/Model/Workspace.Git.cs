@@ -91,6 +91,10 @@ public sealed partial class Workspace
     /// <summary>Follows both panels; called once by the constructor.</summary>
     private void StartGit()
     {
+        foreach (var (root, settings) in Settings.TrustedGitRepositories)
+        {
+            Git.Trust(root, settings);
+        }
         Left.Changed += () => TrackGit(Left);
         Right.Changed += () => TrackGit(Right);
         StartRecentChanges();
@@ -134,12 +138,40 @@ public sealed partial class Workspace
     {
         if (!_monitors.TryGetValue(location.Root, out var monitor))
         {
-            monitor = new GitRepositoryMonitor(location, _post);
+            monitor = new GitRepositoryMonitor(location, _post, AsksTrust);
             monitor.Changed += () => MonitorChanged(monitor);
             _monitors[location.Root] = monitor;
         }
         monitor.Users++;
         return monitor;
+    }
+
+    /// <summary>The settings the user did not accept, by root: not asked again until Trifora restarts or they change.</summary>
+    private readonly Dictionary<string, string> _refusedGit = new(StringComparer.Ordinal);
+
+    /// <summary>Asks whether to accept the commands of a repository's configuration, once for the same settings.</summary>
+    private async Task<bool> AsksTrust(string root, IReadOnlyList<string> risky)
+    {
+        const int shown = 12;
+        var settings = string.Join('\n', risky);
+        if (_refusedGit.GetValueOrDefault(root) == settings)
+        {
+            return false;
+        }
+        var lines = risky.Take(shown).Select(line => line.Length > 200 ? line[..200] + "…" : line);
+        // It opens on its own, maybe while the user types: destructive, so that Return does not confirm it.
+        if (!await _dialogs.Confirm(L("Il repository «%@» fa eseguire dei comandi", Paths.LastComponent(root)),
+            L("La sua configurazione fa eseguire a git questi comandi, alcuni anche solo per leggerne lo stato:\n\n%@\n\nSe il repository non viene da una fonte di cui ti fidi, chi l'ha preparato può usarli per eseguire programmi sul tuo computer. Senza fiducia, Trifora non usa git in questo repository.",
+                string.Join('\n', risky.Count > shown ? lines.Append("…") : lines)),
+            L("Fidati e usa git"), destructive: true))
+        {
+            _refusedGit[root] = settings;
+            return false;
+        }
+        Settings.TrustedGitRepositories[root] = settings;
+        SaveSettings();
+        Git.Trust(root, settings);
+        return true;
     }
 
     /// <summary>How many repositories are followed now: one per repository a panel or a window shows.</summary>

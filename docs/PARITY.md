@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `34fc4f7` (after 0.8.1, 2026-12-17). When a feature lands in
+**Reference:** Bifora `c52da7f` (after 0.8.2, 2026-12-22). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -72,6 +72,10 @@ Decided on 2026-11-29:
 - **Wave 16, done (2026-12-18):** Bifora from `1a0358e` to `34fc4f7`
   (0.8.1), as listed in "Bifora 0.8.1" below.
   Tested on macOS and Windows; the Linux VM has no git.
+- **Wave 17, done (2026-12-22):** Bifora from `34fc4f7` to `c52da7f`
+  (0.8.2), as listed in "Bifora 0.8.2" below.
+  Tested on macOS, Windows and Linux; the Linux VM has no git, so its git
+  tests are skipped there.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
   macOS's Help menu (H-06).
@@ -338,6 +342,16 @@ Bifora `1a0358e..34fc4f7`, read on 2026-12-18.
 | Open on the Remote's Website: a file, a folder or a commit, on GitHub, GitLab, Bitbucket or Gitea, never with the credentials of the remote's address (`791e311`) | 17 G-78, G-79, 12t RM-08 | done | For a commit, in the right click of the history window. Tested |
 | Stash Chosen Files, in the Stash list and in the right click (`791e311`) | 17 G-80, 12t RM-01 | done | Tested |
 | Glossary, specification, manual, version, appcast (`9571771`, `ce61fb5`, `34fc4f7`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.8.2 (wave 17)
+
+Bifora `34fc4f7..c52da7f`, read on 2026-12-22.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| Security: no git command runs in a repository whose own configuration, or that of a submodule, makes git run commands, until the user accepts them; Go to File, the searches, Copy as Context and Clean Up Build Folders do without git there (`ca21c14`, `93a93f6`) | 17 G-81 | done | `GitTrust.cs`. Go to File and Copy as Context started git on their own: now they go through the same check. Tested |
+| Security: the folder of the ssh connections in `/tmp` must be this user's alone (`ca21c14`) | — | n/a | Trifora has no such folder: SSH.NET keeps its connections in the process, and passwords never go through a script |
+| Glossary, specification, manual, version, appcast (`9654dae`, `b3a66cc`, `990cebd`, `c52da7f`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

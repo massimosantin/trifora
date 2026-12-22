@@ -173,6 +173,10 @@ those of the system Trifora runs on.
   files; tags; add and remove remotes; list and make worktrees. A merge or a
   rebase that stopped is continued or aborted. A file, a folder or a commit
   opens on the website of the remote (GitHub, GitLab, Bitbucket, Gitea).
+- **Repositories you did not make.** The settings inside a repository, for
+  example one from a zip, can make git run commands, even just to read its
+  state. Trifora lists them and asks before using git there; without a yes it
+  does not.
 - **History, branches and conflicts.** The history of the repository, of a
   folder or of a file opens in a window (Alt+Shift+L): Enter opens a commit
   as a folder, its files as they were, and Alt+F3 shows what it changed; a

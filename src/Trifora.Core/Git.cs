@@ -225,7 +225,13 @@ public sealed record GitReport(string Command, string Output, bool Succeeded);
 /// <param name="GitDirectory">Where git keeps the index and HEAD of this working tree.</param>
 public sealed record GitLocation(string Root, string Prefix, string GitDirectory);
 
-public enum GitErrorKind { Unavailable, Failed, Cancelled }
+public enum GitErrorKind
+{
+    Unavailable, Failed, Cancelled,
+
+    /// <summary>The repository's configuration runs commands the user has not accepted: git was not run.</summary>
+    Untrusted,
+}
 
 public sealed class GitException : Exception
 {
@@ -245,7 +251,19 @@ public sealed class GitException : Exception
         Said = message;
     }
 
+    /// <summary>The configuration of the repository at <paramref name="root"/> makes git run the commands of <paramref name="settings"/>, not accepted.</summary>
+    internal GitException(string root, IReadOnlyList<string> settings)
+        : base(L("La configurazione del repository «%@» fa eseguire dei comandi e non è stata accettata: git non è stato eseguito.", Paths.LastComponent(root)))
+    {
+        Kind = GitErrorKind.Untrusted;
+        Said = "";
+        Settings = settings;
+    }
+
     public GitErrorKind Kind { get; }
+
+    /// <summary>The settings that run commands, for <see cref="GitErrorKind.Untrusted"/>.</summary>
+    public IReadOnlyList<string> Settings { get; } = [];
 
     /// <summary>What git said, for <see cref="GitErrorKind.Failed"/>.</summary>
     public string Said { get; }
@@ -407,7 +425,7 @@ public static class GitIgnore
 /// written with <c>/</c>, as git writes them; <see cref="FullPath"/> turns
 /// them into paths of the system.
 /// </remarks>
-public static class Git
+public static partial class Git
 {
     private static readonly Lazy<string?> FoundExecutable = new(() => FindExecutable());
 
@@ -633,9 +651,24 @@ public static class Git
     /// <summary>Longest the export of a commit may take.</summary>
     internal static readonly TimeSpan ExportTimeout = TimeSpan.FromSeconds(600);
 
-    /// <summary>Runs git in <paramref name="directory"/> and waits for it to end. <paramref name="input"/> is what git reads from its standard input.</summary>
+    /// <summary>
+    /// Runs git in <paramref name="directory"/> and waits for it to end.
+    /// <paramref name="input"/> is what git reads from its standard input.
+    /// Throws <see cref="GitErrorKind.Untrusted"/>, without running it, for a
+    /// repository that would run commands of its own.
+    /// </summary>
     internal static ToolResult Run(
         IReadOnlyList<string> arguments, string directory, byte[]? input = null, TimeSpan? timeout = null, GitCancellation? cancellation = null)
+    {
+        RequireTrust(directory);
+        return Launch(arguments, directory, input, timeout, cancellation);
+    }
+
+    /// <summary>The same without the check: only for the check itself.</summary>
+    /// <param name="lazyFetch">Whether a partial clone may fetch what is missing.</param>
+    internal static ToolResult Launch(
+        IReadOnlyList<string> arguments, string directory, byte[]? input = null, TimeSpan? timeout = null, GitCancellation? cancellation = null,
+        bool lazyFetch = true)
     {
         var executable = Executable ?? throw new GitException(GitErrorKind.Unavailable);
         var start = new ProcessStartInfo(executable)
@@ -647,8 +680,9 @@ public static class Git
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        // Names as they are, never quoted with octal escapes.
-        foreach (var argument in (string[])["-C", directory, "-c", "core.quotepath=off"])
+        // Names as they are, never quoted with octal escapes; and a diff would
+        // write the index, and run the hook for that.
+        foreach (var argument in (string[])["-C", directory, "-c", "core.quotepath=off", "-c", "diff.autoRefreshIndex=false"])
         {
             start.ArgumentList.Add(argument);
         }
@@ -664,6 +698,10 @@ public static class Git
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         start.Environment["GIT_EDITOR"] = "true";
         start.Environment["GIT_MERGE_AUTOEDIT"] = "no";
+        if (!lazyFetch)
+        {
+            start.Environment["GIT_NO_LAZY_FETCH"] = "1";
+        }
         foreach (var name in (string[])["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"])
         {
             start.Environment.Remove(name);
@@ -941,7 +979,8 @@ public static class Git
 
     /// <summary>
     /// True when git keeps files inside <paramref name="folder"/>: then it is
-    /// not only made by a tool, and Clean Up leaves it alone. Bifora's
+    /// not only made by a tool, and Clean Up leaves it alone; so it does in a
+    /// repository that is not trusted, where git cannot be asked. Bifora's
     /// <c>BuildFolders.holdsTrackedFiles</c>.
     /// </summary>
     public static bool HoldsTrackedFiles(string folder)
@@ -956,9 +995,9 @@ public static class Git
             var result = Run(["--literal-pathspecs", "ls-files", "--cached", "-z", "--", relative], root);
             return result.Status == 0 && result.Output.Length > 0;
         }
-        catch (GitException)
+        catch (GitException e)
         {
-            return false;
+            return e.Kind == GitErrorKind.Untrusted;
         }
     }
 

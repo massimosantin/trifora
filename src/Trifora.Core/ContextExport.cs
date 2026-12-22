@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace Trifora.Core;
@@ -245,10 +244,6 @@ public static class ContextExport
 /// The little of git that Copy as Context and Launch Agent Here need: the top
 /// of a repository and the files git sees in a folder.
 /// </summary>
-/// <remarks>
-/// A plain <c>git</c> call, kept here while Bifora's <c>Git.swift</c> is ported
-/// on its own: once Trifora has its Git core, these two can call it instead.
-/// </remarks>
 public static class ContextGit
 {
     /// <summary>The top of the working tree <paramref name="folder"/> is in: the nearest folder above with a <c>.git</c> (a folder, or a file in a worktree).</summary>
@@ -280,44 +275,15 @@ public static class ContextGit
         {
             return null;
         }
-        var pathspec = Paths.Same(real, realRoot) ? "." : ContextExport.RelativePath(real, realRoot);
-        var info = new ProcessStartInfo("git")
-        {
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            RedirectStandardInput = true,
-            WorkingDirectory = root,
-            CreateNoWindow = true,
-        };
-        foreach (var argument in new[] { "--literal-pathspecs", "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", pathspec })
-        {
-            info.ArgumentList.Add(argument);
-        }
-        info.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         try
         {
-            using var process = Process.Start(info);
-            if (process is null)
-            {
-                return null;
-            }
-            process.StandardInput.Close();
-            var errors = process.StandardError.ReadToEndAsync();
-            var output = process.StandardOutput.ReadToEnd();
-            process.WaitForExit();
-            _ = errors.Result;
-            if (process.ExitCode != 0)
-            {
-                return null;
-            }
-            // A file deleted but not yet committed is still in the index.
-            return output.Split('\0', StringSplitOptions.RemoveEmptyEntries)
-                .Select(p => Path.Combine(root, p.Replace('/', Path.DirectorySeparatorChar)))
+            // Not the folders: a submodule is listed as one.
+            return Git.ListFiles(real, realRoot)
+                .Select(p => Path.Combine(root, Path.GetRelativePath(realRoot, p)))
                 .Where(File.Exists)
                 .ToList();
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        catch (GitException)
         {
             return null;
         }
