@@ -1,6 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Trifora.App.Model;
 using Trifora.Core;
+using static Trifora.Core.Texts;
 
 namespace Trifora.App.Tests;
 
@@ -255,6 +256,42 @@ public class FileOperationTests
         await bench.Workspace.Execute(CommandId.NewFolder);
         Assert.True(Directory.Exists(bench.PathOf("left/a/b/c")));
         Assert.Equal("a", bench.Left.CursorItem?.Name);
+    }
+
+    [AvaloniaFact]
+    public async Task F07a_a_name_taken_is_refused_by_F7_and_a_folder_is_not_merged_by_shift_F6()
+    {
+        using var bench = new Bench(b =>
+        {
+            b.File("left/one/a.txt", "a");
+            b.File("left/two/b.txt", "b");
+            b.File("left/file.txt", "kept");
+        });
+        foreach (var taken in new[] { "one", "file.txt" })
+        {
+            bench.Dialogs.Errors.Clear();
+            bench.Dialogs.Texts.Enqueue(taken);
+            await bench.Workspace.Execute(CommandId.NewFolder);
+            Assert.Equal([L("«%@» esiste già", taken)], bench.Dialogs.Errors);
+        }
+        Assert.Equal("kept", File.ReadAllText(bench.PathOf("left/file.txt")));
+
+        bench.Dialogs.Errors.Clear();
+        bench.Left.SetCursor("one");
+        bench.Dialogs.Texts.Enqueue("two");
+        await bench.Workspace.Execute(CommandId.Rename);
+        Assert.Equal([L("«%@» esiste già", "two")], bench.Dialogs.Errors);
+        Assert.True(File.Exists(bench.PathOf("left/one/a.txt")));
+        Assert.False(File.Exists(bench.PathOf("left/two/a.txt")));
+
+        // Only the capitals change: the same folder, renamed.
+        bench.Dialogs.Errors.Clear();
+        bench.Left.SetCursor("one");
+        bench.Dialogs.Texts.Enqueue("ONE");
+        await bench.Workspace.Execute(CommandId.Rename);
+        Assert.Empty(bench.Dialogs.Errors);
+        Assert.Equal("ONE", bench.Left.CursorItem?.Name);
+        Assert.True(File.Exists(bench.PathOf("left/ONE/a.txt")));
     }
 
     [AvaloniaFact]

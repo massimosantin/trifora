@@ -852,6 +852,11 @@ public sealed partial class Workspace : IDisposable
             return;
         }
         var destination = Path.Combine(Path.GetDirectoryName(Paths.Standardize(item.Path))!, newName);
+        if (TransferPlan.MergesFolders(item.Path, destination))
+        {
+            await _dialogs.ShowError(L("«%@» esiste già", newName));
+            return;
+        }
         var summary = await Run(FileOperation.Move([new TransferPair(item.Path, destination)]), L("Rinomina in corso"), panel);
         if (summary is { Failures.Count: 0, Cancelled: false })
         {
@@ -877,6 +882,11 @@ public sealed partial class Workspace : IDisposable
         var expanded = Paths.ExpandTilde(typed);
         var absolute = Path.IsPathFullyQualified(expanded);
         var path = absolute ? expanded : Path.Combine(panel.Directory, expanded);
+        if (FileNode.Of(path) is not null)
+        {
+            await _dialogs.ShowError(L("«%@» esiste già", typed));
+            return;
+        }
         try
         {
             Directory.CreateDirectory(path);

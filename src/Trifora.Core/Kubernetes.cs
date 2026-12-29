@@ -529,7 +529,11 @@ public sealed class KubernetesConnection : IRemoteFileSystem, IRemoteCommands
         }
     }
 
-    public void MakeDirectory(string path) => Exec(["mkdir", "--", path]);
+    public void MakeDirectory(string path)
+    {
+        this.RefuseTaken(path);
+        Exec(["mkdir", "--", path]);
+    }
 
     public void Rename(IReadOnlyList<(string From, string To)> moves)
     {

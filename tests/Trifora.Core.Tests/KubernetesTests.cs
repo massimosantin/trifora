@@ -236,6 +236,7 @@ public class KubernetesTests
         var old = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Local);
         File.SetLastWriteTime(box.PathOf("up/it's.sh"), old);
         connection.MakeDirectory(srv + "/made");
+        Assert.Equal(L("«%@» esiste già.", "made"), Assert.Throws<RemoteException>(() => connection.MakeDirectory(srv + "/made")).Message);
         connection.Upload([box.PathOf("up")], srv + "/made");
         var uploaded = connection.List(srv + "/made/up").Single(e => e.Name == "it's.sh");
         Assert.Equal(("rwxr-xr-x", 10L), (uploaded.Permissions, uploaded.Size));

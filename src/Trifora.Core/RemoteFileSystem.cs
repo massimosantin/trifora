@@ -74,6 +74,16 @@ public static class RemoteFileSystemExtensions
         return found;
     }
 
+    /// <summary>Throws when something is already at <paramref name="path"/>: a server says only "Failure", and mkdir its own words.</summary>
+    internal static void RefuseTaken(this IRemoteFileSystem system, string path)
+    {
+        var name = RemoteTransfer.LastName(path);
+        if (system.List(path[..Math.Max(1, path.LastIndexOf('/'))]).Any(e => e.Name == name))
+        {
+            throw new RemoteException(RemoteException.Reason.Failed, Texts.L("«%@» esiste già.", name));
+        }
+    }
+
     /// <summary>Copies local files and folders into a folder of the server, keeping their dates.</summary>
     public static void Upload(this IRemoteFileSystem system, IReadOnlyList<string> paths, string directory, Action<string>? onItem = null)
     {

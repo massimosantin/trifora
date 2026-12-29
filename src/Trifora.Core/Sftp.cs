@@ -921,6 +921,7 @@ public sealed partial class SftpConnection : IRemoteFileSystem
 
     public void MakeDirectory(string path)
     {
+        this.RefuseTaken(path);
         if (UsesShell())
         {
             RunShell(ShellScript.MakeDirectory(path));

@@ -33,6 +33,20 @@ public class TransferPlanTests
     }
 
     [Fact]
+    public void Tells_a_merge_of_folders_from_a_rename()
+    {
+        using var box = new Sandbox();
+        var dir = box.Dir("one");
+        var file = box.File("a.txt");
+        Assert.True(TransferPlan.MergesFolders(dir, box.Dir("two")));
+        Assert.False(TransferPlan.MergesFolders(dir, box.PathOf("free")));
+        Assert.False(TransferPlan.MergesFolders(dir, file));
+        Assert.False(TransferPlan.MergesFolders(file, dir));
+        // Only the capitals change: the same folder.
+        Assert.False(TransferPlan.MergesFolders(dir, box.PathOf("ONE")));
+    }
+
+    [Fact]
     public void Rejects_same_location_and_self_nesting()
     {
         using var box = new Sandbox();

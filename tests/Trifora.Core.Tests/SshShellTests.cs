@@ -1,5 +1,6 @@
 using System.Text;
 using Trifora.TestSupport;
+using static Trifora.Core.Texts;
 
 namespace Trifora.Core.Tests;
 
@@ -142,6 +143,7 @@ public class SshShellServerTests
         Assert.True(server.Exists("remote/renamed.txt"));
         connection.MakeDirectory(remote + "/made");
         Assert.True(server.Exists("remote/made"));
+        Assert.Equal(L("«%@» esiste già.", "made"), Assert.Throws<RemoteException>(() => connection.MakeDirectory(remote + "/made")).Message);
         connection.Remove([(remote + "/sub", true), (remote + "/renamed.txt", false)], _ => { });
         Assert.False(server.Exists("remote/sub") || server.Exists("remote/renamed.txt"));
 

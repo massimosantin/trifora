@@ -5,7 +5,7 @@ The two apps share no code: they share the specification, Bifora's
 `TESTING.md`, referred to here by section title and test ID as they are
 written there (IDs repeat across sections, so always give both).
 
-**Reference:** Bifora `d5d674d` (after 0.8.3, 2026-12-22). When a feature lands in
+**Reference:** Bifora `b9ead02` (after 0.8.4, 2026-12-28). When a feature lands in
 Bifora, add or update its row with the new commit.
 
 **Status:** done · partial · todo · later (outside the current wave) ·
@@ -78,6 +78,8 @@ Decided on 2026-11-29:
   tests are skipped there.
 - **Wave 18, done (2026-12-22):** Bifora from `c52da7f` to `d5d674d`
   (0.8.3), as listed in "Bifora 0.8.3" below.
+- **Wave 19, done (2026-12-29):** Bifora from `d5d674d` to `b9ead02`
+  (0.8.4), as listed in "Bifora 0.8.4" below.
   Tested on macOS and Linux; not on Windows yet.
 - **n/a for now:** Spotlight, Finder tags, the Dock menu, Quick Look,
   Keychain, Sparkle (Trifora updates with Velopack), the search field of
@@ -95,7 +97,7 @@ and Linux (see the notes).
 | 2. Navigation | N-01 – N-06, N-08 – N-13 | done | Tested: N-02, N-03, N-05, N-09, N-10, N-11, N-12. N-07 (app bundles), N-14 – N-17 (Dock, Finder, new window): n/a |
 | 3. Marking files | M-01 – M-07 | done | Tested: all. Ctrl+click on Windows and Linux |
 | 4. Sorting and hidden files | V-01 – V-09 | done | Tested: V-01 – V-03, V-05 – V-08. V-09: in an archive the extra columns stay empty; the history of Git opens in a window (see DECISIONS.md) |
-| 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 opens Trifora's viewer |
+| 5. File operations | F-01 – F-12, F-14 – F-21 | partial | Tested: F-01 – F-07a, F-09, F-10. F-18a, F-18b done. F-20: no extended attributes, ACLs or flags (see DECISIONS.md). F-13 (Quick Look): n/a; F3 opens Trifora's viewer |
 | 6. Tabs and saved state | T-01 – T-10 | done | Tested: T-01 – T-06 (T-01 with the + after the tabs too, as in Bifora, since 2026-12-11), reordering. T-09, T-10 by mouse only |
 | 7. Locations dropdown | D-01 – D-08 | done | Volumes with free space, favourites, cloud drives and the network of each system (wave 4). Tested: D-01, D-04, D-06, D-08; D-07 (logging in to a real server) by hand |
 | 8. Command line | C-01 – C-15 | done | Tested: C-01, C-03 – C-07, C-09. PowerShell on Windows; C-11 opens the terminal of the settings |
@@ -364,6 +366,17 @@ Bifora `c52da7f..d5d674d`, read on 2026-12-22.
 | --- | --- | --- | --- |
 | The locations dropdown and the star have two colours of the theme, and Settings → Appearance → Header chooses how they are told from the tabs: Plain, Soft colours (at first), Full colours, Separate area, Tabs joined to the path, Star in the path bar (`1f898e7`) | 12l4 TH-10 – TH-13 | done | `PaneView.Header.cs`. The same six looks and colours. With the System theme, whose path bar is a line, joined tabs give that bar the background of the lists (see DECISIONS.md). TH-13: no quick view in Trifora. Tested; every look seen in light and dark |
 | Specification, manual, version, appcast (`1f898e7`, `a73dd8d`, `4f54d06`, `d5d674d`) | — | n/a | Documentation of Bifora's |
+
+## Bifora 0.8.4 (wave 19)
+
+Bifora `d5d674d..b9ead02`, read on 2026-12-29.
+
+| Bifora change | TESTING.md | In Trifora | How |
+| --- | --- | --- | --- |
+| New Folder with a name already taken says so, here and on servers, in containers and in pods (`63e6b64`) | 5 F-07a, SF-04 | done | Here it did nothing for a folder; elsewhere the server's or mkdir's own words came out. Tested, but for a real container |
+| Renaming a folder to the name of another no longer merges the two (`63e6b64`) | 5 F-07a | done | Trifora merged them too. Tested |
+| Renaming on an SFTP server to a name already taken no longer replaces the file there (`63e6b64`) | SF-04 | done | Trifora already refused it; now a test checks that the file stays as it was |
+| Specification, manual, version, appcast (`63e6b64`, `185be6d`, `31f5573`, `b9ead02`) | — | n/a | Documentation of Bifora's |
 
 ## Core, by file of BiforaCore
 

@@ -1,3 +1,5 @@
+using static Trifora.Core.Texts;
+
 namespace Trifora.Core.Tests;
 
 /// <summary>Bifora's <c>DockerTests</c>.</summary>
@@ -137,6 +139,7 @@ public class DockerContainerTests
             container.Rename([("/srv/app/up.txt", "/srv/app/renamed.txt")]);
             Assert.Throws<RemoteException>(() => container.Rename([("/srv/app/renamed.txt", "/srv/app/upfolder")]));
             container.MakeDirectory("/srv/app/made");
+            Assert.Equal(L("«%@» esiste già.", "made"), Assert.Throws<RemoteException>(() => container.MakeDirectory("/srv/app/made")).Message);
             container.Remove([("/srv/app/upfolder", true)], _ => { });
             Assert.Equal(["a file.txt", "link", "made", "renamed.txt", "sub dir"], container.List("/srv/app").Select(e => e.Name).Order(StringComparer.Ordinal));
 

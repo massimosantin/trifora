@@ -89,6 +89,16 @@ public static class TransferPlan
     }
 
     /// <summary>
+    /// True when moving <paramref name="source"/> to <paramref name="destination"/> would pour
+    /// one folder into another. The same folder, its name in other capitals, is not.
+    /// </summary>
+    public static bool MergesFolders(string source, string destination) =>
+        FileNode.Of(source) is { Kind: NodeKind.Directory } from && FileNode.Of(destination) is { Kind: NodeKind.Directory } to
+        && !from.SameObject(to)
+        // Where the disk gives no identity, the path tells.
+        && !(to.Inode == 0 && string.Equals(Paths.Standardize(source), Paths.Standardize(destination), Paths.Comparison));
+
+    /// <summary>
     /// True when one of the folders above <paramref name="destination"/> is the
     /// folder <paramref name="source"/> itself, even if reached by another
     /// spelling: through a symbolic link, or with other capitals.

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Trifora.TestSupport;
+using static Trifora.Core.Texts;
 
 namespace Trifora.Core.Tests;
 
@@ -308,6 +309,14 @@ public class SftpServerTests
         // A name taken is refused, not moved inside the folder.
         Assert.Throws<RemoteException>(() => connection.Rename([(remote + "/renamed.txt", remote + "/made")]));
         Assert.True(server.Exists("remote/renamed.txt"));
+        // Nor does it replace a file, which stays as it was; and a new folder says so in the same words.
+        server.File("remote/kept.txt", "kept");
+        var taken = L("«%@» esiste già.", "kept.txt");
+        Assert.Equal(taken, Assert.Throws<RemoteException>(() => connection.Rename([(remote + "/renamed.txt", remote + "/kept.txt")])).Message);
+        Assert.Equal("kept", server.Read("remote/kept.txt"));
+        Assert.Equal("new", server.Read("remote/renamed.txt"));
+        Assert.Equal(taken, Assert.Throws<RemoteException>(() => connection.MakeDirectory(remote + "/kept.txt")).Message);
+        Assert.Equal(L("«%@» esiste già.", "made"), Assert.Throws<RemoteException>(() => connection.MakeDirectory(remote + "/made")).Message);
         connection.Remove([(remote + "/sub", true), (remote + "/renamed.txt", false)], _ => { });
         Assert.False(server.Exists("remote/sub"));
         Assert.False(server.Exists("remote/renamed.txt"));

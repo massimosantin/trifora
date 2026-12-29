@@ -371,6 +371,9 @@ public class SftpWorkspaceTests
         await RemoteBench.Settled(panel);
         Assert.True(Directory.Exists(server.PathOf("remote/made")));
         Assert.Equal("made", panel.CursorItem?.Name);
+        bench.Dialogs.Texts.Enqueue("made");
+        await bench.Workspace.Execute(CommandId.NewFolder);
+        Assert.Contains(L("«%@» esiste già.", "made"), bench.Dialogs.Errors);
 
         panel.SetCursor("old.txt");
         bench.Dialogs.Texts.Enqueue("new.txt");
@@ -384,6 +387,7 @@ public class SftpWorkspaceTests
         await bench.Workspace.Execute(CommandId.Rename);
         Assert.Contains(L("«%@» esiste già.", "taken.txt"), bench.Dialogs.Errors);
         Assert.Equal("old", server.Read("remote/new.txt"));
+        Assert.Equal("taken", server.Read("remote/taken.txt"));
 
         // F-22: the name typed in place, after a long press, renames on the server too, with no question.
         var asked = bench.Dialogs.Asked.Count;
